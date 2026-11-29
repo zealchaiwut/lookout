@@ -1,0 +1,66 @@
+{
+  "schema_version": "1",
+  "target": "perf-coach",
+  "slug": "coaching-session",
+  "title": "Coaching Session Recommendation",
+  "summary": "Accepts a completed training session, runs it through an LLM coaching model to generate a personalised recommendation, persists the recommendation to the database, and returns it to the mobile client.",
+  "traced_at": "2026-11-29T10:00:00Z",
+  "commit_sha": "abc1234567890abcdef1234567890abcdef123456",
+  "entry_points": ["api_post_session"],
+  "nodes": [
+    {
+      "id": "api_post_session",
+      "type": "api",
+      "title": "POST /api/sessions",
+      "runtime": "render",
+      "file": "routes/sessions.py",
+      "symbol": "routes.sessions.create_session",
+      "line_start": 42,
+      "line_end": 68,
+      "reads": [],
+      "writes": ["sessions_table"],
+      "summary": "Receives a completed session payload from the mobile client, validates it, and kicks off the coaching pipeline."
+    },
+    {
+      "id": "coaching_llm",
+      "type": "llm",
+      "title": "Coaching Recommendation LLM",
+      "runtime": "render",
+      "file": "services/coaching.py",
+      "symbol": "services.coaching.generate_recommendation",
+      "line_start": 15,
+      "line_end": 55,
+      "reads": ["sessions_table", "athlete_profile_table"],
+      "writes": [],
+      "summary": "Calls the LLM with a structured prompt about the session and athlete history to produce a JSON coaching recommendation.",
+      "llm": {
+        "model": "claude-haiku-4-5",
+        "provider": "anthropic",
+        "prompt_file": "prompts/coaching_recommendation.txt",
+        "output_schema": "models.CoachingRecommendation",
+        "guardrail": "Output is validated against CoachingRecommendation schema; empty or malformed responses are retried once then logged as errors."
+      }
+    },
+    {
+      "id": "db_save_recommendation",
+      "type": "db",
+      "title": "Save Recommendation",
+      "runtime": "neon",
+      "file": "models/recommendations.py",
+      "symbol": "models.recommendations.Recommendation.save",
+      "line_start": 88,
+      "line_end": 102,
+      "reads": [],
+      "writes": ["recommendations_table"],
+      "summary": "Persists the LLM-generated recommendation to the Neon Postgres recommendations table."
+    }
+  ],
+  "edges": [
+    {"from": "api_post_session", "to": "coaching_llm", "kind": "calls"},
+    {"from": "coaching_llm", "to": "db_save_recommendation", "kind": "triggers"}
+  ],
+  "open_questions": [
+    "Should the LLM be called asynchronously so the API can return a 202 and poll?",
+    "What is the retry strategy when the LLM returns a malformed schema?"
+  ]
+}
