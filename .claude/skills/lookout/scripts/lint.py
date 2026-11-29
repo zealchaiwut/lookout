@@ -330,6 +330,70 @@ def _parse_atlas_note_files(text: str) -> list[str]:
     return []
 
 
+def check_features_verified(vault_path: Path) -> tuple[list[str], int]:
+    """Error when a feature graph failed verification (verified == false in index.json).
+
+    Reads vault/projects/*/features/index.json written by the features_index
+    derive stage. Skips projects with no index.json (derive not yet run).
+    """
+    projects_dir = vault_path / "projects"
+    if not projects_dir.exists():
+        return [], 0
+
+    files_scanned = 0
+    errors: list[str] = []
+    for proj_dir in sorted(projects_dir.iterdir()):
+        if not proj_dir.is_dir():
+            continue
+        index_path = proj_dir / "features" / "index.json"
+        if not index_path.exists():
+            continue
+        files_scanned += 1
+        try:
+            entries = json.loads(index_path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        for entry in entries:
+            if not entry.get("verified", True):
+                slug = entry.get("slug") or index_path.parent.name
+                errors.append(
+                    f"  {proj_dir.name}/{slug}: feature graph is unverified"
+                )
+    return errors, files_scanned
+
+
+def check_features_stale(vault_path: Path) -> tuple[list[str], int]:
+    """Warn when a feature graph's commit_sha is more than 30 commits behind HEAD.
+
+    Reads the stale field from vault/projects/*/features/index.json.
+    """
+    projects_dir = vault_path / "projects"
+    if not projects_dir.exists():
+        return [], 0
+
+    files_scanned = 0
+    warnings: list[str] = []
+    for proj_dir in sorted(projects_dir.iterdir()):
+        if not proj_dir.is_dir():
+            continue
+        index_path = proj_dir / "features" / "index.json"
+        if not index_path.exists():
+            continue
+        files_scanned += 1
+        try:
+            entries = json.loads(index_path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        for entry in entries:
+            if entry.get("stale"):
+                slug = entry.get("slug") or "unknown"
+                warnings.append(
+                    f"  {proj_dir.name}/{slug}: feature graph commit_sha is"
+                    " more than 30 commits behind HEAD"
+                )
+    return warnings, files_scanned
+
+
 def check_atlas_paths(
     vault_path: Path, targets_yaml: Path | None = None
 ) -> tuple[list[str], int]:
@@ -523,6 +587,7 @@ CHECKS: list[tuple[str, object]] = [
     ("Wikilink check", check_wikilinks),
     ("Index/folder check", check_index_folders),
     ("Shipped with open issues", check_shipped_with_open_issues),
+    ("Feature graph verified", check_features_verified),
 ]
 
 WARNINGS: list[tuple[str, object]] = [
@@ -532,6 +597,7 @@ WARNINGS: list[tuple[str, object]] = [
     ("Decision question refs", check_decision_question_refs),
     ("Atlas path check", check_atlas_paths),
     ("Promoted missing issues", check_promoted_missing_issues),
+    ("Feature graph stale", check_features_stale),
 ]
 
 NOTICES: list[tuple[str, object]] = [
