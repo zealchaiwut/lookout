@@ -1,0 +1,211 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "$id": "feature_graph.schema.json",
+  "title": "Feature Graph",
+  "description": "Structured representation of one feature's execution graph, linking entry points through nodes and edges to show data/control flow.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "target",
+    "slug",
+    "title",
+    "summary",
+    "traced_at",
+    "commit_sha",
+    "entry_points",
+    "nodes",
+    "edges",
+    "open_questions"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "description": "Schema version, e.g. '1'."
+    },
+    "target": {
+      "type": "string",
+      "description": "Target key from targets.yaml, e.g. 'perf-coach'."
+    },
+    "slug": {
+      "type": "string",
+      "description": "Feature slug, kebab-case, matches the filename without .json.",
+      "pattern": "^[a-z0-9][a-z0-9-]*[a-z0-9]$"
+    },
+    "title": {
+      "type": "string",
+      "description": "Human-readable feature title."
+    },
+    "summary": {
+      "type": "string",
+      "description": "One-paragraph description of what this feature does."
+    },
+    "traced_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO 8601 datetime when the graph was traced."
+    },
+    "commit_sha": {
+      "type": "string",
+      "description": "Git commit SHA the trace was produced from."
+    },
+    "entry_points": {
+      "type": "array",
+      "description": "List of node IDs that are the external entry points for this feature.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "nodes": {
+      "type": "array",
+      "description": "All nodes (code units) involved in this feature.",
+      "items": {
+        "$ref": "#/$defs/node"
+      }
+    },
+    "edges": {
+      "type": "array",
+      "description": "Directed edges connecting nodes.",
+      "items": {
+        "$ref": "#/$defs/edge"
+      }
+    },
+    "open_questions": {
+      "type": "array",
+      "description": "Unanswered questions about this feature for future investigation.",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "$defs": {
+    "llm_config": {
+      "type": "object",
+      "title": "LLM configuration",
+      "description": "Required on nodes whose type is 'llm'. Absent on all other node types.",
+      "required": ["model", "provider"],
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "type": "string",
+          "description": "Model identifier, e.g. 'claude-haiku-4-5'."
+        },
+        "provider": {
+          "type": "string",
+          "description": "Provider name, e.g. 'anthropic', 'openai'."
+        },
+        "prompt_file": {
+          "type": "string",
+          "description": "Relative path to the prompt template file, if one exists."
+        },
+        "output_schema": {
+          "type": "string",
+          "description": "Name or path of the Pydantic model / JSON schema that the LLM output is validated against."
+        },
+        "guardrail": {
+          "type": "string",
+          "description": "Description of any safety/quality guardrail applied to the output."
+        }
+      }
+    },
+    "node": {
+      "type": "object",
+      "required": ["id", "type", "title", "runtime", "summary"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique node identifier within this graph, e.g. 'api_recommendations'."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["ui", "api", "python", "llm", "db", "job", "external"],
+          "description": "Category of the code unit."
+        },
+        "title": {
+          "type": "string",
+          "description": "Short human label for the node."
+        },
+        "runtime": {
+          "type": "string",
+          "description": "Free-text runtime label that matches a key in the target's runtimes map (e.g. 'browser', 'render', 'neon', 'mac-mini', 'external')."
+        },
+        "file": {
+          "type": "string",
+          "description": "Repo-relative path to the source file."
+        },
+        "symbol": {
+          "type": "string",
+          "description": "Fully-qualified symbol name, e.g. 'routes.get_recommendations'."
+        },
+        "line_start": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "1-indexed start line of the symbol in the file."
+        },
+        "line_end": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "1-indexed end line of the symbol in the file."
+        },
+        "reads": {
+          "type": "array",
+          "description": "Data stores or resources this node reads from.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "writes": {
+          "type": "array",
+          "description": "Data stores or resources this node writes to.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "summary": {
+          "type": "string",
+          "description": "One-sentence description of what this node does."
+        },
+        "llm": {
+          "$ref": "#/$defs/llm_config"
+        }
+      },
+      "if": {
+        "properties": {
+          "type": {"const": "llm"}
+        },
+        "required": ["type"]
+      },
+      "then": {
+        "required": ["llm"],
+        "title": "LLM node must include an 'llm' object (model, provider, prompt_file, output_schema, guardrail)"
+      },
+      "else": {
+        "not": {
+          "required": ["llm"]
+        },
+        "title": "Non-LLM node must not include an 'llm' object"
+      }
+    },
+    "edge": {
+      "type": "object",
+      "required": ["from", "to", "kind"],
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "type": "string",
+          "description": "ID of the source node."
+        },
+        "to": {
+          "type": "string",
+          "description": "ID of the destination node."
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["calls", "reads", "writes", "triggers", "renders"],
+          "description": "Nature of the relationship."
+        }
+      }
+    }
+  }
+}

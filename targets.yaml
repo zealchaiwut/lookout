@@ -22,8 +22,16 @@ targets:
     commander_slug: perf-coach
     github: zealchaiwut/perf-coach
     local: ~/dev/perf-coach/uat
+    runtimes:
+      render: "Render.com web service"
+      neon: "Neon serverless Postgres"
+      mac-mini: "Local Mac Mini (launchd jobs)"
+      external: "Third-party service called over HTTP"
   viral-radar:
     commander_slug: viral-radar
     github: zealchaiwut/viral-radar
     # Flat layout — the repo is the clone; there is no uat/ subdirectory.
     local: ~/dev/viral-radar
+    runtimes:
+      mac-mini: "Local Mac Mini (launchd jobs)"
+      external: "Third-party service called over HTTP"
