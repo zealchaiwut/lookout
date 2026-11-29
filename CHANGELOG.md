@@ -93,6 +93,12 @@ sprint finishes. Dated per-sprint files live under [docs/changelog/](docs/change
   `PRODUCT.md`, `DESIGN.md`, `docs/architecture.md`, and `README.md` rewritten
   from scaffold placeholders.
 
+## sprint-15
+
+- #102: Feature graph JSON schema (`schemas/feature_graph.schema.json`), field reference docs (`docs/feature-graph.md`), and fixture graphs for perf-coach and viral-radar under `tests/fixtures/feature-graph/`
+- #103: `verify_graph.py` — evidence verifier checking node files, symbols, line ranges, edges, and prompt files; `verify_graph(graph, source_root)` public API + CLI
+- #104: `features_index.py` derive stage (step 10 in `derive_target`): builds `features/index.json` per target from verified feature graphs; two new lint families: `check_features_verified` (error) and `check_features_stale` (warning)
+
 ## sprint-14.1
 
 - #89: Fix atlas_trace: entry-point discovery, per-feature tracing, and issue filtering

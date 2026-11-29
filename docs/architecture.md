@@ -49,7 +49,24 @@ Per-module API reference lives in `SKILL.md`.
 <!-- AUTO:architecture START -->
 <!-- The documentor manages everything between these markers. Do not edit by hand. -->
 
-_No architecture recorded yet. The documentor populates this after the next
-sprint that touches structure._
+## Feature graph subsystem (sprint-15)
+
+Three new files form the feature-graph verification subsystem:
+
+| File | Role |
+|---|---|
+| `schemas/feature_graph.schema.json` | JSON Schema draft-07 for feature graph documents. Defines `schema_version`, `target`, `slug`, `title`, `entry_points`, `nodes` (typed: ui/api/python/llm/db/job/external), and `edges`. Enforces that `llm` nodes carry an `llm` object (model, provider, prompt_file, output_schema, guardrail) and non-`llm` nodes must not. |
+| `verify_graph.py` | Verifies every claim in a feature graph against the actual source tree: node files exist, symbols are defined (Python via `ast`, others via regex), line ranges are inside the file, every edge references a known node, every `prompt_file` exists. `verify_graph(graph, source_root, *, commit_sha=None)` reads from the filesystem when `commit_sha` is `None` (testable without git) or uses `git-show` at a given SHA. CLI exits 1 on any failure and prints a per-node report. |
+| `features_index.py` | Derive stage 10 (per-target). Walks `vault/projects/<target>/features/*.json`, runs `verify_graph` on each, and writes `features/index.json` with per-feature metadata: `slug`, `title`, `node_count`, `llm_node_count`, `verified`, `traced_at`, `stale`. Stale = `commit_sha` is >30 commits behind target HEAD. |
+
+**Lint integration:** `.claude/skills/lookout/scripts/lint.py` gains two new check families that read `features/index.json`:
+- `check_features_verified` — an **error** for any unverified feature graph (names the slug)
+- `check_features_stale` — a **warning** for graphs whose `commit_sha` is more than 30 commits behind HEAD
+
+**Data flow:** `features_index` is wired as step 10 in `derive.derive_target`, running after `spec_workspace`. Projects with no feature graphs produce an empty index and are silently skipped by both lint checks.
+
+**Fixtures:** `tests/fixtures/feature-graph/` holds two hand-written graphs used by the test suite: `perf-coach-coaching-session.json` (api → llm → db) and `viral-radar-digest-send.json` (job → python → external). Both validate against the schema.
+
+**Documentation:** `docs/feature-graph.md` is the field-reference and worked-example guide for authors writing new feature graphs.
 
 <!-- AUTO:architecture END -->

@@ -58,6 +58,7 @@ python llm.py --status                 # check LLM configuration (spends nothing
 python3 render_site.py                 # render the vault to a browsable HTML site
 python3 serve_site.py                  # serve site/ on :8899 with Resync buttons
 python3 atlas_coverage.py              # which atlas features are traced, and what blocks the rest
+python3 verify_graph.py <target> <graph_file>  # verify one feature graph (nodes, symbols, edges)
 python scripts/smoke_contract.py       # validate the vault against the reader contract
 ```
 
@@ -126,4 +127,5 @@ against the Claude.ai subscription.
 | sprint-6 | Idea pipeline — note conventions and ledger, assessment pass, ship tracking, todo-view effort annotation |
 | sprint-7 | Hermes reader contract, vault inbox capture and promote, smoke contract validation |
 | sprint-14.1 | atlas_trace per-feature entry-point discovery and batch tracing; mermaid → inline SVG rendering; note ownership badges and source links; readability fixes in generated site |
+| sprint-15 | Feature graph JSON schema + docs + fixtures; `verify_graph.py` evidence verifier; `features_index.py` derive stage + two lint families |
 | — | Pipeline wiring (derive.py), endpoint collection, subscription-only LLM gate, machine-independent launchd install |

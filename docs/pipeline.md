@@ -51,15 +51,18 @@ level up, in `vault/projects/<target>/`.
 | 5 | project_flow | `project_flow.py` | target's `docs/workflow.md`, `docs/architecture.md`, atlas index, `docs_manifest.json` | `flow.md` | no |
 | 6 | project_changelog | `project_changelog.py` | `issues.json` PRs, `gitlog.txt`, atlas notes | `changelog.md` | no |
 | 7 | project_discovery | `project_discovery.py` | PRODUCT.md / flow helpers, `endpoints.json`, local tree, atlas notes, capability.md | `discovery.md` | no |
+| 8 | project_spec_view | `project_spec_view.py` | PRODUCT.md, DESIGN.md, `spec.json`, atlas index | `spec.md` (Spec Hub) | no |
+| 9 | spec_workspace | `spec_workspace.py` | `spec.json`, target's `vault/spec/status.yaml` | `vault/projects/<t>/spec/status.yaml`, missing pack mirrors | no |
+| 10 | features_index | `features_index.py` | `vault/projects/<t>/features/*.json` (via `verify_graph`) | `vault/projects/<t>/features/index.json` | no |
 
 ### Vault-wide — `derive.derive_vault()`, once per run
 
 | # | Stage | Module | Reads | Writes | LLM |
 |---|-------|--------|-------|--------|-----|
-| 8 | capability_map | `capability_map.py` | every `projects/*/capability.md` | `vault/map.md` (Edges section only) | no |
-| 9 | ideas_ledger | `ideas_ledger.py` | `vault/ideas/*.md` | `vault/ideas/index.md` | no |
-| 10 | assessment_pass | `assessment_pass.py` | idea notes, atlas notes, capability cards | idea `## Assessment` blocks (max 3/run) | **yes** — atlas-note relevance ranking |
-| 11 | ship_pass | `ship_pass.py` | idea notes, `issues.json` (per idea's `targets:`) | idea `status:` frontmatter | no |
+| 11 | capability_map | `capability_map.py` | every `projects/*/capability.md` | `vault/map.md` (Edges section only) | no |
+| 12 | ideas_ledger | `ideas_ledger.py` | `vault/ideas/*.md` | `vault/ideas/index.md` | no |
+| 13 | assessment_pass | `assessment_pass.py` | idea notes, atlas notes, capability cards | idea `## Assessment` blocks (max 3/run) | **yes** — atlas-note relevance ranking |
+| 14 | ship_pass | `ship_pass.py` | idea notes, `issues.json` (per idea's `targets:`) | idea `status:` frontmatter | no |
 
 **Order is load-bearing.** capability.md must exist before synthesize reads its
 description for the one-liner, and drift.md must exist before situation.md cites
