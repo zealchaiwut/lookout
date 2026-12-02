@@ -39,7 +39,7 @@ import verify_graph
 REPO_ROOT = Path(__file__).parent
 DEFAULT_BUDGET = 60000
 MAX_DEPTH = 3
-_TEST_RE = re.compile(r"(^|/)(tests?|migrations)/|(^|/)test_|_test\.py$")
+_TEST_RE = re.compile(r"(^|/)(tests?|migrations|alembic)/|(^|/)test_|_test\.py$")
 
 
 def _tokens(label: str) -> list:
@@ -68,7 +68,10 @@ def seed_files(feature: dict, index: dict) -> tuple:
     hits = []
     for rel, m in modules.items():
         names = " ".join([rel.lower()] + [f["name"].lower() for f in m.get("functions") or []])
-        score = sum(1 for t in toks if t in names)
+        base = rel.rsplit("/", 1)[-1].lower()
+        # a module named for the feature (training_load.py) outranks a big file
+        # that merely has matching function names (main.py)
+        score = sum(1 for t in toks if t in names) + 3 * sum(1 for t in toks if t in base)
         if score:
             hits.append((score, rel))
     hits.sort(key=lambda x: (-x[0], x[1]))
