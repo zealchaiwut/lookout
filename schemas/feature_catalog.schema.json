@@ -1,0 +1,30 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "feature_catalog.schema.json",
+  "title": "Feature Catalog",
+  "description": "vault/projects/<target>/features.yaml (human-owned): one entry per feature.",
+  "type": "object",
+  "required": ["features"],
+  "properties": {
+    "features": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "label", "status"],
+        "properties": {
+          "id": {"type": "string", "minLength": 1},
+          "label": {"type": "string"},
+          "area": {"type": "string"},
+          "status": {"type": "string", "enum": ["confirmed", "candidate", "dismissed"]},
+          "merged_into": {"type": ["string", "null"]},
+          "screens": {"type": "array", "items": {"type": "string"}},
+          "entry_points": {"type": "array", "items": {"type": "string"}},
+          "files": {"type": "array", "items": {"type": "string"}},
+          "evidence": {"type": "array", "items": {"type": "string"}},
+          "created": {"type": "string"},
+          "updated": {"type": "string"}
+        }
+      }
+    }
+  }
+}
