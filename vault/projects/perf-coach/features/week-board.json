@@ -1,0 +1,481 @@
+{
+  "schema_version": "1",
+  "target": "perf-coach",
+  "slug": "week-board",
+  "title": "Week Board (week-board) Execution Graph",
+  "summary": "Planning pipeline that generates, refines, and applies weekly training schedules through skeleton generation, slot pattern-filling, muscle group balancing, and planned session creation.",
+  "traced_at": "2026-12-02T11:34:08Z",
+  "commit_sha": "5b08518543f5583624698ec61b13afdeba624c7f",
+  "entry_points": [
+    "refresh_draft_sync",
+    "apply_draft",
+    "apply_structure_op",
+    "update_draft_slot"
+  ],
+  "nodes": [
+    {
+      "id": "refresh_draft_sync",
+      "type": "python",
+      "title": "Synchronous draft refresh",
+      "file": "backend/services/plan_draft.py",
+      "symbol": "refresh_draft_sync",
+      "line_start": 316,
+      "line_end": 340,
+      "runtime": "render",
+      "summary": "Regenerates draft content from patterns without worker or LLM calls."
+    },
+    {
+      "id": "generate_draft_payload",
+      "type": "python",
+      "title": "Draft payload generation",
+      "file": "backend/services/plan_draft.py",
+      "symbol": "generate_draft_payload",
+      "line_start": 166,
+      "line_end": 285,
+      "runtime": "render",
+      "summary": "Orchestrates skeleton building, slot filling (\u22643 concurrent), and week assembly."
+    },
+    {
+      "id": "upsert_draft",
+      "type": "db",
+      "title": "Draft persistence",
+      "file": "backend/services/plan_draft.py",
+      "symbol": "upsert_draft",
+      "line_start": 288,
+      "line_end": 313,
+      "runtime": "render",
+      "reads": [
+        "PlanDraft"
+      ],
+      "writes": [
+        "PlanDraft"
+      ],
+      "summary": "Creates or updates a PlanDraft row with generated payload and facts signature."
+    },
+    {
+      "id": "get_draft",
+      "type": "db",
+      "title": "Draft retrieval",
+      "file": "backend/services/plan_draft.py",
+      "symbol": "get_draft",
+      "line_start": 343,
+      "line_end": 362,
+      "runtime": "render",
+      "reads": [
+        "PlanDraft"
+      ],
+      "summary": "Fetches draft for a user and week, decorated with status and version token."
+    },
+    {
+      "id": "apply_draft",
+      "type": "db",
+      "title": "Apply draft to calendar",
+      "file": "backend/services/plan_draft.py",
+      "symbol": "apply_draft",
+      "line_start": 507,
+      "line_end": 570,
+      "runtime": "render",
+      "reads": [
+        "PlanDraft"
+      ],
+      "writes": [
+        "PlannedSession"
+      ],
+      "summary": "Creates PlannedSession records for all non-past, non-occupied days in the draft."
+    },
+    {
+      "id": "apply_draft_slot",
+      "type": "db",
+      "title": "Apply single draft slot",
+      "file": "backend/services/plan_draft.py",
+      "symbol": "apply_draft_slot",
+      "line_start": 604,
+      "line_end": 731,
+      "runtime": "render",
+      "reads": [
+        "PlanDraft"
+      ],
+      "writes": [
+        "PlannedSession"
+      ],
+      "summary": "Applies one draft session to PlannedSession while keeping draft open for edits."
+    },
+    {
+      "id": "update_draft_slot",
+      "type": "db",
+      "title": "Edit or remove draft slot",
+      "file": "backend/services/plan_draft.py",
+      "symbol": "update_draft_slot",
+      "line_start": 771,
+      "line_end": 841,
+      "runtime": "render",
+      "reads": [
+        "PlanDraft"
+      ],
+      "writes": [
+        "PlanDraft"
+      ],
+      "summary": "Edits one draft slot (pins source=user) or removes it, maintaining skeleton consistency."
+    },
+    {
+      "id": "request_slot_regen",
+      "type": "db",
+      "title": "Request single slot regeneration",
+      "file": "backend/services/plan_draft.py",
+      "symbol": "request_slot_regen",
+      "line_start": 734,
+      "line_end": 768,
+      "runtime": "render",
+      "reads": [
+        "PlanDraft"
+      ],
+      "writes": [
+        "PlanDraft"
+      ],
+      "summary": "Regenerates one slot pattern-fill with version-guard and stale-draft protection."
+    },
+    {
+      "id": "regenerate_partial_slots",
+      "type": "db",
+      "title": "Partial slot regeneration",
+      "file": "backend/services/plan_draft.py",
+      "symbol": "regenerate_partial_slots",
+      "line_start": 987,
+      "line_end": 1085,
+      "runtime": "render",
+      "reads": [
+        "PlanDraft"
+      ],
+      "writes": [
+        "PlanDraft"
+      ],
+      "summary": "Regenerates listed slot_ids while preserving user-pinned slots and rebalancing week."
+    },
+    {
+      "id": "apply_structure_op",
+      "type": "db",
+      "title": "Apply structural edit (move/swap/add/remove)",
+      "file": "backend/services/plan_draft.py",
+      "symbol": "apply_structure_op",
+      "line_start": 1106,
+      "line_end": 1276,
+      "runtime": "render",
+      "reads": [
+        "PlanDraft"
+      ],
+      "writes": [
+        "PlanDraft"
+      ],
+      "summary": "Runs skeleton ops (move, swap, add, remove, preview_move) with version guard and cache rewrite."
+    },
+    {
+      "id": "replan_remaining_budget",
+      "type": "db",
+      "title": "Open-day budget calculation",
+      "file": "backend/services/plan_draft.py",
+      "symbol": "replan_remaining_budget",
+      "line_start": 1279,
+      "line_end": 1388,
+      "runtime": "render",
+      "reads": [
+        "PlannedSession",
+        "Workout"
+      ],
+      "summary": "Calculates weekly budget for open future days by subtracting matched actual TSS from target."
+    },
+    {
+      "id": "enqueue_plan_draft",
+      "type": "job",
+      "title": "Enqueue background draft generation",
+      "file": "backend/services/plan_draft.py",
+      "symbol": "enqueue_plan_draft",
+      "line_start": 374,
+      "line_end": 405,
+      "runtime": "render",
+      "summary": "Debounced job enqueue for full or partial draft regeneration."
+    },
+    {
+      "id": "run_plan_draft_job",
+      "type": "job",
+      "title": "Draft generation job worker",
+      "file": "backend/services/plan_draft.py",
+      "symbol": "run_plan_draft_job",
+      "line_start": 408,
+      "line_end": 458,
+      "runtime": "render",
+      "reads": [
+        "PlanDraft"
+      ],
+      "writes": [
+        "PlanDraft"
+      ],
+      "summary": "Worker entry point: full or partial slot regeneration with signature dedup and outdated marking."
+    },
+    {
+      "id": "balance_week_sessions",
+      "type": "python",
+      "title": "Week-level muscle group balancing",
+      "file": "backend/services/plan_week_balance.py",
+      "symbol": "balance_week_sessions",
+      "line_start": 33,
+      "line_end": 108,
+      "runtime": "render",
+      "summary": "Reorders/refills strength days to avoid stacking the same primary muscle groups."
+    },
+    {
+      "id": "sore_parts_for_user",
+      "type": "python",
+      "title": "Soft muscle load input",
+      "file": "backend/services/plan_week_balance.py",
+      "symbol": "sore_parts_for_user",
+      "line_start": 134,
+      "line_end": 150,
+      "runtime": "render",
+      "reads": [
+        "muscle_load_acwr"
+      ],
+      "summary": "Returns high-risk/elevated muscle groups from ACWR analysis as soft input for balancing."
+    },
+    {
+      "id": "build_muscle_summary",
+      "type": "python",
+      "title": "Per-day and weekly muscle footprint summary",
+      "file": "backend/services/plan_week_balance.py",
+      "symbol": "build_muscle_summary",
+      "line_start": 111,
+      "line_end": 131,
+      "runtime": "render",
+      "summary": "Aggregates muscle footprints per session into per-day and week-level heatmaps."
+    },
+    {
+      "id": "draft_version_token",
+      "type": "python",
+      "title": "Draft version fingerprint",
+      "file": "backend/services/plan_draft.py",
+      "symbol": "draft_version_token",
+      "line_start": 947,
+      "line_end": 953,
+      "runtime": "render",
+      "summary": "Computes version:timestamp:signature token to detect stale drafts on client edits."
+    },
+    {
+      "id": "draft_status_for_badge",
+      "type": "db",
+      "title": "In-app badge status query",
+      "file": "backend/services/plan_draft.py",
+      "symbol": "draft_status_for_badge",
+      "line_start": 844,
+      "line_end": 868,
+      "runtime": "render",
+      "reads": [
+        "PlanDraft"
+      ],
+      "summary": "Returns fresh/outdated status and deeplink for in-app badge chip."
+    },
+    {
+      "id": "hermes_draft_notify",
+      "type": "db",
+      "title": "Morning-window notification payload",
+      "file": "backend/services/plan_draft.py",
+      "symbol": "hermes_draft_notify",
+      "line_start": 871,
+      "line_end": 944,
+      "runtime": "render",
+      "reads": [
+        "PlanDraft"
+      ],
+      "summary": "Builds Hermes Discord notification payload during morning window (BKK 07:00\u201309:00)."
+    },
+    {
+      "id": "ensure_draft_shell",
+      "type": "db",
+      "title": "Ensure mutable draft row exists",
+      "file": "backend/services/plan_draft.py",
+      "symbol": "ensure_draft_shell",
+      "line_start": 573,
+      "line_end": 601,
+      "runtime": "render",
+      "reads": [
+        "PlanDraft"
+      ],
+      "writes": [
+        "PlanDraft"
+      ],
+      "summary": "Creates empty draft if missing; reopens applied draft as fresh for continued single-slot edits."
+    },
+    {
+      "id": "rewrite_slot_cache_key",
+      "type": "db",
+      "title": "Slot cache key migration",
+      "file": "backend/services/plan_draft.py",
+      "symbol": "rewrite_slot_cache_key",
+      "line_start": 956,
+      "line_end": 984,
+      "runtime": "render",
+      "reads": [
+        "LlmGeneration"
+      ],
+      "writes": [
+        "LlmGeneration"
+      ],
+      "summary": "Relocates cached slot content when pins change without regenerating (move operations)."
+    }
+  ],
+  "edges": [
+    {
+      "from": "refresh_draft_sync",
+      "to": "generate_draft_payload",
+      "kind": "calls"
+    },
+    {
+      "from": "refresh_draft_sync",
+      "to": "upsert_draft",
+      "kind": "calls"
+    },
+    {
+      "from": "refresh_draft_sync",
+      "to": "get_draft",
+      "kind": "calls"
+    },
+    {
+      "from": "generate_draft_payload",
+      "to": "balance_week_sessions",
+      "kind": "calls"
+    },
+    {
+      "from": "run_plan_draft_job",
+      "to": "generate_draft_payload",
+      "kind": "calls"
+    },
+    {
+      "from": "run_plan_draft_job",
+      "to": "upsert_draft",
+      "kind": "calls"
+    },
+    {
+      "from": "enqueue_plan_draft",
+      "to": "run_plan_draft_job",
+      "kind": "triggers"
+    },
+    {
+      "from": "apply_draft",
+      "to": "get_draft",
+      "kind": "reads"
+    },
+    {
+      "from": "apply_draft",
+      "to": "upsert_draft",
+      "kind": "writes"
+    },
+    {
+      "from": "apply_draft_slot",
+      "to": "get_draft",
+      "kind": "reads"
+    },
+    {
+      "from": "apply_draft_slot",
+      "to": "upsert_draft",
+      "kind": "writes"
+    },
+    {
+      "from": "update_draft_slot",
+      "to": "get_draft",
+      "kind": "reads"
+    },
+    {
+      "from": "update_draft_slot",
+      "to": "upsert_draft",
+      "kind": "writes"
+    },
+    {
+      "from": "request_slot_regen",
+      "to": "regenerate_partial_slots",
+      "kind": "calls"
+    },
+    {
+      "from": "request_slot_regen",
+      "to": "get_draft",
+      "kind": "reads"
+    },
+    {
+      "from": "regenerate_partial_slots",
+      "to": "balance_week_sessions",
+      "kind": "calls"
+    },
+    {
+      "from": "regenerate_partial_slots",
+      "to": "get_draft",
+      "kind": "reads"
+    },
+    {
+      "from": "regenerate_partial_slots",
+      "to": "upsert_draft",
+      "kind": "writes"
+    },
+    {
+      "from": "apply_structure_op",
+      "to": "get_draft",
+      "kind": "reads"
+    },
+    {
+      "from": "apply_structure_op",
+      "to": "rewrite_slot_cache_key",
+      "kind": "calls"
+    },
+    {
+      "from": "apply_structure_op",
+      "to": "upsert_draft",
+      "kind": "writes"
+    },
+    {
+      "from": "replan_remaining_budget",
+      "to": "get_draft",
+      "kind": "reads"
+    },
+    {
+      "from": "balance_week_sessions",
+      "to": "build_muscle_summary",
+      "kind": "calls"
+    },
+    {
+      "from": "balance_week_sessions",
+      "to": "sore_parts_for_user",
+      "kind": "calls"
+    },
+    {
+      "from": "draft_status_for_badge",
+      "to": "get_draft",
+      "kind": "reads"
+    },
+    {
+      "from": "hermes_draft_notify",
+      "to": "get_draft",
+      "kind": "reads"
+    },
+    {
+      "from": "hermes_draft_notify",
+      "to": "upsert_draft",
+      "kind": "writes"
+    },
+    {
+      "from": "ensure_draft_shell",
+      "to": "upsert_draft",
+      "kind": "calls"
+    },
+    {
+      "from": "ensure_draft_shell",
+      "to": "get_draft",
+      "kind": "reads"
+    }
+  ],
+  "open_questions": [
+    "What is the return type and structure of the functions from omitted modules (build_skeleton, assemble_week, apply_prefs_extras, build_week_ctx, generate_slot_content, assemble_facts, _load_history_rows)?",
+    "How does fill_and_stamp in plan_pattern_fill.py work, and what does it return?",
+    "What is the structure of _muscle_footprint in sessions, and how is it populated?",
+    "What is compute_ml from muscle_load_acwr and what does it return?",
+    "Are there API endpoint definitions that call these functions?",
+    "What is the job_queue.enqueue function signature and how does it dispatch run_plan_draft_job?",
+    "What CLI transport options (claude_cli vs groq_api) are used in this feature, and do they affect the week board flow?",
+    "How does LlmGeneration caching work in plan_slot_cache.py?"
+  ]
+}
