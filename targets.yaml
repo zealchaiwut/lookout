@@ -27,6 +27,9 @@ targets:
       neon: "Neon serverless Postgres"
       mac-mini: "Local Mac Mini (launchd jobs)"
       external: "Third-party service called over HTTP"
+      "backend/**": render
+      "frontend/**": browser
+      "scripts/**": mac-mini
   viral-radar:
     commander_slug: viral-radar
     github: zealchaiwut/viral-radar
