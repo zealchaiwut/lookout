@@ -12,6 +12,16 @@ sprint finishes. Dated per-sprint files live under [docs/changelog/](docs/change
   llm/db node types; oversized seed files are sliced to entry-point functions.
   Five perf-coach graphs traced as UAT. See [docs/feature-graph.md](docs/feature-graph.md).
 
+- Site cleanup: drop `spec-view` stub; hide `spec/` and `decisions/` pack
+  files from the project sidebar; remove Spec Hub Plan pane and PRODUCT
+  milestones table (stale vs GitHub — rejoin later). API map + capability
+  Read surfaces grouped by path category; atlas/handler sparsity explained.
+
+- Decision Hub (`decisions-view.md`): human ADR-lite files under
+  `decisions/` joined to GitHub issue/PR/sprint status from the snapshot,
+  with three timelines (decided / issue created / implemented). CLI:
+  `lookout decide`. Sample viral-radar decisions VR-D1 / VR-D2.
+
 - Spec Hub (`spec.md`): Product · Requirements · Design · API · Plan with
   status chrome, TOC anchors, palette swatches on the site. Thin `spec-view`
   is a redirect stub. Discovery points at the Hub instead of dumping jobs.
