@@ -257,8 +257,33 @@ class PythonAdapter(Adapter):
                 cols.append(n.target.id)
         if table is None:
             return None
-        return {"class": cls.name, "table": table, "columns": cols,
-                "file": rel, "line": cls.lineno}
+        out = {"class": cls.name, "table": table, "columns": cols,
+               "file": rel, "line": cls.lineno}
+        cons = PythonAdapter._constraints(cls)
+        if cons:
+            out["constraints"] = cons
+        return out
+
+    @staticmethod
+    def _constraints(cls):
+        """Unique/check constraints declared in ``__table_args__``."""
+        out = []
+        for n in cls.body:
+            if isinstance(n, ast.Assign) and any(
+                    isinstance(t, ast.Name) and t.id == "__table_args__" for t in n.targets) \
+                    and isinstance(n.value, (ast.Tuple, ast.List)):
+                for el in n.value.elts:
+                    if not isinstance(el, ast.Call):
+                        continue
+                    kind = (_dotted(el.func) or "").split(".")[-1]
+                    if kind not in ("UniqueConstraint", "PrimaryKeyConstraint"):
+                        continue
+                    name = next((_literal(k.value) for k in el.keywords if k.arg == "name"), None)
+                    cols = [a.value for a in el.args
+                            if isinstance(a, ast.Constant) and isinstance(a.value, str)]
+                    out.append({"kind": "unique" if kind == "UniqueConstraint" else "primary key",
+                                "name": name or "", "columns": cols, "line": el.lineno})
+        return out
 
     @staticmethod
     def _llm_site(rel, call, d, head, names):
