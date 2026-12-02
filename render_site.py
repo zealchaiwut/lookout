@@ -1358,6 +1358,110 @@ html, body { max-width: 100%; overflow-x: hidden; }
 """
 
 
+def load_feature_entries(vault_dir: Path, project: str) -> list:
+    """features/index.json entries for a project ([] if absent or malformed)."""
+    path = vault_dir / "projects" / project / "features" / "index.json"
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return []
+    # Flat objects of scalar fields; regex keeps render_site.py within its import allowlist.
+    entries = []
+    for obj in re.findall(r"\{[^{}]*\}", text):
+        e = {k: _json_unescape(v) for k, v in re.findall(r'"(\w+)"\s*:\s*"((?:[^"\\]|\\.)*)"', obj)}
+        if e.get("slug"):
+            entries.append(e)
+    return entries
+
+
+def _json_unescape(v: str) -> str:
+    return re.sub(r"\\u([0-9a-fA-F]{4})", lambda m: chr(int(m.group(1), 16)),
+                  v.replace('\\"', '"').replace("\\\\", "\\"))
+
+
+def render_feature_tree(project: str, entries: list, notes: list, current, vault_dir: Path) -> str:
+    """No-JS feature tree: two prebuilt variants (Logic area / Screen), details/summary groups.
+
+    All items are shown as confirmed for now (S3 swaps in the catalog).
+    Badges W/D/T/M link only to pages that exist.
+    """
+    esc = html.escape
+    by_rel = {n.rel.as_posix(): n for n in notes}
+    cur_slug = None
+    if current is not None and current.rel.parts[:2] == ("projects", project):
+        cur_slug = current.stem if "atlas" in current.rel.parts else None
+        if cur_slug not in {e["slug"] for e in entries}:
+            cur_slug = None
+
+    def href_to(note):
+        return esc(_relative_href(current.out_rel, note.out_rel) if current else note.out_rel.as_posix())
+
+    def badges(slug):
+        base = f"projects/{project}"
+        wiki = by_rel.get(f"{base}/atlas/{slug}.md")
+        diagram = None
+        if wiki is not None:
+            try:
+                if "```mermaid" in wiki.path.read_text(encoding="utf-8", errors="replace"):
+                    diagram = wiki
+            except OSError:
+                pass
+        trace = by_rel.get(f"{base}/trace/{slug}.md")
+        fmap = by_rel.get(f"{base}/map/{slug}.md")
+        out = []
+        for letter, label, target in (("W", "Wiki", wiki), ("D", "Diagram", diagram),
+                                      ("T", "Trace", trace), ("M", "Map", fmap)):
+            if target is not None:
+                out.append(f'<a class="ft-badge" href="{href_to(target)}" title="{label}">{letter}</a>')
+        return "".join(out)
+
+    def leaf(e):
+        slug = e["slug"]
+        is_cur = slug == cur_slug
+        status = e.get("status", "confirmed")
+        dot = "ft-dot" if status == "confirmed" else "ft-dot candidate"
+        title = esc(str(e.get("title") or slug))
+        cur_attr = ' aria-current="page"' if is_cur else ""
+        cls = "ft-leaf current" if is_cur else "ft-leaf"
+        return (f'<li class="{cls}" data-slug="{esc(slug)}"><span class="{dot}" '
+                f'title="{esc(status)}"></span><span class="ft-title"{cur_attr}>{title}</span>'
+                f'{badges(slug)}</li>')
+
+    def variant(vid, label, key, fallback):
+        groups: dict = {}
+        for e in entries:
+            groups.setdefault(str(e.get(key) or fallback), []).append(e)
+        body = []
+        for name in sorted(groups):
+            items = groups[name]
+            open_ = any(e["slug"] == cur_slug for e in items)
+            body.append(_details(name, "<ul>" + "".join(leaf(e) for e in items) + "</ul>",
+                                 open_, count=len(items)))
+        return f'<section id="{vid}" class="ft-variant" aria-label="{label}">{"".join(body)}</section>'
+
+    return (
+        '<div class="feature-tree"><nav aria-label="Features">'
+        '<p class="ft-switch"><a href="#ft-logic">By Logic area</a> · <a href="#ft-screen">By Screen</a></p>'
+        + variant("ft-logic", "By Logic area", "area", "Uncategorized")
+        + variant("ft-screen", "By Screen", "screen", "Unassigned")
+        + "</nav></div>"
+    )
+
+
+FEATURE_TREE_CSS = """\
+.feature-tree { margin: .6rem 0; font-size: 13px; }
+.feature-tree .ft-variant { display: none; }
+.feature-tree .ft-variant:target { display: block; }
+.feature-tree:not(:has(.ft-variant:target)) #ft-logic { display: block; }
+.feature-tree ul { list-style: none; margin: 0; padding-left: .8rem; }
+.feature-tree .ft-leaf { display: flex; align-items: center; gap: .4rem; padding: .1rem 0; }
+.feature-tree .ft-leaf.current { background: var(--accent-soft, rgba(0,0,0,.06)); font-weight: 600; }
+.ft-dot { width: .6rem; height: .6rem; border-radius: 50%; background: var(--accent); flex: none; }
+.ft-dot.candidate { background: transparent; border: 1.5px solid var(--accent); }
+.ft-badge { font-family: var(--mono); font-size: 11px; padding: 0 .3rem; border: 1px solid var(--border); border-radius: 3px; text-decoration: none; }
+"""
+
+
 def _page(title: str, crumb: str, body: str, sidebar: str, css_href: str, home_href: str,
           header: str = "") -> str:
     return f"""<!doctype html>
@@ -1418,7 +1522,7 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
     config = load_targets_config(targets_yaml)
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "style.css").write_text(CSS + SHELL_CSS, encoding="utf-8")
+    (out_dir / "style.css").write_text(CSS + SHELL_CSS + FEATURE_TREE_CSS, encoding="utf-8")
     tokens_dest = out_dir / "assets" / "lookout.css"
     tokens_dest.parent.mkdir(parents=True, exist_ok=True)
     if tokens_dest.resolve() != TOKENS_SRC.resolve():
@@ -1432,6 +1536,10 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
         crumb = " / ".join(note.rel.with_suffix("").parts)
         project = note.rel.parts[1] if note.rel.parts[0] == "projects" else None
         title = f"{note.title} — {project} — lookout" if project else f"{note.title} — lookout"
+        if project:
+            entries = load_feature_entries(vault_dir, project)
+            if entries:
+                sidebar = render_feature_tree(project, entries, notes, note, vault_dir) + sidebar
         depth = len(note.out_rel.parts) - 1
         css_href = "../" * depth + "style.css"
         home_href = "../" * depth + "index.html"
