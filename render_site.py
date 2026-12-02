@@ -58,8 +58,8 @@ REPO_ROOT = Path(__file__).parent
 # Project notes read in pipeline order, not alphabetical — that is the order a
 # reader wants them, and the order the derive stages produce them in.
 _PROJECT_NOTE_ORDER = [
-    "discovery", "spec", "situation", "capability", "flow", "changelog",
-    "drift", "todo-view", "notes", "decisions",
+    "discovery", "spec", "decisions-view", "situation", "capability", "flow",
+    "changelog", "drift", "todo-view", "notes", "decisions",
 ]
 
 _FM_RE = re.compile(r"^---\n(.*?)\n---\n", re.DOTALL)
@@ -93,7 +93,7 @@ _SENTINEL_HUMAN_RE = re.compile(r"<!--\s*BEGIN HUMAN ([A-Z][A-Z ]+?)\s*-->")
 # File stems that vault/agents.md lists as machine-owned types
 _MACHINE_STEMS = frozenset([
     "situation", "drift", "todo-view", "index", "flow", "changelog", "discovery",
-    "spec", "spec-view",
+    "spec", "spec-view", "decisions-view",
 ])
 
 # File stems / path conditions that agents.md lists as human-owned types
@@ -929,6 +929,26 @@ def _project_note_sort_key(note):
         return (1, 0, note.stem)
 
 
+_SIDEBAR_HIDDEN_STEMS = frozenset({
+    "spec-view",
+})
+
+
+def _sidebar_hidden_project_note(note) -> bool:
+    """Hide clutter from the project sidebar (pages still render if linked)."""
+    parts = note.rel.parts
+    if not parts or parts[0] != "projects":
+        return False
+    if note.stem in _SIDEBAR_HIDDEN_STEMS:
+        return True
+    # Pack workspace markdown (PRODUCT/DESIGN/…) — Spec Hub covers these
+    if len(parts) >= 3 and parts[2] == "spec":
+        return True
+    if len(parts) >= 3 and parts[2] == "raw":
+        return True
+    return False
+
+
 def build_tree(notes: list) -> dict:
     """Group notes into the sidebar's sections."""
     overview, ideas, journal = [], [], []
@@ -937,9 +957,19 @@ def build_tree(notes: list) -> dict:
     for note in notes:
         parts = note.rel.parts
         if parts[0] == "projects" and len(parts) >= 2:
-            proj = projects.setdefault(parts[1], {"notes": [], "atlas": [], "ideas": []})
+            proj = projects.setdefault(
+                parts[1],
+                {"notes": [], "atlas": [], "decisions": [], "ideas": []},
+            )
             if "atlas" in parts:
                 proj["atlas"].append(note)
+            elif len(parts) >= 3 and parts[2] == "decisions":
+                # Individual ADR files — nested under Decisions, not the main list
+                if note.stem.upper() in ("README", "TEMPLATE"):
+                    continue
+                proj["decisions"].append(note)
+            elif _sidebar_hidden_project_note(note):
+                continue
             else:
                 proj["notes"].append(note)
         elif parts[0] == "ideas":
@@ -959,6 +989,7 @@ def build_tree(notes: list) -> dict:
     for proj in projects.values():
         proj["notes"].sort(key=_project_note_sort_key)
         proj["atlas"].sort(key=lambda n: ("" if n.stem == "index" else n.stem))
+        proj["decisions"].sort(key=lambda n: n.stem, reverse=True)
         proj["ideas"].sort(key=lambda n: n.stem)
 
     return {
@@ -1008,10 +1039,23 @@ def render_sidebar(tree: dict, current, from_note) -> str:
     for name, proj in tree["projects"].items():
         proj_notes = proj["notes"]
         atlas = proj["atlas"]
+        decisions = proj.get("decisions") or []
         proj_ideas = proj.get("ideas") or []
-        active_here = current in proj_notes or current in atlas or current in proj_ideas
+        active_here = (
+            current in proj_notes
+            or current in atlas
+            or current in decisions
+            or current in proj_ideas
+        )
         any_project = any_project or active_here
         body = items(proj_notes)
+        if decisions:
+            body += _details(
+                "decisions",
+                items(decisions),
+                current in decisions,
+                count=len(decisions),
+            )
         if atlas:
             feature_count = sum(1 for n in atlas if n.stem != "index")
             body += _details(
