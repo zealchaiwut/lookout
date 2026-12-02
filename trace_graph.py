@@ -14,9 +14,17 @@ nothing is written to features/<id>.json and the reason is recorded in
 features/<id>.trace-failed.json.
 
 With LOOKOUT_LLM unset the command exits 0 having done nothing.
+
+Batch mode: python3 trace_graph.py <target> --all-stale [--batch-size N]
+traces up to N (default 3) confirmed features whose graph is missing or stale.
+Stale = a mapped file's content differs from when the graph was traced (a
+features/<id>.files.json sidecar of file hashes; else `git diff` against the
+graph's commit_sha; else file mtime vs traced_at). Each traced feature's atlas
+note (atlas/<id>.md) is regenerated from its graph, so both list the same files.
 """
 import argparse
 import datetime
+import hashlib
 import json
 import re
 import subprocess
@@ -175,6 +183,88 @@ def _problems(graph, root, schema) -> list:
     return verify_graph.verify_graph(graph, root, commit_sha=None)
 
 
+def graph_files(graph: dict) -> list:
+    return sorted({n["file"] for n in graph.get("nodes") or []
+                   if isinstance(n.get("file"), str) and n["file"]})
+
+
+def _hash(root: Path, rel: str) -> str:
+    p = root / rel
+    return hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else ""
+
+
+def _write_hashes(out_dir: Path, fid: str, graph: dict, root: Path) -> None:
+    (out_dir / f"{fid}.files.json").write_text(json.dumps(
+        {rel: _hash(root, rel) for rel in graph_files(graph)}, indent=2, sort_keys=True))
+
+
+def is_stale(vault, target, fid, root) -> bool:
+    """No graph yet, or a file the graph maps has changed since it was traced."""
+    d = Path(vault) / "projects" / target / "features"
+    gp = d / f"{fid}.json"
+    if not gp.is_file():
+        return True
+    try:
+        g = json.loads(gp.read_text())
+    except ValueError:
+        return True
+    files, root = graph_files(g), Path(root)
+    side = d / f"{fid}.files.json"
+    if side.is_file():
+        try:
+            old = json.loads(side.read_text())
+        except ValueError:
+            return True
+        return set(old) != set(files) or any(_hash(root, f) != old[f] for f in files)
+    sha = g.get("commit_sha") or ""
+    if sha:
+        r = subprocess.run(["git", "-C", str(root), "diff", "--name-only", sha, "--"],
+                           capture_output=True, text=True, timeout=30)
+        if r.returncode == 0:
+            return bool(set(r.stdout.split()) & set(files))
+    try:
+        t = datetime.datetime.strptime(g["traced_at"], "%Y-%m-%dT%H:%M:%SZ").replace(
+            tzinfo=datetime.timezone.utc).timestamp()
+    except (KeyError, ValueError):
+        return True
+    return any((root / f).is_file() and (root / f).stat().st_mtime > t for f in files)
+
+
+def stale_features(target, vault, root) -> list:
+    """Confirmed features needing a (re)trace: never-traced first, then oldest."""
+    cat = Path(vault) / "projects" / target / "features.yaml"
+    feats = feature_catalog.parse_catalog(cat) if cat.is_file() else []
+    out = []
+    for f in feats:
+        if f.get("status") != "confirmed" or not f.get("id"):
+            continue
+        if is_stale(vault, target, f["id"], root):
+            gp = Path(vault) / "projects" / target / "features" / f"{f['id']}.json"
+            when = ""
+            if gp.is_file():
+                try:
+                    when = json.loads(gp.read_text()).get("traced_at") or ""
+                except ValueError:
+                    pass
+            out.append((when, f["id"]))
+    return [i for _, i in sorted(out)]
+
+
+def trace_all_stale(target, vault, root, batch_size=3, **kw) -> list:
+    """Trace up to batch_size stale confirmed features and regenerate their
+    atlas notes from the graphs. Returns [(feature_id, result), ...]."""
+    import atlas_trace
+    if not llm.enabled():
+        return []
+    results = []
+    for fid in stale_features(target, vault, root)[:max(0, batch_size)]:
+        r = trace(target, fid, vault, root, **kw)
+        if r["status"] in ("written", "open"):
+            atlas_trace.write_note_from_graph(vault, target, r["graph"], fid)
+        results.append((fid, r))
+    return results
+
+
 def trace(target, feature_id, vault, root, budget=DEFAULT_BUDGET, now=None, log=None,
           runtimes=None) -> dict:
     """Returns {status: skipped|written|open|failed, path, reason, graph}."""
@@ -209,6 +299,7 @@ def trace(target, feature_id, vault, root, budget=DEFAULT_BUDGET, now=None, log=
                       target, feature_id, feature, now)
         g["commit_sha"] = commit
         out.write_text(json.dumps(g, indent=2))
+        _write_hashes(out_dir, feature_id, g, root)
         return {"status": "open", "path": out, "graph": g, "reason": "no seeds"}
 
     files = call_path(index, seeds)
@@ -231,6 +322,7 @@ def trace(target, feature_id, vault, root, budget=DEFAULT_BUDGET, now=None, log=
         probs = _problems(g, root, schema)
         if not probs:
             out.write_text(json.dumps(g, indent=2))
+            _write_hashes(out_dir, feature_id, g, root)
             if err.exists():
                 err.unlink()
             return {"status": "written", "path": out, "graph": g, "seeds": seeds,
@@ -250,7 +342,9 @@ def trace(target, feature_id, vault, root, budget=DEFAULT_BUDGET, now=None, log=
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("target")
-    ap.add_argument("feature_id")
+    ap.add_argument("feature_id", nargs="?")
+    ap.add_argument("--all-stale", action="store_true")
+    ap.add_argument("--batch-size", type=int, default=3)
     ap.add_argument("--vault", default=str(REPO_ROOT / "vault"))
     ap.add_argument("--repo")
     ap.add_argument("--targets-yaml", default=str(REPO_ROOT / "targets.yaml"))
@@ -261,6 +355,18 @@ def main(argv=None) -> int:
         return 0
     root = (Path(a.repo).expanduser() if a.repo
             else verify_graph._load_source_root(a.target, Path(a.targets_yaml)))
+    runtimes = classify_graph.load_runtimes(a.target, Path(a.targets_yaml))
+    if a.all_stale:
+        res = trace_all_stale(a.target, a.vault, root, a.batch_size,
+                              budget=a.budget, runtimes=runtimes)
+        for fid, r in res:
+            print(f"{fid}: {r['status']}")
+        if not res:
+            print("No stale features to trace.")
+        return 1 if any(r["status"] == "failed" for _, r in res) else 0
+    if not a.feature_id:
+        print("trace_graph: feature_id required (or --all-stale)", file=sys.stderr)
+        return 2
     r = trace(a.target, a.feature_id, a.vault, root, a.budget,
               runtimes=classify_graph.load_runtimes(a.target, Path(a.targets_yaml)))
     print(f"{r['status']}: {r.get('path') or r.get('reason')}")
