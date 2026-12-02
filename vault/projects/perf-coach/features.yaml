@@ -1,4 +1,48 @@
 features:
+  - id: race-finish-estimate
+    label: Race finish estimate
+    area: calculations
+    status: confirmed
+    entry_points:
+    - backend/services/race_finish_estimate.py::estimate_race_finish
+    evidence:
+    - 'backend/services/race_finish_estimate.py: race-day finish estimate (UAT #121)'
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: activity-sync-and-reconcile
+    label: Activity sync and reconcile
+    area: integrations
+    status: confirmed
+    entry_points:
+    - POST /api/sync/strava
+    - POST /api/sync/strava/reconcile
+    - backend/services/reconcile.py::reconcile_workouts
+    evidence:
+    - 'backend/services/reconcile.py: reconcile_workouts (UAT #121)'
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: week-board
+    label: Week board
+    area: plan
+    status: confirmed
+    entry_points:
+    - backend/services/plan_week_balance.py::balance_week_sessions
+    - backend/services/plan_draft.py::generate_draft_payload
+    - backend/services/plan_draft.py::regenerate_partial_slots
+    evidence:
+    - 'backend/main.py: GET /api/plan/week-load (UAT #121)'
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: coach-week-import
+    label: Coach week import
+    area: plan
+    status: confirmed
+    entry_points:
+    - POST /api/planned-sessions/bulk
+    evidence:
+    - 'backend/main.py: POST /api/planned-sessions/bulk (UAT #121)'
+    created: '2026-12-02'
+    updated: '2026-12-02'
   - id: accept-suggestion-flow
     label: Accept-suggestion flow
     area: readme
@@ -656,7 +700,10 @@ features:
   - id: plan-matching
     label: Plan-matching (planned session → workout)
     area: calculations
-    status: candidate
+    status: confirmed
+    entry_points:
+    - POST /api/planned-sessions/reconcile
+    - backend/services/plan_matching.py::reconcile_user
     evidence:
     - 'docs/calculations/plan-matching.md: topic document'
     created: '2026-12-02'
