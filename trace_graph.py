@@ -23,6 +23,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import classify_graph
 import feature_catalog
 import llm
 import verify_graph
@@ -174,7 +175,8 @@ def _problems(graph, root, schema) -> list:
     return verify_graph.verify_graph(graph, root, commit_sha=None)
 
 
-def trace(target, feature_id, vault, root, budget=DEFAULT_BUDGET, now=None, log=None) -> dict:
+def trace(target, feature_id, vault, root, budget=DEFAULT_BUDGET, now=None, log=None,
+          runtimes=None) -> dict:
     """Returns {status: skipped|written|open|failed, path, reason, graph}."""
     log = log or (lambda m: print(m, file=sys.stderr))
     if not llm.enabled():
@@ -225,6 +227,7 @@ def trace(target, feature_id, vault, root, budget=DEFAULT_BUDGET, now=None, log=
             continue
         g = _assemble(d, target, feature_id, feature, now)
         g["commit_sha"] = commit
+        classify_graph.classify(g, index, runtimes)
         probs = _problems(g, root, schema)
         if not probs:
             out.write_text(json.dumps(g, indent=2))
@@ -258,7 +261,8 @@ def main(argv=None) -> int:
         return 0
     root = (Path(a.repo).expanduser() if a.repo
             else verify_graph._load_source_root(a.target, Path(a.targets_yaml)))
-    r = trace(a.target, a.feature_id, a.vault, root, a.budget)
+    r = trace(a.target, a.feature_id, a.vault, root, a.budget,
+              runtimes=classify_graph.load_runtimes(a.target, Path(a.targets_yaml)))
     print(f"{r['status']}: {r.get('path') or r.get('reason')}")
     return 1 if r["status"] == "failed" else 0
 
