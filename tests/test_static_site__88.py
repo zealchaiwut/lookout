@@ -99,7 +99,7 @@ def test_ac3_output_contains_no_javascript(built):
     out, _ = built
     for page in out.rglob("*.html"):
         text = page.read_text()
-        assert "<script" not in text.lower(), f"{page.name} contains a script tag"
+        assert "<script" not in re.sub(r'<script src="[^"]*assets/lookout\.js" defer></script>', "", text).lower(), f"{page.name} contains a script tag"
         assert "onclick=" not in text.lower()
 
 

@@ -2,7 +2,17 @@
 render_site.py — render the vault to a static HTML site with a tree sidebar.
 
 Static pages, not a web app: no server, no build step, no client framework, no
-network at runtime, and no JavaScript. The output opens with `file://`.
+network at runtime. The output opens with `file://`.
+
+JavaScript rule (replaces the old "no JavaScript" rule)
+-------------------------------------------------------
+Exactly one script is allowed: `assets/lookout.js`, loaded with `defer`. It may
+only toggle tabs, filters and highlights over content already in the HTML.
+Every page must be complete and readable with the script disabled or absent.
+Why: the old absolute ban kept pages robust but ruled out cheap conveniences
+(filtering a long table, tabbing between views) that a browsing tool needs.
+Progressive enhancement keeps the file:// and parse-the-HTML guarantees while
+permitting those; a single script keeps the surface auditable.
 
 The vault holds a few hundred markdown files and the only way to read them is a
 text editor or GitHub. Neither lets you sit down, see the whole fleet, and
@@ -1147,6 +1157,7 @@ td code, th code { white-space: pre-wrap; word-break: break-word; }
   vertical-align: -0.1em; margin-right: 0.25em;
 }
 .swatch-lg { width: 1.4em; height: 1.4em; border-radius: 3px; margin-right: 0; }
+.hl { background: var(--accent-tint); }
 .palette-strip {
   display: flex; flex-wrap: wrap; gap: 0.65rem 1rem;
   margin: 0.8rem 0 1rem; padding: 0.75rem 0;
@@ -1455,7 +1466,7 @@ FEATURE_TREE_CSS = """\
 .feature-tree:not(:has(.ft-variant:target)) #ft-logic { display: block; }
 .feature-tree ul { list-style: none; margin: 0; padding-left: .8rem; }
 .feature-tree .ft-leaf { display: flex; align-items: center; gap: .4rem; padding: .1rem 0; }
-.feature-tree .ft-leaf.current { background: var(--accent-soft, rgba(0,0,0,.06)); font-weight: 600; }
+.feature-tree .ft-leaf.current { background: var(--accent-tint); font-weight: 600; }
 .ft-dot { width: .6rem; height: .6rem; border-radius: 50%; background: var(--accent); flex: none; }
 .ft-dot.candidate { background: transparent; border: 1.5px solid var(--accent); }
 .ft-badge { font-family: var(--mono); font-size: 11px; padding: 0 .3rem; border: 1px solid var(--border); border-radius: 3px; text-decoration: none; }
@@ -1475,6 +1486,7 @@ def _page(title: str, crumb: str, body: str, sidebar: str, css_href: str, home_h
 <link rel="stylesheet" href="{FONTS_URL}">
 <link rel="stylesheet" href="{html.escape(css_href.replace("style.css", "assets/lookout.css"))}">
 <link rel="stylesheet" href="{html.escape(css_href)}">
+<script src="{html.escape(css_href.replace("style.css", "assets/lookout.js"))}" defer></script>
 </head>
 <body>
 {header}
@@ -1527,6 +1539,11 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
     tokens_dest.parent.mkdir(parents=True, exist_ok=True)
     if tokens_dest.resolve() != TOKENS_SRC.resolve():
         tokens_dest.write_text(TOKENS_SRC.read_text(encoding="utf-8"), encoding="utf-8")
+
+    js_src = TOKENS_SRC.with_name("lookout.js")
+    js_dest = out_dir / "assets" / "lookout.js"
+    if js_dest.resolve() != js_src.resolve():
+        js_dest.write_text(js_src.read_text(encoding="utf-8"), encoding="utf-8")
 
     written = 0
     for note in notes:
