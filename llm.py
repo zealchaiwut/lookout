@@ -53,6 +53,9 @@ DEFAULT_TIMEOUT = 120
 ENV_ENABLE = "LOOKOUT_LLM"
 ENV_MODEL = "LOOKOUT_LLM_MODEL"
 ENV_TIMEOUT = "LOOKOUT_LLM_TIMEOUT"
+ENV_BIN = "LOOKOUT_CLAUDE_BIN"
+ENV_BIN_FALLBACK = "COMMANDER_CLAUDE_BIN"
+DEFAULT_BIN = "claude"
 
 # Populated by ask(); read by callers that want to report what a run did.
 STATS = {"hits": 0, "misses": 0, "calls": 0, "failures": 0, "skipped": 0}
@@ -63,9 +66,20 @@ def enabled() -> bool:
     return os.environ.get(ENV_ENABLE, "").strip() in ("1", "true", "yes", "on")
 
 
+def claude_bin() -> str:
+    """CLI executable: LOOKOUT_CLAUDE_BIN, then COMMANDER_CLAUDE_BIN, then `claude`.
+
+    On the mini set LOOKOUT_CLAUDE_BIN=claude-ica (and a model ICA serves,
+    e.g. LOOKOUT_LLM_MODEL=claude-sonnet-5-5).
+    """
+    return (os.environ.get(ENV_BIN, "").strip()
+            or os.environ.get(ENV_BIN_FALLBACK, "").strip()
+            or DEFAULT_BIN)
+
+
 def available() -> bool:
-    """True when the `claude` CLI is on PATH."""
-    return shutil.which("claude") is not None
+    """True when the configured Claude CLI is on PATH."""
+    return shutil.which(claude_bin()) is not None
 
 
 def _cache_key(model: str, prompt: str) -> str:
@@ -116,18 +130,18 @@ def ask(
 
     if not available():
         STATS["failures"] += 1
-        print("llm: `claude` not found on PATH — using deterministic fallback",
+        print(f"llm: `{claude_bin()}` not found on PATH — using deterministic fallback",
               file=sys.stderr)
         return fallback
 
     STATS["misses"] += 1
     STATS["calls"] += 1
     label = f" ({purpose})" if purpose else ""
-    print(f"llm: calling claude -p --model {model}{label} …", file=sys.stderr)
+    print(f"llm: calling {claude_bin()} -p --model {model}{label} …", file=sys.stderr)
 
     try:
         result = subprocess.run(
-            ["claude", "-p", prompt, "--model", model],
+            [claude_bin(), "-p", prompt, "--model", model],
             capture_output=True,
             text=True,
             timeout=timeout,
@@ -168,6 +182,7 @@ def status() -> dict:
     """Snapshot of the current LLM configuration, for `--status` and runbooks."""
     return {
         "enabled": enabled(),
+        "claude_bin": claude_bin(),
         "claude_on_path": available(),
         "model": os.environ.get(ENV_MODEL) or DEFAULT_MODEL,
         "cache_dir": str(DEFAULT_CACHE_DIR),
