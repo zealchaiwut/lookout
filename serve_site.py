@@ -248,9 +248,17 @@ class Handler(SimpleHTTPRequestHandler):
         except Exception as exc:
             self._send(500, f"review failed: {exc}".encode("utf-8"), "text/plain; charset=utf-8")
             return
+        self._regen_features()
         self.send_response(303)
-        self.send_header("Location", "/")
+        self.send_header("Location", self._back(target))
         self.end_headers()
+
+    def _back(self, target: str) -> str:
+        """Return to the page the form was on when the Referer is local, else /."""
+        ref = urlparse(self.headers.get("Referer") or "")
+        if ref.path.startswith("/notes/projects/") and "//" not in ref.path:
+            return ref.path + ("#" + ref.fragment if ref.fragment else "")
+        return "/"
 
     def _regen_features(self) -> None:
         try:
