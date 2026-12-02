@@ -90,6 +90,7 @@ def _detail(project, f, by_rel, atlas_map=None):
             pass
     tiles = []
     for label, note in (("Wiki", wiki), ("Diagram", diagram),
+                        ("Logic wiki", by_rel.get(f"{base}/wiki/{fid}.md")),
                         ("Trace", by_rel.get(f"{base}/trace/{fid}.md")),
                         ("Map", by_rel.get(f"{base}/map/{fid}.md"))):
         if note is not None:
