@@ -76,7 +76,27 @@ def commit_run(target, timestamp, snapshot_branch=None):
     return result.returncode
 
 
+def _extract_llm_backend(argv):
+    """Pop `--llm-backend NAME` / `--llm-backend=NAME` from argv; return NAME or None."""
+    name = None
+    i = 1
+    while i < len(argv):
+        if argv[i] == "--llm-backend" and i + 1 < len(argv):
+            name = argv[i + 1]
+            del argv[i:i + 2]
+        elif argv[i].startswith("--llm-backend="):
+            name = argv[i].split("=", 1)[1]
+            del argv[i]
+        else:
+            i += 1
+    return name
+
+
 def main():
+    backend = _extract_llm_backend(sys.argv)
+    if backend:
+        import llm as llm_module
+        llm_module.set_backend_override(backend)
     # Dispatch --all flag: run every registered target with failure isolation
     if len(sys.argv) >= 2 and sys.argv[1] == "--all":
         lock_path = Path(os.environ.get("LOOKOUT_LOCK_PATH", "/tmp/lookout-all.lock"))

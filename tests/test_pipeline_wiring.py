@@ -394,15 +394,69 @@ def test_llm_uses_claude_print_mode_not_an_sdk(monkeypatch, tmp_path):
     assert "--model" in captured["cmd"]
 
 
-def test_no_module_imports_an_llm_sdk():
-    """No Python in this repo may reach a metered API directly."""
+def _py_files(root):
+    return [p for p in Path(root).rglob("*.py")
+            if "tests" not in p.relative_to(root).parts
+            and "__pycache__" not in p.parts]
+
+
+def find_sdk_imports(root):
+    """Modules importing anthropic or openai."""
+    import re
+    pat = re.compile(r"^\s*(import|from)\s+(anthropic|openai)\b", re.M)
+    return [p.relative_to(root).as_posix() for p in _py_files(root)
+            if pat.search(p.read_text(encoding="utf-8"))]
+
+
+def find_anthropic_key_reads(root):
+    """Code (not docs/comments) reading ANTHROPIC_API_KEY, other than the
+    backend's guard that forbids it."""
+    import re
     offenders = []
-    for path in REPO_ROOT.glob("*.py"):
-        text = path.read_text(encoding="utf-8")
-        for needle in ("import anthropic", "from anthropic", "ANTHROPIC_API_KEY"):
-            if needle in text and path.name != "llm.py":
-                offenders.append(f"{path.name}: {needle}")
-    assert offenders == [], f"metered-API usage found: {offenders}"
+    for p in _py_files(root):
+        rel = p.relative_to(root).as_posix()
+        for line in p.read_text(encoding="utf-8").splitlines():
+            code = line.split("#", 1)[0]
+            if "ANTHROPIC_API_KEY" in code and not (
+                    rel == "llm_backends/openai_http.py" and "FORBIDDEN_KEY_ENV" in code):
+                offenders.append(rel)
+                break
+    return offenders
+
+
+def find_api_key_env_reads(root):
+    """Modules (other than openai_http.py) reading an *API_KEY / api_key_env env var."""
+    import re
+    pat = re.compile(r"(environ|getenv)[^\n]*(API_KEY|api_key_env)")
+    return [p.relative_to(root).as_posix() for p in _py_files(root)
+            if p.relative_to(root).as_posix() != "llm_backends/openai_http.py"
+            and pat.search(p.read_text(encoding="utf-8"))]
+
+
+def test_no_module_imports_an_llm_sdk():
+    """No module imports anthropic or openai."""
+    assert find_sdk_imports(REPO_ROOT) == []
+
+
+def test_nothing_reads_anthropic_api_key():
+    assert find_anthropic_key_reads(REPO_ROOT) == []
+
+
+def test_only_openai_http_reads_an_api_key_env_var():
+    assert find_api_key_env_reads(REPO_ROOT) == []
+
+
+def test_wiring_rules_fail_on_violating_fixtures(tmp_path):
+    (tmp_path / "llm_backends").mkdir()
+    (tmp_path / "a.py").write_text("import anthropic\n")
+    (tmp_path / "b.py").write_text("from openai import OpenAI\n")
+    (tmp_path / "c.py").write_text("import os\nk = os.environ['ANTHROPIC_API_KEY']\n")
+    (tmp_path / "d.py").write_text("import os\nk = os.environ.get('OPENAI_API_KEY')\n")
+    (tmp_path / "llm_backends" / "openai_http.py").write_text(
+        "import os\nk = os.environ.get(env_name)  # api_key_env\n")
+    assert sorted(find_sdk_imports(tmp_path)) == ["a.py", "b.py"]
+    assert find_anthropic_key_reads(tmp_path) == ["c.py"]
+    assert sorted(find_api_key_env_reads(tmp_path)) == ["c.py", "d.py"]
 
 
 # ---------------------------------------------------------------------------
