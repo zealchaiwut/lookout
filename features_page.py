@@ -8,6 +8,7 @@ when it serves the page, so a static file:// copy is read-only.
 import html
 from pathlib import Path
 
+import atlas_map
 import feature_catalog
 
 DISABLED = ' disabled data-needs-server="1"'
@@ -76,7 +77,7 @@ def _queue_item(project, f, others):
             f'{_form(project, fid, "dismiss", "Dismiss")}</div></li>')
 
 
-def _detail(project, f, by_rel):
+def _detail(project, f, by_rel, atlas_map=None):
     fid = f["id"]
     base = f"projects/{project}"
     wiki = by_rel.get(f"{base}/atlas/{fid}.md")
@@ -100,6 +101,12 @@ def _detail(project, f, by_rel):
         return ("<ul>" + "".join(f"<li><code>{ESC(str(i))}</code></li>" for i in items) + "</ul>"
                 if items else "<p class=\"none\">none recorded</p>")
 
+    notes = (atlas_map or {}).get(fid) or []
+    notes_html = ""
+    if notes:
+        notes_html = ("<h4>Atlas notes</h4><ul class=\"atlas-notes\">" + "".join(
+            f'<li><code>{ESC(n["note"])}</code> {ESC(n.get("title") or "")}</li>'
+            for n in notes) + "</ul>")
     status = f.get("status", "candidate")
     return (
         f'<article class="detail" id="d-{ESC(project)}-{ESC(fid)}">'
@@ -108,7 +115,7 @@ def _detail(project, f, by_rel):
         f'{ESC(f.get("area") or "—")}</p>'
         f'<h4>Found by</h4>{ul(f.get("evidence") or [])}'
         f'<h4>Screens</h4>{ul(f.get("screens") or [])}'
-        f'<h4>Key files</h4>{ul(f.get("files") or [])}'
+        f'<h4>Key files</h4>{ul(f.get("files") or [])}{notes_html}'
         f'<div class="tiles">{"".join(tiles)}</div></article>')
 
 
@@ -143,6 +150,12 @@ def render_body(vault: Path, projects: list, notes: list) -> str:
         total["areas"] += c["areas"]
         cands = [f for f in vis if f.get("status") == "candidate"]
         ids = [f["id"] for f in vis]
+        loaded = atlas_map.load_map(vault, project)
+        amap = loaded.get("mapped") or {}
+        unm = loaded.get("unmapped") or []
+        unm_html = ("<h3>Unmapped atlas notes <span class=\"count\">%d</span></h3><ul class=\"unmapped\">" % len(unm)
+                    + "".join(f'<li><code>{ESC(u["note"])}</code> {ESC(u.get("title") or "")}</li>'
+                              for u in unm) + "</ul>") if unm else ""
         strip = (
             '<ol class="strip">'
             f'<li><b>{c["docs"]}</b> Your docs</li>'
@@ -154,8 +167,8 @@ def render_body(vault: Path, projects: list, notes: list) -> str:
         sections.append(
             f'<section class="fp" id="p-{ESC(project)}"><h2>{ESC(project)}</h2>{strip}'
             f'<div class="fp-cols"><div>{_tree(project, vis)}</div>'
-            f'<div class="details">{"".join(_detail(project, f, by_rel) for f in vis)}</div></div>'
-            f'<h3>Review queue <span class="count">{len(cands)}</span></h3>{queue}</section>')
+            f'<div class="details">{"".join(_detail(project, f, by_rel, amap) for f in vis)}</div></div>'
+            f'<h3>Review queue <span class="count">{len(cands)}</span></h3>{queue}{unm_html}</section>')
     if not sections:
         sections.append("<p>No feature catalog yet. Run <code>python3 catalog_seed.py &lt;target&gt;</code>.</p>")
     return (f"<h1>Features</h1><p class=\"fp-counts\">{total['features']} features · "
