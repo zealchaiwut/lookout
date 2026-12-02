@@ -59,6 +59,7 @@ from collectors.spec import collect_spec as _collect_spec
 from collectors.api import collect_endpoints as _collect_endpoints_impl
 from collectors.api import parse_endpoint_tables as _parse_endpoint_tables
 from collectors.api import fill_path_params as _fill_path_params
+from extractors import registry as _extractor_registry
 
 REPO_ROOT = Path(__file__).parent
 TARGETS_YAML = REPO_ROOT / "targets.yaml"
@@ -386,6 +387,21 @@ def _collect_docs_manifest(
 # ---------------------------------------------------------------------------
 # Endpoint collection
 # ---------------------------------------------------------------------------
+
+def _collect_code_index(local_path: Path, out_dir: Path) -> dict:
+    """Run the extractor registry; degrade to absent on error."""
+    try:
+        index = _extractor_registry.write_code_index(local_path, out_dir)
+        return {
+            "status": "ok",
+            "error": "; ".join(
+                f"{e['adapter']}: {e['error']}" for e in index["adapter_errors"]
+            ),
+            "adapters_used": index["adapters_used"],
+        }
+    except Exception as exc:
+        return {"status": "absent", "error": str(exc), "adapters_used": []}
+
 
 def _collect_endpoints(local_path: Path, out_dir: Path, target: str = "") -> dict:
     """Collect read surfaces: OpenAPI YAML preferred, Markdown tables as fallback.
@@ -720,6 +736,7 @@ def gather(target_name):
             "error": endpoints_result["error"],
             "count": endpoints_result["count"],
         }
+        sources["code_index"] = _collect_code_index(local_path, out_dir)
         spec_result = _collect_spec(local_path, out_dir)
         sources["spec"] = {
             "status": spec_result["status"],
