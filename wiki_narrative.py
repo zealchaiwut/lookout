@@ -128,8 +128,17 @@ def render(result) -> str:
     return "\n".join(L) + "\n"
 
 
+def _split_debug(text):
+    head, sep, tail = text.partition("\n## Debug")
+    return head, (sep + tail if sep else "")
+
+
+def _strip_debug(text):
+    return _split_debug(text)[0].rstrip() + "\n"
+
+
 def _strip(text):
-    return re.split(r"\n## How it is calculated", text, 1)[0].rstrip() + "\n"
+    return re.split(r"\n## How it is calculated", _split_debug(text)[0], 1)[0].rstrip() + "\n"
 
 
 def generate(target, feature_id, vault, repo, index=None):
@@ -147,7 +156,8 @@ def generate(target, feature_id, vault, repo, index=None):
     result = narrate(graph, index, repo)
     if not llm.enabled() and not result["steps"]:
         return wiki  # LLM off: leave the deterministic wiki untouched
-    wiki.write_text(_strip(wiki.read_text()) + "\n" + render(result))
+    debug = _split_debug(wiki.read_text())[1]  # Debug section (#128) survives regeneration
+    wiki.write_text(_strip(wiki.read_text()) + "\n" + render(result) + (debug.rstrip() + "\n" if debug else ""))
     return wiki
 
 
