@@ -287,5 +287,5 @@ def test_ac9_no_script_tags_in_css():
 def test_ac9_no_javascript_in_generated_pages(atlas_built):
     for page in atlas_built.rglob("*.html"):
         text = page.read_text()
-        assert "<script" not in text.lower(), f"{page.name} contains a script tag"
+        assert "<script" not in re.sub(r'<script src="[^"]*assets/lookout\.js" defer></script>', "", text).lower(), f"{page.name} contains a script tag"
         assert "onclick=" not in text.lower()

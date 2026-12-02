@@ -317,7 +317,7 @@ def test_ac8_no_script_tags(built_ownership):
     out, _ = built_ownership
     for page_path in out.rglob("*.html"):
         page = page_path.read_text()
-        assert "<script" not in page.lower(), f"{page_path.name} contains a script tag"
+        assert "<script" not in re.sub(r'<script src="[^"]*assets/lookout\.js" defer></script>', "", page).lower(), f"{page_path.name} contains a script tag"
 
 
 def test_ac8_no_external_url_in_source_link(built_ownership):

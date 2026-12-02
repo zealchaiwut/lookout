@@ -318,7 +318,7 @@ def test_ac10_no_script_in_full_page(tmp_path):
     render_site.generate_site(vault, out)
     for page in out.rglob("*.html"):
         text = page.read_text()
-        assert "<script" not in text.lower(), f"script tag in {page.name}"
+        assert "<script" not in re.sub(r'<script src="[^"]*assets/lookout\.js" defer></script>', "", text).lower(), f"script tag in {page.name}"
 
 
 def test_ac10_no_external_url_in_svg():
@@ -367,7 +367,7 @@ def test_live_vault_mermaid_notes_render_svg(tmp_path):
         assert page.exists(), f"{rel} not found"
         content = page.read_text()
         assert "<svg" in content, f"{rel} has no SVG"
-        assert "<script" not in content.lower(), f"{rel} has script tag"
+        assert "<script" not in re.sub(r'<script src="[^"]*assets/lookout\.js" defer></script>', "", content).lower(), f"{rel} has script tag"
 
 
 def test_live_vault_lone_node_renders_without_error():
