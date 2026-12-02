@@ -1212,7 +1212,154 @@ td code, th code { white-space: pre-wrap; word-break: break-word; }
 """
 
 
-def _page(title: str, crumb: str, body: str, sidebar: str, css_href: str, home_href: str) -> str:
+# ---------------------------------------------------------------------------
+# Shared page shell: nav, project switcher, search, version stamp (issue 106)
+# ---------------------------------------------------------------------------
+
+NAV_ITEMS = [
+    ("features", "Features", "features/index.html"),
+    ("wiki", "Wiki", "index.html"),
+    ("diagrams", "Diagrams", "diagrams/index.html"),
+    ("map", "Map", "notes/map.html"),
+    ("trace", "Trace", "trace/index.html"),
+    ("findings", "Findings", "findings/index.html"),
+]
+TARGETS_YAML = REPO_ROOT / "targets.yaml"
+
+
+def load_targets_config(targets_yaml: Path | None = None) -> dict:
+    path = Path(targets_yaml) if targets_yaml else TARGETS_YAML
+    # Line-based read keeps render_site.py stdlib-only (no PyYAML).
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return {"snapshot_branch": "", "targets": []}
+    m = re.search(r"^snapshot_branch:\s*['\"]?([^'\"\s#]+)", text, re.M)
+    block = re.search(r"^targets:\s*\n((?:[ \t]+.*\n?|\s*\n)*)", text, re.M)
+    names = re.findall(r"^  ([A-Za-z0-9_.-]+):", block.group(1), re.M) if block else []
+    return {"snapshot_branch": m.group(1) if m else "", "targets": names}
+
+
+def _manifest_field(text: str, key: str) -> str:
+    m = re.search(r'"%s"\s*:\s*"([^"]*)"' % re.escape(key), text)
+    return m.group(1) if m else ""
+
+
+def latest_manifest(vault_dir: Path, project: str | None = None) -> dict:
+    """Newest raw manifest for `project`, or across all projects. Never the clock."""
+    root = vault_dir / "projects"
+    names = [project] if project else (
+        sorted(d.name for d in root.iterdir() if d.is_dir()) if root.is_dir() else []
+    )
+    best: dict = {}
+    for name in names:
+        raw = root / name / "raw"
+        if not raw.is_dir():
+            continue
+        for snap in sorted(raw.iterdir(), reverse=True):
+            mf = snap / "manifest.json"
+            if not mf.is_file():
+                continue
+            try:
+                text = mf.read_text(encoding="utf-8")
+            except OSError:
+                continue
+            data = {"timestamp": _manifest_field(text, "timestamp"),
+                    "sha": _manifest_field(text, "sha"),
+                    "branch": _manifest_field(text, "branch")}
+            if not data["timestamp"]:
+                continue
+            if data["timestamp"] > best.get("timestamp", ""):
+                best = data
+            break
+    return best
+
+
+def version_stamp_parts(vault_dir: Path, project: str | None, config: dict) -> dict:
+    mf = latest_manifest(vault_dir, project) or (latest_manifest(vault_dir) if project else {})
+    ts = str(mf.get("timestamp", ""))
+    return {
+        "branch": str(mf.get("branch") or config.get("snapshot_branch") or ""),
+        "sha": str(mf.get("sha") or "")[:12],
+        "date": ts[:10],
+    }
+
+
+def render_shell_header(page_type: str, prefix: str, config: dict, stamp: dict,
+                        current_project: str | None = None) -> str:
+    esc = html.escape
+    items = []
+    for key, label, href in NAV_ITEMS:
+        if key == page_type:
+            items.append(f'<a class="active" href="{esc(prefix + href)}" aria-current="true">{esc(label)}</a>')
+        else:
+            items.append(f'<a href="{esc(prefix + href)}">{esc(label)}</a>')
+    projects = "".join(
+        f'<li><a href="{esc(prefix)}notes/projects/{esc(t)}/situation.html"'
+        + (' aria-current="true"' if t == current_project else "")
+        + f">{esc(t)}</a></li>"
+        for t in config.get("targets", [])
+    )
+    parts = [stamp.get("branch") or "—", stamp.get("sha") or "—", stamp.get("date") or "—"]
+    return (
+        '<header class="shell">'
+        f'<a class="shell-brand" href="{esc(prefix)}index.html">lookout</a>'
+        f'<nav class="shell-nav" aria-label="Primary">{"".join(items)}</nav>'
+        '<details class="shell-projects"><summary class="shell-projects-toggle">'
+        f'{esc(current_project or "Projects")}</summary><ul>{projects}</ul></details>'
+        f'<form class="shell-search" role="search" action="{esc(prefix)}search.html" method="get">'
+        '<input type="search" name="q" placeholder="Search" aria-label="Search"></form>'
+        f'<span class="version-stamp" title="branch · sha · snapshot date">'
+        f'{esc(parts[0])} · {esc(parts[1])} · {esc(parts[2])}</span>'
+        '</header>'
+    )
+
+
+def page_type_for(note) -> str:
+    parts = note.rel.parts
+    if note.rel.as_posix() == "map.md":
+        return "map"
+    if len(parts) > 2 and parts[0] == "projects" and parts[2] == "atlas":
+        return "diagrams"
+    return "wiki"
+
+
+SHELL_CSS = """\
+html, body { max-width: 100%; overflow-x: hidden; }
+.shell {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem;
+  padding: .5rem 1rem; border-bottom: 1px solid var(--border);
+  background: var(--surface); font-size: 13.5px;
+}
+.shell-brand { font-weight: 600; text-decoration: none; color: var(--text); }
+.shell-nav { display: flex; flex-wrap: wrap; gap: .2rem .9rem; }
+.shell-nav a {
+  text-decoration: none; color: var(--text); padding: .2rem 0;
+  border-bottom: 2px solid transparent;
+}
+.shell-nav a.active { border-bottom-color: var(--accent); color: var(--accent); }
+.shell-projects { position: relative; }
+.shell-projects summary { cursor: pointer; }
+.shell-projects ul {
+  position: absolute; z-index: 10; margin: .2rem 0 0; padding: .3rem .6rem;
+  list-style: none; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 4px;
+}
+.shell-search input {
+  font: inherit; padding: .2rem .5rem; max-width: 100%;
+  border: 1px solid var(--border); border-radius: 4px;
+  background: var(--bg); color: var(--text);
+}
+.version-stamp { font-family: var(--mono); font-size: 12px; color: var(--text-muted); margin-left: auto; }
+@media (max-width: 720px) {
+  .shell { padding: .5rem; }
+  .version-stamp { margin-left: 0; flex-basis: 100%; overflow-wrap: anywhere; }
+}
+"""
+
+
+def _page(title: str, crumb: str, body: str, sidebar: str, css_href: str, home_href: str,
+          header: str = "") -> str:
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -1226,6 +1373,7 @@ def _page(title: str, crumb: str, body: str, sidebar: str, css_href: str, home_h
 <link rel="stylesheet" href="{html.escape(css_href)}">
 </head>
 <body>
+{header}
 <div class="layout">
 <aside class="sidebar">
 <a class="brand" href="{html.escape(home_href)}">lookout</a>
@@ -1262,14 +1410,15 @@ def _landing_body(tree: dict, notes: list) -> str:
     )
 
 
-def generate_site(vault_dir: Path, out_dir: Path) -> int:
+def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = None) -> int:
     """Render the vault to `out_dir`. Returns the number of HTML files written."""
     notes = collect_notes(vault_dir)
     link_index = build_link_index(notes, vault_dir)
     tree = build_tree(notes)
+    config = load_targets_config(targets_yaml)
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "style.css").write_text(CSS, encoding="utf-8")
+    (out_dir / "style.css").write_text(CSS + SHELL_CSS, encoding="utf-8")
     tokens_dest = out_dir / "assets" / "lookout.css"
     tokens_dest.parent.mkdir(parents=True, exist_ok=True)
     if tokens_dest.resolve() != TOKENS_SRC.resolve():
@@ -1291,10 +1440,15 @@ def generate_site(vault_dir: Path, out_dir: Path) -> int:
         source_href = os.path.relpath(note.path, html_dir).replace("\\", "/")
         badge = _render_ownership_badge(ownership, source_href)
         extra = _idea_belongs_banner(note, link_index)
+        prefix = "../" * depth
+        header = render_shell_header(
+            page_type_for(note), prefix, config,
+            version_stamp_parts(vault_dir, project, config), project,
+        )
         page = _page(
             title, crumb,
             f"<h1>{html.escape(note.title)}</h1>\n{badge}\n{extra}{body}",
-            sidebar, css_href, home_href,
+            sidebar, css_href, home_href, header,
         )
         dest = out_dir / note.out_rel
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -1306,6 +1460,7 @@ def generate_site(vault_dir: Path, out_dir: Path) -> int:
         _landing_body(tree, notes),
         render_sidebar(tree, None, None),
         "style.css", "index.html",
+        render_shell_header("wiki", "", config, version_stamp_parts(vault_dir, None, config)),
     )
     (out_dir / "index.html").write_text(landing, encoding="utf-8")
     written += 1

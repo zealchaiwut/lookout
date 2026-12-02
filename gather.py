@@ -10,6 +10,7 @@ Manifest JSON shape
 {
     "timestamp": str,       # ISO-8601 UTC timestamp of this snapshot run
     "target": str,          # target name as resolved from targets.yaml
+    "sha": str,             # optional: short HEAD sha of the target repo
     "health": {             # from GET /api/health; empty dict when absent
         "status": str,      # health summary field returned by Commander
         ...                 # any additional fields returned by /api/health
@@ -229,6 +230,18 @@ def _collect_gh(slug: str, out_dir: Path, pinned_numbers: set | None = None) -> 
     except Exception as exc:
         return {"status": "absent", "error": str(exc),
                 "pinned_requested": 0, "pinned_resolved": 0}
+
+
+def _git_short_sha(local_path: Path) -> str:
+    """Short HEAD sha of the target repo; '' when unavailable."""
+    try:
+        r = subprocess.run(
+            ["git", "-C", str(local_path), "rev-parse", "--short=12", "HEAD"],
+            capture_output=True, text=True,
+        )
+        return r.stdout.strip() if r.returncode == 0 else ""
+    except Exception:
+        return ""
 
 
 def _collect_git(local_path: Path, out_dir: Path) -> dict:
@@ -733,6 +746,10 @@ def gather(target_name):
         "health": health,
         "sources": sources,
     }
+    if local_path is not None:
+        sha = _git_short_sha(local_path)
+        if sha:
+            manifest["sha"] = sha
     with open(out_dir / "manifest.json", "w") as fh:
         json.dump(manifest, fh, indent=2)
 
