@@ -1041,27 +1041,31 @@ def render_sidebar(tree: dict, current, from_note) -> str:
 # Page assembly
 # ---------------------------------------------------------------------------
 
+FONTS_URL = (
+    "https://fonts.googleapis.com/css2?family=Geist+Mono&family=Geist:wght@400;600"
+    "&family=Instrument+Serif&display=swap"
+)
+TOKENS_SRC = REPO_ROOT / "site" / "assets" / "lookout.css"
+
 CSS = """\
 :root {
-  --bg: #fdfdfc;
-  --surface: #f4f4f2;
-  --border: #e0e0dc;
-  --text: #22222a;
-  --text-muted: #6a6a76;
-  --accent: #3a5a8c;
-  --code-bg: #f0f0ee;
-  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --bg: var(--paper);
+  --surface: var(--paper-2);
+  --border: var(--rule);
+  --text: var(--ink);
+  --text-muted: var(--muted);
+  --code-bg: var(--paper-2);
+  --font: var(--font-node);
+  --mono: var(--font-label);
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #16161a;
-    --surface: #1e1e24;
-    --border: #2e2e36;
-    --text: #e6e6ea;
-    --text-muted: #9a9aa8;
-    --accent: #7fa3d8;
-    --code-bg: #24242c;
+    --bg: var(--paper);
+    --surface: var(--paper-2);
+    --border: var(--rule);
+    --text: var(--ink);
+    --text-muted: var(--muted);
+    --code-bg: var(--paper-2);
   }
 }
 * { box-sizing: border-box; }
@@ -1215,6 +1219,10 @@ def _page(title: str, crumb: str, body: str, sidebar: str, css_href: str, home_h
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{html.escape(title)}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="{FONTS_URL}">
+<link rel="stylesheet" href="{html.escape(css_href.replace("style.css", "assets/lookout.css"))}">
 <link rel="stylesheet" href="{html.escape(css_href)}">
 </head>
 <body>
@@ -1262,6 +1270,10 @@ def generate_site(vault_dir: Path, out_dir: Path) -> int:
 
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "style.css").write_text(CSS, encoding="utf-8")
+    tokens_dest = out_dir / "assets" / "lookout.css"
+    tokens_dest.parent.mkdir(parents=True, exist_ok=True)
+    if tokens_dest.resolve() != TOKENS_SRC.resolve():
+        tokens_dest.write_text(TOKENS_SRC.read_text(encoding="utf-8"), encoding="utf-8")
 
     written = 0
     for note in notes:
