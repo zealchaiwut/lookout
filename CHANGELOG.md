@@ -5,12 +5,33 @@ sprint finishes. Dated per-sprint files live under [docs/changelog/](docs/change
 
 ## Unreleased
 
+- History and decision candidates (sprint-20): `gather.py` collects sprint /
+  issue / PR facts (`facts.json`); `history.py` builds project, feature and
+  node timelines with supersedes links (`history.json`);
+  `decision_candidates.py <target> [--cap N]` asks the LLM (only when
+  `LOOKOUT_LLM` is set) for decisions explicit in commit/PR text and writes
+  `decisions_candidates.json`. Quotes must appear verbatim and be under 30
+  words. Candidates never touch the human-owned `decisions.md` until
+  confirmed (`POST /decisions/<target>/confirm`, localhost only, appends with a
+  `confirmed_from:` line); dismissed candidates are never re-proposed.
+  Changelog: [docs/changelog/sprint-20.md](docs/changelog/sprint-20.md).
+
 - Feature graphs (sprint-19): `trace_graph.py` LLM-traces a feature from its
   catalog entry points into `vault/projects/<target>/features/<id>.json`;
   `--all-stale` batch mode retraces stale features and regenerates atlas notes
   from the graphs; `classify_graph.py` deterministically assigns runtimes and
   llm/db node types; oversized seed files are sliced to entry-point functions.
   Five perf-coach graphs traced as UAT. See [docs/feature-graph.md](docs/feature-graph.md).
+
+- Site cleanup: drop `spec-view` stub; hide `spec/` and `decisions/` pack
+  files from the project sidebar; remove Spec Hub Plan pane and PRODUCT
+  milestones table (stale vs GitHub — rejoin later). API map + capability
+  Read surfaces grouped by path category; atlas/handler sparsity explained.
+
+- Decision Hub (`decisions-view.md`): human ADR-lite files under
+  `decisions/` joined to GitHub issue/PR/sprint status from the snapshot,
+  with three timelines (decided / issue created / implemented). CLI:
+  `lookout decide`. Sample viral-radar decisions VR-D1 / VR-D2.
 
 - Spec Hub (`spec.md`): Product · Requirements · Design · API · Plan with
   status chrome, TOC anchors, palette swatches on the site. Thin `spec-view`

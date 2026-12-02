@@ -223,6 +223,35 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Location", "/features/index.html")
         self.end_headers()
 
+    def _decision(self, path: str) -> None:
+        """POST /decisions/<target>/<confirm|dismiss> id=<candidate id> (localhost only)."""
+        import decision_candidates as dc  # noqa: PLC0415
+
+        parts = path.split("/")
+        if len(parts) != 4 or parts[3] not in ("confirm", "dismiss"):
+            self._send(404, b"not found")
+            return
+        target, action = parts[2], parts[3]
+        if target not in self.valid_targets:
+            self._send(404, b"unknown target")
+            return
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            n = 0
+        form = parse_qs(self.rfile.read(min(n, 65536)).decode("utf-8", "replace"))
+        try:
+            dc.review(self.vault_dir, target, (form.get("id") or [""])[0], action)
+        except dc.CandidateError as exc:
+            self._send(exc.code, str(exc).encode("utf-8"), "text/plain; charset=utf-8")
+            return
+        except Exception as exc:
+            self._send(500, f"review failed: {exc}".encode("utf-8"), "text/plain; charset=utf-8")
+            return
+        self.send_response(303)
+        self.send_header("Location", "/")
+        self.end_headers()
+
     def _regen_features(self) -> None:
         try:
             import render_site  # noqa: PLC0415
@@ -238,6 +267,9 @@ class Handler(SimpleHTTPRequestHandler):
         path = parsed.path.rstrip("/") or "/"
         if path.startswith("/features/"):
             self._review(path)
+            return
+        if path.startswith("/decisions/"):
+            self._decision(path)
             return
         target = None
         if path == "/resync":
