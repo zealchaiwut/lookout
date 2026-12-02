@@ -101,3 +101,42 @@ _LLM-written, verified against source: every citation exists and every constant 
 ## Open questions
 
 - Step "Convert B-race to score ceiling" dropped: constant 1000 not found in backend/services/score_ceiling.py.
+
+## Debug
+
+### Stale docs
+
+- `README.md` — last edited 2026-08-05; 1 later commit(s) touched this feature's files:
+  - `d1380635` 2026-08-06 feat(plan): session swap picker, actuals, homework, add_to_set
+- `docs/calculations/coach-narrative.md` — last edited 2026-07-17; 4 later commit(s) touched this feature's files:
+  - `d1380635` 2026-08-06 feat(plan): session swap picker, actuals, homework, add_to_set
+  - `91540076` 2026-08-01 fix: training_load_snapshots never invalidated when workout data changed
+  - `cf062751` 2026-07-31 fix: S2 mechanical remainder + make Bangkok time explicit in code
+  - `afc0923b` 2026-07-31 fix(taper): restore A/B race priority — every race was getting the A-race taper
+- `docs/calculations/projection.md` — last edited 2026-07-10; 7 later commit(s) touched this feature's files:
+  - `d1380635` 2026-08-06 feat(plan): session swap picker, actuals, homework, add_to_set
+  - `91540076` 2026-08-01 fix: training_load_snapshots never invalidated when workout data changed
+  - `cf062751` 2026-07-31 fix: S2 mechanical remainder + make Bangkok time explicit in code
+  - `afc0923b` 2026-07-31 fix(taper): restore A/B race priority — every race was getting the A-race taper
+  - `70c5a26c` 2026-07-17 fix(coach): Performance SoT estimates and consultative Dream voice
+  - `d7d0a5a8` 2026-07-13 feat: close CTL/ATL calibration loop — accepted constants now used (issue #1366)
+  - `7122a9aa` 2026-07-10 fix(projection): cap the race-day taper bonus at +5% — 1:54 half was freshness inflation
+- `docs/calculations/score-reanchor-proposal.md` — last edited 2026-07-10; 6 later commit(s) touched this feature's files:
+  - `d1380635` 2026-08-06 feat(plan): session swap picker, actuals, homework, add_to_set
+  - `91540076` 2026-08-01 fix: training_load_snapshots never invalidated when workout data changed
+  - `cf062751` 2026-07-31 fix: S2 mechanical remainder + make Bangkok time explicit in code
+  - `afc0923b` 2026-07-31 fix(taper): restore A/B race priority — every race was getting the A-race taper
+  - `70c5a26c` 2026-07-17 fix(coach): Performance SoT estimates and consultative Dream voice
+  - `d7d0a5a8` 2026-07-13 feat: close CTL/ATL calibration loop — accepted constants now used (issue #1366)
+- `docs/calculations/training-load.md` — last edited 2026-07-31; 3 later commit(s) touched this feature's files:
+  - `d1380635` 2026-08-06 feat(plan): session swap picker, actuals, homework, add_to_set
+  - `91540076` 2026-08-01 fix: training_load_snapshots never invalidated when workout data changed
+  - `cf062751` 2026-07-31 fix: S2 mechanical remainder + make Bangkok time explicit in code
+
+### Contradiction candidates (unconfirmed)
+
+_LLM-raised; each quote was found verbatim at the cited line. These are candidates for a human to check, not confirmed findings._
+
+- Candidate: Comment at line 280 states 'today or yesterday' as the freshness window for shown predictions, but the code immediately below checks for ≤7 days.
+  - doc: "# Prefer a fresh shown prediction (today or yesterday) — exact SoT." — backend/services/race_finish_estimate.py:280
+  - code: "if (today - as_of).days <= 7:" — backend/services/race_finish_estimate.py:284
