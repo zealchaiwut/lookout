@@ -4,8 +4,10 @@ from pathlib import Path
 
 from extractors.profile import ProfileAdapter
 from extractors.python import PythonAdapter
+from extractors.jobs import JobsAdapter
+from extractors.frontend import FrontendAdapter
 
-ADAPTERS = [ProfileAdapter(), PythonAdapter()]
+ADAPTERS = [ProfileAdapter(), PythonAdapter(), JobsAdapter(), FrontendAdapter()]
 
 
 def run_adapters(repo_path, adapters=None) -> dict:
@@ -21,7 +23,9 @@ def run_adapters(repo_path, adapters=None) -> dict:
         try:
             if not adapter.detect(repo):
                 continue
-            result = adapter.extract(repo)
+            result = (adapter.extract(repo, index)
+                      if getattr(adapter, "uses_index", False)
+                      else adapter.extract(repo))
             index.update(result or {})
             used.append(adapter.name)
         except Exception as exc:
