@@ -1,0 +1,1224 @@
+features:
+  - id: accept-suggestion-flow
+    label: Accept-suggestion flow
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Accept-suggestion flow'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: activity-streams
+    label: Activity streams
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Activity streams'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: acwr-guardrail
+    label: ACWR & Guardrail
+    area: calculations
+    status: candidate
+    evidence:
+    - 'docs/calculations/acwr-guardrail.md: topic document'
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: acwr-training-load-guidance
+    label: ACWR training-load guidance
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''ACWR training-load guidance'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: api
+    label: Hermes External Agent API Reference
+    area: features
+    status: candidate
+    evidence:
+    - 'docs/features/api.md: topic document'
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: architecture
+    label: Integrations Architecture
+    area: integrations
+    status: candidate
+    evidence:
+    - 'docs/integrations/architecture.md: topic document'
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: auto-threshold-suggestions
+    label: Auto-threshold suggestions
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Auto-threshold suggestions'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: banister-held-out-mse-validation
+    label: Banister held-out MSE validation
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Banister held-out MSE validation'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: banister-parameter-fitting
+    label: Banister parameter fitting
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Banister parameter fitting'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: body-composition-modifier
+    label: Body-composition modifier
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Body-composition modifier'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: body-measurements
+    label: Body measurements
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Body measurements'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: body-modifier-guardrail
+    label: Body-modifier guardrail
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Body-modifier guardrail'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: bodyweight-ewma-trend
+    label: Bodyweight EWMA trend
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Bodyweight EWMA trend'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: calibration-status-surface
+    label: Calibration status surface
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Calibration status surface'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: coach-export
+    label: Coach export
+    area: features
+    status: candidate
+    evidence:
+    - 'docs/features/coach-export.md: topic document'
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: coach-export-paste-to-claude-loop
+    label: Coach export — paste-to-Claude loop
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Coach export — paste-to-Claude loop'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: coach-narrative
+    label: Coach narrative (Home Now / Focus / Dream / Reflection)
+    area: calculations
+    status: candidate
+    evidence:
+    - 'docs/calculations/coach-narrative.md: topic document'
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: coach-plan-race-goal-projection-weekly-message-home-card
+    label: Coach plan — race goal, projection, weekly message & Home card
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Coach plan — race goal, projection, weekly message
+      & Home card'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: code-state
+    label: Code State
+    area: architecture
+    status: candidate
+    evidence:
+    - 'docs/architecture/code-state.md: topic document'
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: core-purpose
+    label: Core Purpose
+    area: product
+    status: candidate
+    evidence:
+    - 'PRODUCT.md: section heading ''Core Purpose'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: ctl-atl-calibration-loop-closed
+    label: CTL/ATL calibration loop closed
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''CTL/ATL calibration loop closed'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: daily-bodyweight-upsert
+    label: Daily bodyweight upsert
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Daily bodyweight upsert'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: daily-wellness-metrics
+    label: Daily wellness metrics
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Daily wellness metrics'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: data-model-highlights
+    label: Data Model Highlights
+    area: product
+    status: candidate
+    evidence:
+    - 'PRODUCT.md: section heading ''Data Model Highlights'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: deterministic-coach-plan
+    label: Deterministic coach plan
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Deterministic coach plan'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: duration-curves
+    label: Duration curves
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Duration curves'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: economy-backfill
+    label: Economy backfill
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Economy backfill'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: economy-ceiling-bonus-in-projection
+    label: Economy ceiling bonus in projection
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Economy ceiling bonus in projection'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: economy-contribution-in-projection
+    label: Economy contribution in projection
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Economy contribution in projection'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: economy-stimulus-model
+    label: Economy stimulus model
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Economy stimulus model'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: endurance-aborted-session-guard
+    label: Endurance aborted-session guard
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Endurance aborted-session guard'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: endurance-training-run-recalibration
+    label: Endurance training-run recalibration
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Endurance training-run recalibration'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: energy-availability-proxy
+    label: Energy-availability proxy
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Energy-availability proxy'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: fit-data-collector-with-minimum-data-gate
+    label: Fit-data collector with minimum-data gate
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Fit-data collector with minimum-data gate'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: fitness-fatigue-form-model
+    label: Fitness / fatigue / form model
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Fitness / fatigue / form model'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: fitness-projection-engine
+    label: Fitness projection engine
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Fitness projection engine'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: form-projection
+    label: Form projection
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Form projection'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: fuel
+    label: Fuel
+    area: calculations
+    status: candidate
+    evidence:
+    - 'docs/calculations/fuel.md: topic document'
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: gap-analysis
+    label: Gap Analysis
+    area: calculations
+    status: candidate
+    evidence:
+    - 'docs/calculations/gap-analysis.md: topic document'
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: gap-analyzer
+    label: Gap analyzer
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Gap analyzer'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: gap-finding-coaching-layer
+    label: Gap-finding coaching layer
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Gap-finding coaching layer'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: google-drive-health-sync-sleep-import
+    label: Google Drive / Health Sync sleep import
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Google Drive / Health Sync sleep import'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: habit-adherence-analytics
+    label: Habit adherence analytics
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Habit adherence analytics'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: habit-outcome-alignment
+    label: Habit-outcome alignment
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Habit-outcome alignment'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: habit-tracking
+    label: Habit tracking
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Habit tracking'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: habits
+    label: Habits feature
+    area: features
+    status: candidate
+    evidence:
+    - 'docs/features/habits.md: topic document'
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: habits-streaks
+    label: Habits streaks
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Habits streaks'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: habits-training-general-sections
+    label: Habits Training / General sections
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Habits Training / General sections'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: health-check
+    label: Health check
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Health check'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: heat-humidity-normalization
+    label: Heat & humidity normalization
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Heat & humidity normalization'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: home
+    label: Home Page
+    area: features
+    status: candidate
+    evidence:
+    - 'docs/features/home.md: topic document'
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: intensity-distribution-chart
+    label: Intensity-distribution chart
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Intensity-distribution chart'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: key-features
+    label: Key Features
+    area: product
+    status: candidate
+    evidence:
+    - 'PRODUCT.md: section heading ''Key Features'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: lagged-ceiling-lift
+    label: Lagged ceiling lift
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Lagged ceiling lift'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: lean-program
+    label: The lean program
+    area: features
+    status: candidate
+    evidence:
+    - 'docs/features/lean-program.md: topic document'
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: lean-program-phase-0-the-persistent-consult-loop
+    label: Lean program — Phase 0, the persistent consult loop
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Lean program — Phase 0, the persistent consult
+      loop'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: lean-program-phase-1-the-daily-floor
+    label: Lean program — Phase 1, the daily floor
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Lean program — Phase 1, the daily floor'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: lean-program-phase-2-structural-deficit-guardrails
+    label: Lean program — Phase 2, structural deficit + guardrails
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Lean program — Phase 2, structural deficit +
+      guardrails'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: lean-program-phase-3-habits-and-week-composition
+    label: Lean program — Phase 3, habits and week composition
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Lean program — Phase 3, habits and week composition'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: lean-program-phase-4-calibration-sprints-and-the-weight-hypothesis
+    label: Lean program — Phase 4, calibration sprints and the weight hypothesis
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Lean program — Phase 4, calibration sprints
+      and the weight hypothesis'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: llm-coaching-layer
+    label: LLM coaching layer
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''LLM coaching layer'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: load-plan
+    label: Session Load Plan
+    area: calculations
+    status: candidate
+    evidence:
+    - 'docs/calculations/load-plan.md: topic document'
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: mobile-first-daily-flow
+    label: Mobile-first daily flow
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Mobile-first daily flow'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: monthly-athlete-summary-with-supercompensation-detection
+    label: Monthly athlete summary with supercompensation detection
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Monthly athlete summary with supercompensation
+      detection'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: multi-user
+    label: Multi-user
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Multi-user'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: muscle-balance-view-planning-guard
+    label: Muscle balance view & planning guard
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Muscle balance view & planning guard'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: muscle-load
+    label: Muscle-Load Ledger
+    area: calculations
+    status: candidate
+    evidence:
+    - 'docs/calculations/muscle-load.md: topic document'
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: muscle-load-ledger
+    label: Muscle-load ledger
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Muscle-load ledger'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: mvp-daily-use
+    label: MVP Daily-Use Guide
+    area: features
+    status: candidate
+    evidence:
+    - 'docs/features/mvp-daily-use.md: topic document'
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: normalized-power
+    label: Normalized power
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Normalized power'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: peak-tracking
+    label: Peak tracking
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Peak tracking'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: per-run-endurance-signal
+    label: Per-run endurance signal
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Per-run endurance signal'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: per-run-speed-signal
+    label: Per-run speed signal
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Per-run speed signal'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: per-user-banister-parameter-storage
+    label: Per-user Banister parameter storage
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Per-user Banister parameter storage'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: performance-curve
+    label: Performance curve
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Performance curve'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: performance-scores
+    label: Performance Scores
+    area: calculations
+    status: candidate
+    evidence:
+    - 'docs/calculations/performance-scores.md: topic document'
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: performance-trends
+    label: Performance trends
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Performance trends'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: periodic-model-refit-with-versioning-rollback
+    label: Periodic model refit with versioning & rollback
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Periodic model refit with versioning & rollback'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: persisted-lap-intensity-bands
+    label: Persisted lap intensity bands
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Persisted lap intensity bands'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: persisted-performance-score-history-honest-block-deltas
+    label: Persisted performance score history + honest block deltas
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Persisted performance score history + honest
+      block deltas'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: plan-editor-ui
+    label: Plan editor UI
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Plan editor UI'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: plan-matching
+    label: Plan-matching (planned session → workout)
+    area: calculations
+    status: candidate
+    evidence:
+    - 'docs/calculations/plan-matching.md: topic document'
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: plan-projection-endpoint
+    label: Plan projection endpoint
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Plan projection endpoint'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: plan-races-checkpoints-api
+    label: Plan races/checkpoints API
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Plan races/checkpoints API'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: planned-load-schedule-generation
+    label: Planned-load schedule generation
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Planned-load schedule generation'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: polarized-split-check
+    label: Polarized-split check
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Polarized-split check'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: post-race-confidence-band-tightening
+    label: Post-race confidence band tightening
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Post-race confidence band tightening'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: power-to-weight
+    label: Power-to-Weight (W/kg) Trend
+    area: calculations
+    status: candidate
+    evidence:
+    - 'docs/calculations/power-to-weight.md: topic document'
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: power-to-weight-trend
+    label: Power-to-weight trend
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Power-to-weight trend'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: prediction-snapshots
+    label: Prediction snapshots
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Prediction snapshots'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: primary-user
+    label: Primary User
+    area: product
+    status: candidate
+    evidence:
+    - 'PRODUCT.md: section heading ''Primary User'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: projection
+    label: Projection
+    area: calculations
+    status: candidate
+    evidence:
+    - 'docs/calculations/projection.md: topic document'
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: projection-screen
+    label: Projection screen
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Projection screen'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: race-checkpoints
+    label: Race checkpoints
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Race checkpoints'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: race-readiness
+    label: Race readiness
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Race readiness'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: race-specificity-progress
+    label: Race specificity progress
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Race specificity progress'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: race-targets
+    label: Race targets
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Race targets'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: rate-guardrail
+    label: Rate guardrail
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Rate guardrail'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: readiness
+    label: Readiness
+    area: calculations
+    status: candidate
+    evidence:
+    - 'docs/calculations/readiness.md: topic document'
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: readiness-score
+    label: Readiness score
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Readiness score'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: riegel-cross-distance-equivalence
+    label: Riegel cross-distance equivalence
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Riegel cross-distance equivalence'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: rolling-intensity-distribution
+    label: Rolling intensity distribution
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Rolling intensity distribution'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: run-builder
+    label: Run Builder
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Run Builder'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: run-form-metrics
+    label: Run form metrics
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Run form metrics'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: run-view
+    label: Run View
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Run View'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: running-performance-scores
+    label: Running performance scores
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Running performance scores'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: running-tss
+    label: Running TSS
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Running TSS'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: score-ceiling-recalibration-from-b-race-result
+    label: Score-ceiling recalibration from B-race result
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Score-ceiling recalibration from B-race result'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: score-reanchor-proposal
+    label: Endurance/Speed score re-anchor
+    area: calculations
+    status: candidate
+    evidence:
+    - 'docs/calculations/score-reanchor-proposal.md: topic document'
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: session-intensity-zones
+    label: Session intensity zones
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Session intensity zones'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: session-profile-detection
+    label: Session profile detection
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Session profile detection'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: session-signal-panel
+    label: Session signal panel
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Session signal panel'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: settings-zones-section
+    label: Settings — Zones section
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Settings — Zones section'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: signal-backfill
+    label: Signal backfill
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Signal backfill'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: sparse-speed-signal-density-detection
+    label: Sparse speed-signal density detection
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Sparse speed-signal density detection'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: speed-pr-detection
+    label: Speed PR detection
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Speed PR detection'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: strava
+    label: Strava Integration Setup
+    area: integrations
+    status: candidate
+    evidence:
+    - 'docs/integrations/strava.md: topic document'
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: strava-sync
+    label: Strava sync
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Strava sync'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: strength-plyo-session-logging
+    label: Strength & plyo session logging
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Strength & plyo session logging'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: strength-pr-storage
+    label: Strength PR storage
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Strength PR storage'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: strength-tss
+    label: Strength TSS
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Strength TSS'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: strength-view
+    label: Strength View
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Strength View'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: structural-dose-stats
+    label: Structural dose stats
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Structural dose stats'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: stryd
+    label: Stryd Integration Setup
+    area: integrations
+    status: candidate
+    evidence:
+    - 'docs/integrations/stryd.md: topic document'
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: stryd-integration
+    label: Stryd integration
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Stryd integration'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: summary-digest-card
+    label: Summary digest card
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Summary digest card'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: taper-recommendation
+    label: Taper recommendation
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Taper recommendation'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: tech-stack
+    label: Tech Stack
+    area: product
+    status: candidate
+    evidence:
+    - 'PRODUCT.md: section heading ''Tech Stack'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: today-recommendation
+    label: Today recommendation
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Today recommendation'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: training-load
+    label: Training Load
+    area: calculations
+    status: candidate
+    evidence:
+    - 'docs/calculations/training-load.md: topic document'
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: training-log
+    label: Training log
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Training log'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: training-performance-sub-tab
+    label: Training > Performance sub-tab
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Training > Performance sub-tab'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: training-plan-model
+    label: Training plan model
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Training plan model'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: training-plan-sub-tab
+    label: Training Plan sub-tab
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Training Plan sub-tab'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: treadmill-incline-ngp-normalization
+    label: Treadmill incline → NGP normalization
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Treadmill incline → NGP normalization'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: tss
+    label: TSS
+    area: calculations
+    status: candidate
+    evidence:
+    - 'docs/calculations/tss.md: topic document'
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: tunable-economy-priors
+    label: Tunable economy priors
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Tunable economy priors'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: unified-daily-training-load-series
+    label: Unified daily training load series
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Unified daily training load series'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: unified-readiness-auto-recompute
+    label: Unified readiness + auto-recompute
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Unified readiness + auto-recompute'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: user-settings
+    label: User Settings
+    area: features
+    status: candidate
+    evidence:
+    - 'docs/features/user-settings.md: topic document'
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: verdict-history
+    label: Verdict history
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Verdict history'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: verdict-v2-readiness-injuries-modulate-the-verdict
+    label: Verdict v2 — readiness & injuries modulate the verdict
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Verdict v2 — readiness & injuries modulate the
+      verdict'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: weekly-athlete-summary
+    label: Weekly athlete summary
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Weekly athlete summary'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: weekly-cut-review
+    label: Weekly cut review
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Weekly cut review'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: weekly-habits-widget
+    label: Weekly habits widget
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Weekly habits widget'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: weight-plans
+    label: Weight plans
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Weight plans'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: weight-tab-revamp-pass0
+    label: Weight tab revamp
+    area: features
+    status: candidate
+    evidence:
+    - 'docs/features/weight-tab-revamp-pass0.md: topic document'
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: weight-tracking
+    label: Weight Tracking
+    area: features
+    status: candidate
+    evidence:
+    - 'docs/features/weight-tracking.md: topic document'
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: weight-tracking-readme
+    label: Weight tracking
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Weight tracking'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: weight-trend-rate
+    label: Weight-trend rate with a confidence interval
+    area: calculations
+    status: candidate
+    evidence:
+    - 'docs/calculations/weight-trend-rate.md: topic document'
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: weight-trend-rate-with-a-confidence-interval
+    label: Weight-trend rate with a confidence interval
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Weight-trend rate with a confidence interval'''
+    created: '2026-12-02'
+    updated: '2026-12-02'
+  - id: zone-2-tracking
+    label: Zone 2 tracking
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Zone 2 tracking'''
+    created: '2026-12-02'
+    updated: '2026-12-02'

@@ -44,6 +44,7 @@ The following file types are owned by human contributors. The agent pipeline mus
 - **learning** — learning logs and retrospectives
 - **decisions** — architectural and product decision records
 - **agents.md** — this control note (human-maintained)
+- **features.yaml** — `vault/projects/<target>/features.yaml`, the feature catalog (see `docs/feature-catalog.md`)
 - **idea freeform tops** — top-of-mind idea entries written by humans
 
 ## Idea Note Conventions
