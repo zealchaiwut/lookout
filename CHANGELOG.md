@@ -5,6 +5,13 @@ sprint finishes. Dated per-sprint files live under [docs/changelog/](docs/change
 
 ## Unreleased
 
+- Logic wiki (sprint-21): per-feature wiki pages built by `wiki_sections.py`
+  (deterministic), `wiki_narrative.py` (verified LLM calculation steps) and
+  `wiki_drift.py` (stale docs + contradiction candidates), rendered by
+  `wiki_page.py` with history/decisions and step/filter interactions. UAT on
+  three perf-coach features. See [docs/wiki.md](docs/wiki.md) and
+  [docs/changelog/sprint-21.md](docs/changelog/sprint-21.md).
+
 - History and decision candidates (sprint-20): `gather.py` collects sprint /
   issue / PR facts (`facts.json`); `history.py` builds project, feature and
   node timelines with supersedes links (`history.json`);
