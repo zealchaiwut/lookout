@@ -3,28 +3,67 @@
 Lookout is deterministic by default. A handful of stages produce output that no
 amount of regex can make useful, and those — and only those — may call a model.
 
-**The rule: every model call goes through `llm.ask()`, and `llm.ask()` only ever
-shells out to `claude -p`.** That bills the Claude.ai subscription. Nothing in
-this repository may import an SDK or read an API key.
+**The rule: every model call goes through `llm.ask()`. No metered Anthropic API
+key, ever.** `llm.ask()` has two backends: `cli` (`claude -p`, the default) and
+`api` (direct OpenAI-compatible calls to IBM ICA v3). Nothing in this repository
+may import `anthropic` or `openai`, read `ANTHROPIC_API_KEY`, or read any API key
+env var outside `llm_backends/openai_http.py`.
 
 ---
 
-## Why
+## Backends
 
-There are two ways to reach a Claude model:
-
-| Surface | Funded by | Allowed here |
+| Backend | Reaches the model via | Credential |
 |---|---|---|
-| `claude -p "…"` (CLI, print mode) | Claude.ai subscription | **yes — the only permitted path** |
-| `anthropic` SDK / HTTP API | metered API credit | **no** |
+| `cli` (default) | `claude -p` (or `LOOKOUT_CLAUDE_BIN`, e.g. `claude-ica`) | the CLI's own login |
+| `api` | `POST {base_url}/chat/completions` over urllib | env var named by `llm.api.api_key_env` (default `OPENAI_API_KEY`), an ICA key |
 
-Lookout runs nightly across every registered target. A metered path would turn a
-background sweep into a recurring bill with no ceiling. The subscription path has
-a ceiling by construction.
+The metered Anthropic API / SDK remains forbidden.
+`tests/test_pipeline_wiring.py` fails the build if a module imports `anthropic`
+or `openai`, if any code reads `ANTHROPIC_API_KEY`, or if anything other than
+`llm_backends/openai_http.py` reads an API key env var.
 
-`tests/test_pipeline_wiring.py::test_no_module_imports_an_llm_sdk` fails the
-build if any module outside `llm.py` mentions `import anthropic`,
-`from anthropic`, or `ANTHROPIC_API_KEY`.
+### Config block (`targets.yaml`)
+
+```yaml
+llm:
+  backend: cli            # cli | api
+  fallback_backend: cli   # optional; tried if the primary fails
+  model: haiku            # default alias
+  models:                 # optional alias -> id overrides, per backend
+    api: {haiku: claude-haiku-4-5, sonnet: claude-sonnet-5-5}
+  api:
+    base_url: https://sg.ica.ibm.com/ica/apis/v3
+    api_key_env: OPENAI_API_KEY
+    max_tokens: 4096
+    max_prompt_tokens: 60000
+    max_concurrent: 2
+    timeout: 200
+```
+
+Resolution order for the backend: `bin/lookout --llm-backend NAME` >
+`LOOKOUT_LLM_BACKEND` > `llm.backend` > `cli`.
+
+### ICA limits (api backend)
+
+Prompts over `max_prompt_tokens` (~4 chars/token) are refused before sending;
+`max_tokens` caps the reply; at most `max_concurrent` requests are in flight;
+HTTP 404/408/429/5xx are retried once; no `thinking` field is ever sent. Check
+that ICA serves your model ids with `python llm.py --ping`.
+
+### Switching
+
+```bash
+python llm.py --use api     # rewrites only llm.backend in targets.yaml
+python llm.py --use cli
+python llm.py --status      # backend + source, alias -> id, readiness; no network
+python llm.py --ping        # one tiny live prompt per alias on the active backend
+bin/lookout --llm-backend api <target>   # one run only
+```
+
+`--status` reports for `api` the base_url and whether the key env var is set
+(`yes`/`no`; never the value). STATS in `llm.py` records the backend name and
+per-backend call/failure counts, and `vault/sweep-status.md` shows the backend.
 
 ---
 
@@ -32,8 +71,7 @@ build if any module outside `llm.py` mentions `import anthropic`,
 
 `llm.py` enforces these so callers don't have to think about them.
 
-**1 — Subscription only.** The backend is `["claude", "-p", prompt, "--model", model]`.
-There is no other code path.
+**1 — No metered key.** Only the `cli` and `api` backends exist (see above).
 
 **2 — Cached.** Responses are keyed by `sha256(model + prompt)` under
 `vault/.llm-cache/` (gitignored). Re-running a pipeline over unchanged input
@@ -163,6 +201,5 @@ run and near zero afterwards. The nightly sweep is zero by default.
 `asset-studio` already shells out to the `claude` CLI for its own
 `POST /api/outline` endpoint, so this is the established pattern across these
 projects rather than a new one. Commander's own model policy
-(`~/dev/CLAUDE.md`) reaches the same conclusion from the other direction: prefer
-the subscription-funded CLI, default to Haiku for mechanical work, and never
-default to Opus.
+(`~/dev/CLAUDE.md`) reaches the same conclusion from the other direction: default
+to Haiku for mechanical work, and never default to Opus.

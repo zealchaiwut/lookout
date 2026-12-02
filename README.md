@@ -113,8 +113,11 @@ LOOKOUT_CLAUDE_BIN=claude-ica   # CLI to run (falls back to COMMANDER_CLAUDE_BIN
 LOOKOUT_LLM_MODEL=claude-sonnet-5-5   # must be an ICA-served id when using claude-ica
 ```
 
-No API key is ever needed: the only model backend is the `claude` CLI, billed
-against the Claude.ai subscription.
+No metered Anthropic API key is ever used. Two backends exist: `cli` (default,
+the `claude` CLI) needs no key; `api` (direct ICA calls) reads the key from the
+env var named in `llm.api.api_key_env` (default `OPENAI_API_KEY`). Switch with
+`python llm.py --use cli|api`; inspect with `--status` / `--ping`, or use
+`bin/lookout --llm-backend api` for one run.
 
 ## Roadmap status
 
@@ -128,4 +131,4 @@ against the Claude.ai subscription.
 | sprint-6 | Idea pipeline — note conventions and ledger, assessment pass, ship tracking, todo-view effort annotation |
 | sprint-7 | Hermes reader contract, vault inbox capture and promote, smoke contract validation |
 | sprint-14.1 | atlas_trace per-feature entry-point discovery and batch tracing; mermaid → inline SVG rendering; note ownership badges and source links; readability fixes in generated site |
-| — | Pipeline wiring (derive.py), endpoint collection, subscription-only LLM gate, machine-independent launchd install |
+| — | Pipeline wiring (derive.py), endpoint collection, LLM gate (cli/api backends), machine-independent launchd install |
