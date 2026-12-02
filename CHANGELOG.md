@@ -5,6 +5,13 @@ sprint finishes. Dated per-sprint files live under [docs/changelog/](docs/change
 
 ## Unreleased
 
+- Feature graphs (sprint-19): `trace_graph.py` LLM-traces a feature from its
+  catalog entry points into `vault/projects/<target>/features/<id>.json`;
+  `--all-stale` batch mode retraces stale features and regenerates atlas notes
+  from the graphs; `classify_graph.py` deterministically assigns runtimes and
+  llm/db node types; oversized seed files are sliced to entry-point functions.
+  Five perf-coach graphs traced as UAT. See [docs/feature-graph.md](docs/feature-graph.md).
+
 - Spec Hub (`spec.md`): Product · Requirements · Design · API · Plan with
   status chrome, TOC anchors, palette swatches on the site. Thin `spec-view`
   is a redirect stub. Discovery points at the Hub instead of dumping jobs.
