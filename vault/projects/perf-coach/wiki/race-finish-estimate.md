@@ -74,3 +74,30 @@ Access: read. Columns: `id`, `user_id`, `ftp_w`, `ftp_w_source`, `ftp_w_updated_
 - "empty load curves" — backend/services/race_finish_estimate.py:136
 - "fitness projection empty" — backend/services/race_finish_estimate.py:150
 - "estimator returned no finish time" — backend/services/race_finish_estimate.py:210
+
+## How it is calculated
+
+_LLM-written, verified against source: every citation exists and every constant appears in the cited file._
+
+1. **Load TSS history from workouts** — `Query workouts, sum TSS per date, fill zero-TSS days` (backend/services/training_load.py:165) — reads workouts table
+2. **Resolve EWMA parameters** — `ctl_days, atl_days from UserPreferences or module defaults` (backend/services/training_load.py:71) — reads UserPreferences
+3. **Compute CTL/ATL from history** — `ctl = ctl + (tss - ctl) * ctl_alpha; atl = atl + (tss - atl) * atl_alpha; tsb = ctl - atl per day` (backend/services/training_load.py:226) — reads TSS series
+4. **Project CTL/ATL to race date** — `ctl = ctl * CTL_DECAY + 0 * (1 - CTL_DECAY); atl = atl * ATL_DECAY + 0 * (1 - ATL_DECAY); tsb = ctl - atl per day to race` (backend/services/projection.py:182) — reads Last CTL/ATL, days_to_race
+5. **Load endurance and speed performance scores** — `Extract endurance.score and speed.score from SummaryCache where cache_key='performance' and state='scored'` (backend/services/race_finish_estimate.py:56) — reads SummaryCache
+6. **Compute speed weight by distance** — `w_s = max(SPEED_WEIGHT_MIN, min(SPEED_WEIGHT_MAX, 0.5 - SPEED_WEIGHT_SLOPE * log(distance_km / SPEED_WEIGHT_REFERENCE_KM)))` (backend/services/race_finish_estimator.py:190) — reads distance_km
+7. **Blend endurance and speed scores** — `blend_base = w_s * spd_score + (1.0 - w_s) * end_score` (backend/services/race_finish_estimate.py:159) — reads w_s, spd_score, end_score
+8. **Query B-race results (last 90 days)** — `Select done races with actual_time_seconds and distance_km in last 90 days before race_date` (backend/services/race_finish_estimate.py:165) — reads Race table
+9. **Query economy stimulus history** — `Select EconomyCeilingSnapshot for stimulus bonus lookup` (backend/services/race_finish_estimate.py:185) — reads EconomyCeilingSnapshot table
+10. **Select base score from blend/anchor/CTL ceiling** — `If blend_base: base = blend_base; else if race_anchor: base = race_anchor; else base = projected_ctl_to_score_ceiling(ctl, stimulus_history)[endurance_ceiling]` (backend/services/race_finish_estimate.py:194) — reads blend_base, race_anchor, or CTL
+11. **Apply form factor from taper/TSB** — `form_factor = min(tsb_form_factor(projected_tsb, ceiling_tsb), TAPER_MAX_FORM_FACTOR); expressible = base * form_factor` (backend/services/projection.py:245) — reads base score, TSB
+12. **Convert score to finish time via VDOT** — `clamped_score = max(0.0, min(100.0, expressible)); target_vdot = score_to_vdot(clamped_score); pace = vdot_to_race_pace_seconds(target_vdot, distance_km); seconds = round(pace * distance_km)` (backend/services/race_finish_estimator.py:133) — reads expressible score, distance_km
+13. **Load calibration history** — `Query RaceCalibration for all stored (race_date, distance_km, correction) tuples` (backend/services/race_calibration.py:305) — reads RaceCalibration table
+14. **Compute combined correction via geometric mean** — `raw = exp(sum(calibration_weight(date, distance) * log(correction)) / sum(weight)); correction = max(CORRECTION_CLAMP_lo, min(CORRECTION_CLAMP_hi, raw))` (backend/services/race_calibration.py:113) — reads calibrations, target_distance_km
+15. **Apply calibration correction** — `seconds = round(seconds * correction)` (backend/services/race_finish_estimate.py:214) — reads seconds, correction
+16. **Query Riegel floor races (last 90 days)** — `Select done races with actual_time_seconds and distance_km in last 90 days on or before race_date` (backend/services/race_finish_estimate.py:218) — reads Race table
+17. **Project each race with Riegel formula and apply floor** — `For each race: projected = time * (target_distance_km / source_distance_km) ^ 1.06; seconds = min(seconds, min(all_projected))` (backend/services/riegel.py:55) — reads done races, target distance
+18. **Compute confidence band** — `band_sec = round(seconds * confidence_band_pct / 100.0)` (backend/services/race_finish_estimate.py:239) — reads seconds, confidence_band_pct
+
+## Open questions
+
+- Step "Convert B-race to score ceiling" dropped: constant 1000 not found in backend/services/score_ceiling.py.
