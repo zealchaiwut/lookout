@@ -4,7 +4,7 @@ created: 2026-08-10
 status: assessed
 targets: [crux]
 issues: []
-assessed: 2026-08-12
+assessed: 2026-12-02
 ---
 
 Generate a weekly conversation digest for Crux that summarizes active discussion
@@ -25,12 +25,10 @@ on participation patterns or a lightweight classification layer.
 <!-- BEGIN MACHINE ASSESSMENT -->
 ## Assessment
 
-**Already exists:** —
-**Must be built:** capability card for `crux`
-**Effort:** L
-**Dependencies:** —
-**Suggested first slice:** Add capability card for `crux`.
-
-Q1: What capabilities does `crux` expose? (registered but no capability card or atlas found)
+**Already exists:** [[projects/crux/capability]]
+**Must be built:** —
+**Effort:** S
+**Dependencies:** [[projects/crux/capability]]
+**Suggested first slice:** Seed the atlas for `crux` (`python atlas_seed.py crux`), then re-assess.
 
 <!-- END MACHINE ASSESSMENT -->
