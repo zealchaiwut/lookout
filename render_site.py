@@ -1593,7 +1593,8 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
         features_css = __import__("features_page").CSS
     except Exception:
         features_css = ""
-    (out_dir / "style.css").write_text(CSS + SHELL_CSS + FEATURE_TREE_CSS + features_css,
+    wiki_css = __import__("wiki_page").CSS
+    (out_dir / "style.css").write_text(CSS + SHELL_CSS + FEATURE_TREE_CSS + features_css + wiki_css,
                                        encoding="utf-8")
     tokens_dest = out_dir / "assets" / "lookout.css"
     tokens_dest.parent.mkdir(parents=True, exist_ok=True)
@@ -1608,7 +1609,11 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
     written = 0
     for note in notes:
         text = note.path.read_text(encoding="utf-8", errors="replace")
-        body = render_markdown(text, note, link_index)
+        wp = __import__("wiki_page")
+        if wp.is_wiki_note(note):
+            body = wp.render_page(vault_dir, note, lambda t: render_markdown(t, note, link_index))
+        else:
+            body = render_markdown(text, note, link_index)
         sidebar = render_sidebar(tree, note, note)
         crumb = " / ".join(note.rel.with_suffix("").parts)
         project = note.rel.parts[1] if note.rel.parts[0] == "projects" else None
