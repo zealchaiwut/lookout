@@ -1,0 +1,479 @@
+mapped:
+  accept-suggestion-flow:
+  - note: accept-suggestion-flow
+    title: Accept-suggestion flow
+    matched_by: slug
+  activity-streams:
+  - note: activity-streams
+    title: Activity streams
+    matched_by: slug
+  acwr-training-load-guidance:
+  - note: acwr-training-load-guidance
+    title: ACWR training-load guidance
+    matched_by: slug
+  auto-threshold-suggestions:
+  - note: auto-threshold-suggestions
+    title: Auto-threshold suggestions
+    matched_by: slug
+  banister-held-out-mse-validation:
+  - note: banister-held-out-mse-validation
+    title: Banister held-out MSE validation
+    matched_by: slug
+  banister-parameter-fitting:
+  - note: banister-parameter-fitting
+    title: Banister parameter fitting
+    matched_by: slug
+  body-composition-modifier:
+  - note: body-composition-modifier
+    title: Body-composition modifier
+    matched_by: slug
+  body-measurements:
+  - note: body-measurements
+    title: Body measurements
+    matched_by: slug
+  body-modifier-guardrail:
+  - note: body-modifier-guardrail
+    title: Body-modifier guardrail
+    matched_by: slug
+  bodyweight-ewma-trend:
+  - note: bodyweight-ewma-trend
+    title: Bodyweight EWMA trend
+    matched_by: slug
+  calibration-status-surface:
+  - note: calibration-status-surface
+    title: Calibration status surface
+    matched_by: slug
+  coach-export-paste-to-claude-loop:
+  - note: coach-export-paste-to-claude-loop
+    title: Coach export — paste-to-Claude loop
+    matched_by: slug
+  coach-plan-race-goal-projection-weekly-message-home-card:
+  - note: coach-plan-race-goal-projection-weekly-message-home-card
+    title: Coach plan — race goal, projection, weekly message & Home card
+    matched_by: slug
+  ctl-atl-calibration-loop-closed:
+  - note: ctl-atl-calibration-loop-closed
+    title: CTL/ATL calibration loop closed
+    matched_by: slug
+  daily-bodyweight-upsert:
+  - note: daily-bodyweight-upsert
+    title: Daily bodyweight upsert
+    matched_by: slug
+  daily-wellness-metrics:
+  - note: daily-wellness-metrics
+    title: Daily wellness metrics
+    matched_by: slug
+  deterministic-coach-plan:
+  - note: deterministic-coach-plan
+    title: Deterministic coach plan
+    matched_by: slug
+  duration-curves:
+  - note: duration-curves
+    title: Duration curves
+    matched_by: slug
+  economy-backfill:
+  - note: economy-backfill
+    title: Economy backfill
+    matched_by: slug
+  economy-ceiling-bonus-in-projection:
+  - note: economy-ceiling-bonus-in-projection
+    title: Economy ceiling bonus in projection
+    matched_by: slug
+  economy-contribution-in-projection:
+  - note: economy-contribution-in-projection
+    title: Economy contribution in projection
+    matched_by: slug
+  economy-stimulus-model:
+  - note: economy-stimulus-model
+    title: Economy stimulus model
+    matched_by: slug
+  endurance-aborted-session-guard:
+  - note: endurance-aborted-session-guard
+    title: Endurance aborted-session guard
+    matched_by: slug
+  endurance-training-run-recalibration:
+  - note: endurance-training-run-recalibration
+    title: Endurance training-run recalibration
+    matched_by: slug
+  energy-availability-proxy:
+  - note: energy-availability-proxy
+    title: Energy-availability proxy
+    matched_by: slug
+  fit-data-collector-with-minimum-data-gate:
+  - note: fit-data-collector-with-minimum-data-gate
+    title: Fit-data collector with minimum-data gate
+    matched_by: slug
+  fitness-fatigue-form-model:
+  - note: fitness-fatigue-form-model
+    title: Fitness / fatigue / form model
+    matched_by: slug
+  fitness-projection-engine:
+  - note: fitness-projection-engine
+    title: Fitness projection engine
+    matched_by: slug
+  form-projection:
+  - note: form-projection
+    title: Form projection
+    matched_by: slug
+  gap-analyzer:
+  - note: gap-analyzer
+    title: Gap analyzer
+    matched_by: slug
+  gap-finding-coaching-layer:
+  - note: gap-finding-coaching-layer
+    title: Gap-finding coaching layer
+    matched_by: slug
+  google-drive-health-sync-sleep-import:
+  - note: google-drive-health-sync-sleep-import
+    title: Google Drive / Health Sync sleep import
+    matched_by: slug
+  habit-adherence-analytics:
+  - note: habit-adherence-analytics
+    title: Habit adherence analytics
+    matched_by: slug
+  habit-outcome-alignment:
+  - note: habit-outcome-alignment
+    title: Habit-outcome alignment
+    matched_by: slug
+  habit-tracking:
+  - note: habit-tracking
+    title: Habit tracking
+    matched_by: slug
+  habits-streaks:
+  - note: habits-streaks
+    title: Habits streaks
+    matched_by: slug
+  habits-training-general-sections:
+  - note: habits-training-general-sections
+    title: Habits Training / General sections
+    matched_by: slug
+  health-check:
+  - note: health-check
+    title: Health check
+    matched_by: slug
+  heat-humidity-normalization:
+  - note: heat-humidity-normalization
+    title: Heat & humidity normalization
+    matched_by: slug
+  intensity-distribution-chart:
+  - note: intensity-distribution-chart
+    title: Intensity-distribution chart
+    matched_by: slug
+  lagged-ceiling-lift:
+  - note: lagged-ceiling-lift
+    title: Lagged ceiling lift
+    matched_by: slug
+  lean-program-phase-0-the-persistent-consult-loop:
+  - note: lean-program-phase-0-the-persistent-consult-loop
+    title: Lean program — Phase 0, the persistent consult loop
+    matched_by: slug
+  lean-program-phase-1-the-daily-floor:
+  - note: lean-program-phase-1-the-daily-floor
+    title: Lean program — Phase 1, the daily floor
+    matched_by: slug
+  lean-program-phase-2-structural-deficit-guardrails:
+  - note: lean-program-phase-2-structural-deficit-guardrails
+    title: Lean program — Phase 2, structural deficit + guardrails
+    matched_by: slug
+  lean-program-phase-3-habits-and-week-composition:
+  - note: lean-program-phase-3-habits-and-week-composition
+    title: Lean program — Phase 3, habits and week composition
+    matched_by: slug
+  lean-program-phase-4-calibration-sprints-and-the-weight-hypothesis:
+  - note: lean-program-phase-4-calibration-sprints-and-the-weight-hypothesis
+    title: Lean program — Phase 4, calibration sprints and the weight hypothesis
+    matched_by: slug
+  llm-coaching-layer:
+  - note: llm-coaching-layer
+    title: LLM coaching layer
+    matched_by: slug
+  mobile-first-daily-flow:
+  - note: mobile-first-daily-flow
+    title: Mobile-first daily flow
+    matched_by: slug
+  monthly-athlete-summary-with-supercompensation-detection:
+  - note: monthly-athlete-summary-with-supercompensation-detection
+    title: Monthly athlete summary with supercompensation detection
+    matched_by: slug
+  multi-user:
+  - note: multi-user
+    title: Multi-user
+    matched_by: slug
+  muscle-balance-view-planning-guard:
+  - note: muscle-balance-view-planning-guard
+    title: Muscle balance view & planning guard
+    matched_by: slug
+  muscle-load-ledger:
+  - note: muscle-load-ledger
+    title: Muscle-load ledger
+    matched_by: slug
+  normalized-power:
+  - note: normalized-power
+    title: Normalized power
+    matched_by: slug
+  peak-tracking:
+  - note: peak-tracking
+    title: Peak tracking
+    matched_by: slug
+  per-run-endurance-signal:
+  - note: per-run-endurance-signal
+    title: Per-run endurance signal
+    matched_by: slug
+  per-run-speed-signal:
+  - note: per-run-speed-signal
+    title: Per-run speed signal
+    matched_by: slug
+  per-user-banister-parameter-storage:
+  - note: per-user-banister-parameter-storage
+    title: Per-user Banister parameter storage
+    matched_by: slug
+  performance-curve:
+  - note: performance-curve
+    title: Performance curve
+    matched_by: slug
+  performance-trends:
+  - note: performance-trends
+    title: Performance trends
+    matched_by: slug
+  periodic-model-refit-with-versioning-rollback:
+  - note: periodic-model-refit-with-versioning-rollback
+    title: Periodic model refit with versioning & rollback
+    matched_by: slug
+  persisted-lap-intensity-bands:
+  - note: persisted-lap-intensity-bands
+    title: Persisted lap intensity bands
+    matched_by: slug
+  persisted-performance-score-history-honest-block-deltas:
+  - note: persisted-performance-score-history-honest-block-deltas
+    title: Persisted performance score history + honest block deltas
+    matched_by: slug
+  plan-editor-ui:
+  - note: plan-editor-ui
+    title: Plan editor UI
+    matched_by: slug
+  plan-projection-endpoint:
+  - note: plan-projection-endpoint
+    title: Plan projection endpoint
+    matched_by: slug
+  plan-races-checkpoints-api:
+  - note: plan-races-checkpoints-api
+    title: Plan races/checkpoints API
+    matched_by: slug
+  planned-load-schedule-generation:
+  - note: planned-load-schedule-generation
+    title: Planned-load schedule generation
+    matched_by: slug
+  polarized-split-check:
+  - note: polarized-split-check
+    title: Polarized-split check
+    matched_by: slug
+  post-race-confidence-band-tightening:
+  - note: post-race-confidence-band-tightening
+    title: Post-race confidence band tightening
+    matched_by: slug
+  power-to-weight-trend:
+  - note: power-to-weight-trend
+    title: Power-to-weight trend
+    matched_by: slug
+  prediction-snapshots:
+  - note: prediction-snapshots
+    title: Prediction snapshots
+    matched_by: slug
+  projection-screen:
+  - note: projection-screen
+    title: Projection screen
+    matched_by: slug
+  race-checkpoints:
+  - note: race-checkpoints
+    title: Race checkpoints
+    matched_by: slug
+  race-readiness:
+  - note: race-readiness
+    title: Race readiness
+    matched_by: slug
+  race-specificity-progress:
+  - note: race-specificity-progress
+    title: Race specificity progress
+    matched_by: slug
+  race-targets:
+  - note: race-targets
+    title: Race targets
+    matched_by: slug
+  rate-guardrail:
+  - note: rate-guardrail
+    title: Rate guardrail
+    matched_by: slug
+  readiness-score:
+  - note: readiness-score
+    title: Readiness score
+    matched_by: slug
+  riegel-cross-distance-equivalence:
+  - note: riegel-cross-distance-equivalence
+    title: Riegel cross-distance equivalence
+    matched_by: slug
+  rolling-intensity-distribution:
+  - note: rolling-intensity-distribution
+    title: Rolling intensity distribution
+    matched_by: slug
+  run-builder:
+  - note: run-builder
+    title: Run Builder
+    matched_by: slug
+  run-form-metrics:
+  - note: run-form-metrics
+    title: Run form metrics
+    matched_by: slug
+  run-view:
+  - note: run-view
+    title: Run View
+    matched_by: slug
+  running-performance-scores:
+  - note: running-performance-scores
+    title: Running performance scores
+    matched_by: slug
+  running-tss:
+  - note: running-tss
+    title: Running TSS
+    matched_by: slug
+  score-ceiling-recalibration-from-b-race-result:
+  - note: score-ceiling-recalibration-from-b-race-result
+    title: Score-ceiling recalibration from B-race result
+    matched_by: slug
+  session-intensity-zones:
+  - note: session-intensity-zones
+    title: Session intensity zones
+    matched_by: slug
+  session-profile-detection:
+  - note: session-profile-detection
+    title: Session profile detection
+    matched_by: slug
+  session-signal-panel:
+  - note: session-signal-panel
+    title: Session signal panel
+    matched_by: slug
+  settings-zones-section:
+  - note: settings-zones-section
+    title: Settings — Zones section
+    matched_by: slug
+  signal-backfill:
+  - note: signal-backfill
+    title: Signal backfill
+    matched_by: slug
+  sparse-speed-signal-density-detection:
+  - note: sparse-speed-signal-density-detection
+    title: Sparse speed-signal density detection
+    matched_by: slug
+  speed-pr-detection:
+  - note: speed-pr-detection
+    title: Speed PR detection
+    matched_by: slug
+  strava-sync:
+  - note: strava-sync
+    title: Strava sync
+    matched_by: slug
+  strength-plyo-session-logging:
+  - note: strength-plyo-session-logging
+    title: Strength & plyo session logging
+    matched_by: slug
+  strength-pr-storage:
+  - note: strength-pr-storage
+    title: Strength PR storage
+    matched_by: slug
+  strength-tss:
+  - note: strength-tss
+    title: Strength TSS
+    matched_by: slug
+  strength-view:
+  - note: strength-view
+    title: Strength View
+    matched_by: slug
+  structural-dose-stats:
+  - note: structural-dose-stats
+    title: Structural dose stats
+    matched_by: slug
+  stryd-integration:
+  - note: stryd-integration
+    title: Stryd integration
+    matched_by: slug
+  summary-digest-card:
+  - note: summary-digest-card
+    title: Summary digest card
+    matched_by: slug
+  taper-recommendation:
+  - note: taper-recommendation
+    title: Taper recommendation
+    matched_by: slug
+  today-recommendation:
+  - note: today-recommendation
+    title: Today recommendation
+    matched_by: slug
+  training-log:
+  - note: training-log
+    title: Training log
+    matched_by: slug
+  training-performance-sub-tab:
+  - note: training-performance-sub-tab
+    title: Training > Performance sub-tab
+    matched_by: slug
+  training-plan-model:
+  - note: training-plan-model
+    title: Training plan model
+    matched_by: slug
+  training-plan-sub-tab:
+  - note: training-plan-sub-tab
+    title: Training Plan sub-tab
+    matched_by: slug
+  treadmill-incline-ngp-normalization:
+  - note: treadmill-incline-ngp-normalization
+    title: Treadmill incline → NGP normalization
+    matched_by: slug
+  tunable-economy-priors:
+  - note: tunable-economy-priors
+    title: Tunable economy priors
+    matched_by: slug
+  unified-daily-training-load-series:
+  - note: unified-daily-training-load-series
+    title: Unified daily training load series
+    matched_by: slug
+  unified-readiness-auto-recompute:
+  - note: unified-readiness-auto-recompute
+    title: Unified readiness + auto-recompute
+    matched_by: slug
+  verdict-history:
+  - note: verdict-history
+    title: Verdict history
+    matched_by: slug
+  verdict-v2-readiness-injuries-modulate-the-verdict:
+  - note: verdict-v2-readiness-injuries-modulate-the-verdict
+    title: Verdict v2 — readiness & injuries modulate the verdict
+    matched_by: slug
+  weekly-athlete-summary:
+  - note: weekly-athlete-summary
+    title: Weekly athlete summary
+    matched_by: slug
+  weekly-cut-review:
+  - note: weekly-cut-review
+    title: Weekly cut review
+    matched_by: slug
+  weekly-habits-widget:
+  - note: weekly-habits-widget
+    title: Weekly habits widget
+    matched_by: slug
+  weight-plans:
+  - note: weight-plans
+    title: Weight plans
+    matched_by: slug
+  weight-tracking:
+  - note: weight-tracking
+    title: Weight tracking
+    matched_by: slug
+  weight-trend-rate-with-a-confidence-interval:
+  - note: weight-trend-rate-with-a-confidence-interval
+    title: Weight-trend rate with a confidence interval
+    matched_by: slug
+  zone-2-tracking:
+  - note: zone-2-tracking
+    title: Zone 2 tracking
+    matched_by: slug
+unmapped: []
+total: 119
