@@ -41,6 +41,44 @@
       if (el) el.classList.add("hl");
     }
   }
+  // Calculation steps: clicking a step shows its detail panel. Without JS every
+  // panel is visible and the step links are plain #step-N anchors.
+  doc.querySelectorAll(".calc-steps").forEach(function (root) {
+    var panels = root.querySelectorAll(".step-detail");
+    root.classList.add("js");
+    function open(id) {
+      panels.forEach(function (p) { p.classList.toggle("open", p.id === id); });
+    }
+    root.querySelectorAll(".step-link").forEach(function (a) {
+      a.addEventListener("click", function (e) {
+        e.preventDefault();
+        var id = a.getAttribute("href").slice(1);
+        open(id);
+        if (history.replaceState) history.replaceState(null, "", "#" + id);
+        var el = doc.getElementById(id);
+        if (el && el.scrollIntoView) el.scrollIntoView({ block: "nearest" });
+      });
+    });
+    if (location.hash.indexOf("#step-") === 0) open(location.hash.slice(1));
+  });
+
+  // History filter: All changes / Decisions only. Without JS both groups show.
+  doc.querySelectorAll("[data-history]").forEach(function (root) {
+    var groups = root.querySelectorAll("[data-hist-group]");
+    root.querySelectorAll("[data-hist-filter]").forEach(function (a) {
+      a.addEventListener("click", function (e) {
+        e.preventDefault();
+        var only = a.getAttribute("data-hist-filter") === "decisions";
+        groups.forEach(function (g) {
+          g.hidden = only && g.getAttribute("data-hist-group") !== "decisions";
+        });
+        root.querySelectorAll("[data-hist-filter]").forEach(function (b) {
+          b.setAttribute("aria-current", String(b === a));
+        });
+      });
+    });
+  });
+
   window.addEventListener("hashchange", highlight);
   highlight();
 })();
