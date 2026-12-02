@@ -1,0 +1,49 @@
+/* lookout design tokens — the only file that holds colour values.
+   Named by semantic role. Light on bare :root; dark overrides the same names.
+   See docs/design-system.md for each token's role and usage. */
+:root {
+  --paper: #fdfdfc;
+  --paper-2: #f4f4f2;
+  --ink: #22222a;
+  --muted: #6a6a76;
+  --soft: #9a9aa4;
+  --rule: #e0e0dc;
+  --rule-solid: #c4c4be;
+  --accent: #3a5a8c;
+  --accent-tint: #e8eef7;
+  --link: #2f4f82;
+  --series-1: #3a5a8c;
+  --series-2: #8c5a3a;
+  --series-3: #2f7a5c;
+  --series-4: #8c3a6a;
+  --series-5: #6e6e2a;
+
+  --font-title: "Instrument Serif", Georgia, "Times New Roman", serif;
+  --font-node: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-label: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #16161a;
+    --paper-2: #1e1e24;
+    --ink: #e6e6ea;
+    --muted: #9a9aa8;
+    --soft: #6a6a76;
+    --rule: #2e2e36;
+    --rule-solid: #44444e;
+    --accent: #7fa3d8;
+    --accent-tint: #232b3a;
+    --link: #8fb0e0;
+    --series-1: #7fa3d8;
+    --series-2: #d89a7a;
+    --series-3: #6fc4a0;
+    --series-4: #d88ab8;
+    --series-5: #c4c47a;
+  }
+}
+
+/* type roles */
+.type-title { font-family: var(--font-title); font-weight: 400; }
+.type-node-name { font-family: var(--font-node); font-weight: 600; }
+.type-sublabel, .type-eyebrow { font-family: var(--font-label); font-weight: 400; }
+.type-eyebrow { text-transform: uppercase; letter-spacing: .08em; font-size: 11.5px; }

@@ -108,6 +108,9 @@ def test_ac3_output_makes_no_external_requests(built):
     for page in out.rglob("*.html"):
         text = page.read_text()
         assert "http://" not in text.replace('href="http', "SAFE")
+        # #105: the one sanctioned external request is the Google Fonts stylesheet.
+        text = text.replace("https://fonts.googleapis.com/css2", "").replace(
+            "https://fonts.googleapis.com", "").replace("https://fonts.gstatic.com", "")
         for needle in ("https://cdn", "//unpkg", "//cdnjs", "fonts.googleapis"):
             assert needle not in text
 
@@ -338,14 +341,16 @@ def test_ac13_html_in_a_table_cell_does_not_break_the_table():
 # ---------------------------------------------------------------------------
 
 def test_ac14_light_palette_defined_on_bare_root():
-    root = site_mod.CSS.split("@media")[0]
+    # #105: colour values moved to site/assets/lookout.css; --accent lives there.
+    root = site_mod.CSS.split("@media")[0] + site_mod.TOKENS_SRC.read_text().split("@media")[0]
     for token in ("--bg", "--surface", "--border", "--text", "--accent", "--code-bg"):
         assert f"{token}:" in root, f"{token} not defined on bare :root"
 
 
 def test_ac14_dark_palette_overrides_under_prefers_color_scheme():
-    assert "@media (prefers-color-scheme: dark)" in site_mod.CSS
-    dark = site_mod.CSS.split("@media (prefers-color-scheme: dark)")[1]
+    allcss = site_mod.CSS + site_mod.TOKENS_SRC.read_text()
+    assert "@media (prefers-color-scheme: dark)" in allcss
+    dark = allcss.split("@media (prefers-color-scheme: dark)")[1]
     for token in ("--bg", "--text", "--accent"):
         assert f"{token}:" in dark
 
