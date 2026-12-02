@@ -378,6 +378,8 @@ def test_llm_caches_by_prompt(monkeypatch, tmp_path):
 def test_llm_uses_claude_print_mode_not_an_sdk(monkeypatch, tmp_path):
     """The only permitted backend is `claude -p` (subscription-funded)."""
     monkeypatch.setenv(llm.ENV_ENABLE, "1")
+    monkeypatch.delenv(llm.ENV_BIN, raising=False)
+    monkeypatch.delenv(llm.ENV_BIN_FALLBACK, raising=False)
     monkeypatch.setattr(llm, "available", lambda: True)
     captured = {}
 
