@@ -3,8 +3,9 @@ import json
 from pathlib import Path
 
 from extractors.profile import ProfileAdapter
+from extractors.python import PythonAdapter
 
-ADAPTERS = [ProfileAdapter()]
+ADAPTERS = [ProfileAdapter(), PythonAdapter()]
 
 
 def run_adapters(repo_path, adapters=None) -> dict:
