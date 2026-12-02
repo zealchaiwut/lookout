@@ -1,7 +1,7 @@
 """api backend: direct OpenAI-compatible calls (ICA v3) over urllib.
 
 POST {base_url}/chat/completions with a Bearer token read from the env var named
-by `api_key_env`. Never sends a `thinking` field, never reads ANTHROPIC_API_KEY.
+by `api_key_env`. Never sends a `thinking` field, never reads the Anthropic key env var.
 Config comes from the `llm.api` block of targets.yaml (see llm.DEFAULT_API).
 """
 import json
@@ -43,6 +43,13 @@ def _int(value, default: int) -> int:
 
 def _log(msg: str) -> None:
     print(f"llm: api: {msg}", file=sys.stderr)
+
+
+def key_is_set(env_name: str) -> bool:
+    """Whether the named key env var is non-empty (never exposes the value)."""
+    import os
+    return bool(env_name and env_name != FORBIDDEN_KEY_ENV
+                and os.environ.get(env_name, "").strip())
 
 
 class ApiBackend:
