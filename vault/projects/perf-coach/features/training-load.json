@@ -1,0 +1,390 @@
+{
+  "schema_version": "1",
+  "target": "perf-coach",
+  "slug": "training-load",
+  "title": "Training Load",
+  "summary": "Computes athlete training load metrics (CTL/ATL/TSB/ACWR) from workout history using exponential-weighted moving averages. Provides daily snapshots, fitness projections, race-day taper recommendations, and gap analysis rules for training distribution. Core functions in backend/services/training_load.py delegate to pure computation modules (daily_load.py, load_plan.py, acwr.py) and persist results to a snapshots table.",
+  "traced_at": "2026-12-02T16:41:36Z",
+  "commit_sha": "5b08518543f5583624698ec61b13afdeba624c7f",
+  "entry_points": [
+    "backfill_tl_script",
+    "get_snapshot_series",
+    "current_load"
+  ],
+  "nodes": [
+    {
+      "id": "backfill_tl_script",
+      "type": "job",
+      "title": "Backfill training load snapshots",
+      "runtime": "mac-mini",
+      "file": "scripts/backfill_training_load.py",
+      "symbol": "main",
+      "line_start": 89,
+      "line_end": 116,
+      "summary": "CLI entry point to backfill CTL/ATL/TSB/ACWR snapshots for a user from workout history.",
+      "reads": [
+        "users",
+        "workouts"
+      ],
+      "writes": []
+    },
+    {
+      "id": "get_snapshot_series",
+      "type": "db",
+      "title": "Compute snapshot series",
+      "runtime": "render",
+      "file": "backend/services/training_load.py",
+      "symbol": "get_snapshot_series",
+      "line_start": 455,
+      "line_end": 594,
+      "summary": "Generates CTL/ATL/TSB/ACWR snapshots for a user over a date range; delegates to daily_tss_series and compute_load_curves, then writes rows to snapshots table.",
+      "reads": [
+        "workouts"
+      ],
+      "writes": [
+        "snapshots"
+      ]
+    },
+    {
+      "id": "daily_tss_series",
+      "type": "db",
+      "title": "Daily TSS aggregation",
+      "runtime": "render",
+      "file": "backend/services/training_load.py",
+      "symbol": "daily_tss_series",
+      "line_start": 146,
+      "line_end": 188,
+      "summary": "Aggregates Training Stress Score values by calendar day from workouts.",
+      "reads": [
+        "workouts"
+      ],
+      "writes": []
+    },
+    {
+      "id": "compute_load_curves",
+      "type": "python",
+      "title": "Compute EWMA load curves",
+      "runtime": "render",
+      "file": "backend/services/training_load.py",
+      "symbol": "compute_load_curves",
+      "line_start": 191,
+      "line_end": 230,
+      "summary": "Computes CTL (fitness), ATL (fatigue), and TSB (freshness) using exponential-weighted moving averages; calls compute_acwr for ratio.",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "id": "compute_acwr",
+      "type": "python",
+      "title": "Compute ACWR ratio",
+      "runtime": "render",
+      "file": "backend/services/acwr.py",
+      "symbol": "compute_acwr",
+      "line_start": 62,
+      "line_end": 193,
+      "summary": "Pure function: classifies acute-to-chronic workload ratio as detraining, productive, or high-risk based on 7-day acute and 28-day chronic windows.",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "id": "daily_update",
+      "type": "db",
+      "title": "Update daily snapshot",
+      "runtime": "render",
+      "file": "backend/services/training_load.py",
+      "symbol": "daily_update",
+      "line_start": 371,
+      "line_end": 452,
+      "summary": "Computes and inserts a new snapshot row for today using daily_tss_series and compute_load_curves.",
+      "reads": [
+        "workouts"
+      ],
+      "writes": [
+        "snapshots"
+      ]
+    },
+    {
+      "id": "current_load",
+      "type": "python",
+      "title": "Current load snapshot",
+      "runtime": "render",
+      "file": "backend/services/training_load.py",
+      "symbol": "current_load",
+      "line_start": 244,
+      "line_end": 302,
+      "summary": "Returns current CTL/ATL/TSB/ACWR; either reads cached snapshot or calls daily_update to refresh.",
+      "reads": [
+        "snapshots"
+      ],
+      "writes": []
+    },
+    {
+      "id": "daily_load_agg",
+      "type": "python",
+      "title": "Daily load aggregation (pure)",
+      "runtime": "render",
+      "file": "backend/services/daily_load.py",
+      "symbol": "daily_load_series",
+      "line_start": 15,
+      "line_end": 161,
+      "summary": "Pure function: aggregates workout TSS by calendar day over a date range with no database access.",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "id": "compute_load_plan",
+      "type": "python",
+      "title": "Compute race-week load plan",
+      "runtime": "render",
+      "file": "backend/services/load_plan.py",
+      "symbol": "compute_load_plan",
+      "line_start": 330,
+      "line_end": 551,
+      "summary": "Generates per-week TSS targets from baseline through ramp/hold/taper phases with ACWR-based moving ceiling and optional deload scheduling.",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "id": "project_form",
+      "type": "python",
+      "title": "Project fitness forward",
+      "runtime": "render",
+      "file": "backend/services/training_load.py",
+      "symbol": "project_form",
+      "line_start": 731,
+      "line_end": 872,
+      "summary": "Projects CTL/ATL/TSB N days ahead using EWMA math; recursive for multi-week forecasts.",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "id": "taper_recommendation",
+      "type": "python",
+      "title": "Race-day taper recommendation",
+      "runtime": "render",
+      "file": "backend/services/training_load.py",
+      "symbol": "taper_recommendation",
+      "line_start": 921,
+      "line_end": 1064,
+      "summary": "Recommends optimal TSB (freshness) at race day by modeling projected metrics given current form and planned load reduction.",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "id": "peak_tracking",
+      "type": "python",
+      "title": "Peak fitness tracker",
+      "runtime": "render",
+      "file": "backend/services/training_load.py",
+      "symbol": "peak_tracking",
+      "line_start": 1100,
+      "line_end": 1196,
+      "summary": "Identifies peak CTL over a rolling window and classifies trend as rising, plateaued, or declining.",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "id": "readiness_label",
+      "type": "python",
+      "title": "Readiness assessment",
+      "runtime": "render",
+      "file": "backend/services/training_load.py",
+      "symbol": "readiness_label",
+      "line_start": 1316,
+      "line_end": 1337,
+      "summary": "Labels current readiness (Fresh, Optimal, Fatigued, Detraining) based on TSB and ATL thresholds.",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "id": "intensity_too_hard",
+      "type": "python",
+      "title": "Intensity distribution rule",
+      "runtime": "render",
+      "file": "backend/services/gap_analysis/rules/load_mix.py",
+      "symbol": "intensity_too_hard",
+      "line_start": 94,
+      "line_end": 163,
+      "summary": "Gap analysis rule: flags when 4-week high-intensity share exceeds polarized target (80/20 split).",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "id": "aerobic_durability_gap",
+      "type": "python",
+      "title": "Aerobic durability rule",
+      "runtime": "render",
+      "file": "backend/services/gap_analysis/rules/load_mix.py",
+      "symbol": "aerobic_durability_gap",
+      "line_start": 168,
+      "line_end": 221,
+      "summary": "Gap analysis rule: flags high aerobic decoupling in long runs when average exceeds 5% over 4 weeks.",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "id": "speed_neglected",
+      "type": "python",
+      "title": "Speed development rule",
+      "runtime": "render",
+      "file": "backend/services/gap_analysis/rules/load_mix.py",
+      "symbol": "speed_neglected",
+      "line_start": 226,
+      "line_end": 295,
+      "summary": "Gap analysis rule: flags speed-score decay over 8 weeks when quality sessions (speed_signal IS NOT NULL) are rare.",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "id": "base_neglected",
+      "type": "python",
+      "title": "Aerobic base rule",
+      "runtime": "render",
+      "file": "backend/services/gap_analysis/rules/load_mix.py",
+      "symbol": "base_neglected",
+      "line_start": 300,
+      "line_end": 369,
+      "summary": "Gap analysis rule: flags endurance-score decay over 8 weeks when easy-run volume (speed_signal IS NULL) is low.",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "id": "muscle_load_compute",
+      "type": "db",
+      "title": "Strength load distribution",
+      "runtime": "render",
+      "file": "backend/services/muscle_load.py",
+      "symbol": "recompute_strength_load_for_date",
+      "line_start": 319,
+      "line_end": 452,
+      "summary": "Distributes strength-session TSS across muscle groups by parsing exercise volume and exercise catalog.",
+      "reads": [
+        "workouts",
+        "exercise catalog"
+      ],
+      "writes": [
+        "muscle_load"
+      ]
+    },
+    {
+      "id": "workout_db",
+      "type": "db",
+      "title": "Workouts table",
+      "runtime": "neon",
+      "summary": "Raw workout records: date, TSS, duration, intensity zone, speed_signal (for quality-session tagging), and strength-session details.",
+      "reads": [],
+      "writes": []
+    },
+    {
+      "id": "snapshot_db",
+      "type": "db",
+      "title": "Snapshots table",
+      "runtime": "neon",
+      "summary": "Cached daily CTL/ATL/TSB/ACWR rows; computed incrementally via daily_update and backfilled via get_snapshot_series.",
+      "reads": [],
+      "writes": []
+    }
+  ],
+  "edges": [
+    {
+      "from": "backfill_tl_script",
+      "to": "get_snapshot_series",
+      "kind": "calls"
+    },
+    {
+      "from": "get_snapshot_series",
+      "to": "daily_tss_series",
+      "kind": "calls"
+    },
+    {
+      "from": "get_snapshot_series",
+      "to": "compute_load_curves",
+      "kind": "calls"
+    },
+    {
+      "from": "get_snapshot_series",
+      "to": "workout_db",
+      "kind": "reads"
+    },
+    {
+      "from": "get_snapshot_series",
+      "to": "snapshot_db",
+      "kind": "writes"
+    },
+    {
+      "from": "daily_tss_series",
+      "to": "workout_db",
+      "kind": "reads"
+    },
+    {
+      "from": "compute_load_curves",
+      "to": "compute_acwr",
+      "kind": "calls"
+    },
+    {
+      "from": "daily_update",
+      "to": "daily_tss_series",
+      "kind": "calls"
+    },
+    {
+      "from": "daily_update",
+      "to": "compute_load_curves",
+      "kind": "calls"
+    },
+    {
+      "from": "daily_update",
+      "to": "workout_db",
+      "kind": "reads"
+    },
+    {
+      "from": "daily_update",
+      "to": "snapshot_db",
+      "kind": "writes"
+    },
+    {
+      "from": "current_load",
+      "to": "daily_update",
+      "kind": "calls"
+    },
+    {
+      "from": "current_load",
+      "to": "snapshot_db",
+      "kind": "reads"
+    },
+    {
+      "from": "project_form",
+      "to": "project_form",
+      "kind": "calls"
+    },
+    {
+      "from": "taper_recommendation",
+      "to": "current_load",
+      "kind": "calls"
+    },
+    {
+      "from": "taper_recommendation",
+      "to": "project_form",
+      "kind": "calls"
+    },
+    {
+      "from": "muscle_load_compute",
+      "to": "workout_db",
+      "kind": "reads"
+    },
+    {
+      "from": "muscle_load_compute",
+      "to": "snapshot_db",
+      "kind": "writes"
+    }
+  ],
+  "open_questions": [
+    "What web API or external entry point calls get_snapshot_series, current_load, project_form, and taper_recommendation? The seed files contain only service functions, not endpoint definitions.",
+    "How do gap analysis rules receive their inputs dict (intensity_4w, long_run_decoupling_4w, speed_score_history_8w, etc.)? This assembly layer is not shown.",
+    "What calls performance_curve and peak_tracking (both have fan_in=0)? These appear to be analysis endpoints but are not shown in provided code.",
+    "Does training_verdict used by _apply_verdict_deferral in gap rules come from a separate verdict service? Its source is not shown.",
+    "How does muscle_load_compute integrate with the main snapshot workflow? Is it computed separately, or as part of get_snapshot_series?",
+    "Does compute_load_plan accept user-provided parameters (ramp_rate, hold_weeks, taper_weeks) from an API, or are these defaults? Parameter sources are not shown.",
+    "Is the backfill script run on a schedule (cron), or only triggered manually? The main() function does not show scheduler integration.",
+    "What distinguishes recompute_user_snapshots (fan_in=1) from daily_update? Both update snapshots but may serve different purposes."
+  ]
+}

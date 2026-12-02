@@ -95,7 +95,7 @@ def endpoints_for(index, roots):
             continue
         seen.add(t)
         p, n = t.split("::")
-        if (p, n) in routes and t not in roots:
+        if (p, n) in routes:  # a root that is itself a route handler is listed too
             found += routes[(p, n)]
             continue
         stack += callers.get(t, ())
@@ -277,10 +277,10 @@ def render(feature_id, title, graph, data) -> str:
                              f'| `{r["handler"]}` ({r["file"]}) | {rt.get(r["file"], "render")} |')
     else:
         L.append("No screen in the screens map calls these endpoints directly.")
-    runtimes = sorted({n["runtime"] for n in graph.get("nodes") or []})
+    runtimes = sorted({n["runtime"] for n in graph.get("nodes") or [] if n.get("runtime")}) or ["unknown"]
     L += ["", "Call path: " + " → ".join(
         [f'`{e["method"]} {e["path"]}`' for e in data["endpoints"][:1]]
-        + [f'`{n["symbol"]}`' for n in graph.get("nodes") or [] if n["id"] in (graph.get("entry_points") or [])])
+        + [f'`{n.get("symbol") or n["id"]}`' for n in graph.get("nodes") or [] if n["id"] in (graph.get("entry_points") or [])])
         + f' (runtime: {", ".join(runtimes)})', "", "## API reference\n"]
     if data["endpoints"]:
         L += ["| Endpoint | Handler | Response fields |", "|---|---|---|"]
