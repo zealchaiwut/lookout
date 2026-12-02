@@ -20,11 +20,27 @@ import sys
 import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 REPO_ROOT = Path(__file__).parent
 DEFAULT_PORT = 8899
 DEFAULT_BIND = "127.0.0.1"
+
+LOCAL_ADDRS = ("127.0.0.1", "::1", "::ffff:127.0.0.1")
+LOCAL_HOSTS = ("localhost", "127.0.0.1", "[::1]", "::1")
+_DISABLED_MARK = b' disabled data-needs-server="1"'
+
+
+def is_local_client(addr: str) -> bool:
+    return addr in LOCAL_ADDRS
+
+
+def _host_ok(header: str | None) -> bool:
+    if not header:
+        return False
+    host = header.rsplit(":", 1)[0] if not header.endswith("]") and header.count(":") == 1 else header
+    return host.lower() in LOCAL_HOSTS
+
 
 _PROJECT_RE = re.compile(r"/notes/projects/([^/]+)/")
 
@@ -162,6 +178,7 @@ def _done_page(error: str | None, log: str, next_href: str) -> bytes:
 class Handler(SimpleHTTPRequestHandler):
     out_dir: Path = REPO_ROOT / "site"
     valid_targets: list[str] = []
+    vault_dir: Path = REPO_ROOT / "vault"
 
     def log_message(self, fmt, *args):
         sys.stderr.write("%s - %s\n" % (self.address_string(), fmt % args))
@@ -174,9 +191,54 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _review(self, path: str) -> None:
+        """POST /features/<target>/<confirm|merge|rename|dismiss> (localhost only)."""
+        import catalog_review  # noqa: PLC0415
+
+        parts = path.split("/")
+        if len(parts) != 4 or parts[3] not in catalog_review.ACTIONS:
+            self._send(404, b"not found")
+            return
+        target, action = parts[2], parts[3]
+        if target not in self.valid_targets:
+            self._send(404, b"unknown target")
+            return
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            n = 0
+        form = parse_qs(self.rfile.read(min(n, 65536)).decode("utf-8", "replace"))
+        one = lambda k: (form.get(k) or [""])[0]  # noqa: E731
+        arg = one("into") if action == "merge" else one("label") if action == "rename" else ""
+        try:
+            catalog_review.review(self.vault_dir, target, one("id"), action, arg)
+        except catalog_review.ReviewError as exc:
+            self._send(exc.code, str(exc).encode("utf-8"), "text/plain; charset=utf-8")
+            return
+        except Exception as exc:  # malformed yaml etc.
+            self._send(500, f"review failed: {exc}".encode("utf-8"), "text/plain; charset=utf-8")
+            return
+        self._regen_features()
+        self.send_response(303)
+        self.send_header("Location", "/features/index.html")
+        self.end_headers()
+
+    def _regen_features(self) -> None:
+        try:
+            import render_site  # noqa: PLC0415
+            render_site.generate_site(self.vault_dir, self.out_dir)
+        except Exception as exc:
+            sys.stderr.write(f"re-render failed: {exc}\n")
+
     def do_POST(self):
+        if not is_local_client(self.client_address[0]) or not _host_ok(self.headers.get("Host")):
+            self._send(403, b"localhost only")
+            return
         parsed = urlparse(self.path)
         path = parsed.path.rstrip("/") or "/"
+        if path.startswith("/features/"):
+            self._review(path)
+            return
         target = None
         if path == "/resync":
             target = None
@@ -253,7 +315,7 @@ class Handler(SimpleHTTPRequestHandler):
             if idx != -1:
                 insert_at = idx + len(marker)
                 text = text[:insert_at] + b"\n" + bar + text[insert_at:]
-            data = text
+            data = text.replace(_DISABLED_MARK, b"")  # review buttons live under the server
             ctype = "text/html; charset=utf-8"
         self._send(200, data, ctype)
 
@@ -263,6 +325,7 @@ def main() -> int:
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
     parser.add_argument("--bind", default=DEFAULT_BIND)
     parser.add_argument("--out", default=str(REPO_ROOT / "site"))
+    parser.add_argument("--vault", default=str(REPO_ROOT / "vault"))
     args = parser.parse_args()
 
     out_dir = Path(args.out).resolve()
@@ -272,6 +335,7 @@ def main() -> int:
 
     Handler.out_dir = out_dir
     Handler.valid_targets = _load_targets()
+    Handler.vault_dir = Path(args.vault).resolve()
     # SimpleHTTPRequestHandler uses cwd for translation; we serve via out_dir
     # directly in do_GET, so chdir is unnecessary.
 
