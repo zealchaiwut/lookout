@@ -265,11 +265,13 @@ def test_ac7_narrow_media_query_still_present():
 
 def test_ac8_colour_tokens_unchanged():
     """All design tokens must survive the readability changes."""
-    root = site_mod.CSS.split("@media")[0]
+    # #105: --accent now lives in site/assets/lookout.css.
+    allcss = site_mod.CSS + site_mod.TOKENS_SRC.read_text()
+    root = allcss.split("@media")[0] + site_mod.TOKENS_SRC.read_text().split("@media")[0]
     for token in ("--bg", "--surface", "--border", "--text", "--text-muted",
                   "--accent", "--code-bg"):
         assert f"{token}:" in root, f"{token} missing from :root"
-    dark = site_mod.CSS.split("@media (prefers-color-scheme: dark)")[1]
+    dark = allcss.split("@media (prefers-color-scheme: dark)")[1]
     for token in ("--bg", "--text", "--accent"):
         assert f"{token}:" in dark, f"{token} missing from dark override"
 
