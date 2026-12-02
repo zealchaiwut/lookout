@@ -74,7 +74,8 @@ def _run(tmp_path, gh):
 
 
 def test_parse_linked_issues():
-    assert gather.parse_linked_issues("Closes #5, fixes #7 and refs #9; see #11") == [5, 7, 9]
+    assert gather.parse_linked_issues("Closes #5, fixes #7 and refs #9; see #11") == [5, 7, 9, 11]
+    assert gather.parse_linked_issues("- #139 Add page\n(#1948) x") == [139, 1948]
 
 
 def test_resolution_order_label_first():
@@ -161,3 +162,21 @@ def test_gh_failure_degrades_to_absent(tmp_path):
     out = tmp_path / "o"; out.mkdir()
     res = gather.collect_facts("o/r", tmp_path / "repo", out, tmp_path / "p", gh=boom)
     assert res["status"] == "absent" and "authenticated" in res["error"]
+
+
+def test_partial_failure_persists_progress_for_resume(tmp_path):
+    _repo(tmp_path)
+    prs = [_pr(1, "Closes #1"), _pr(2, "Closes #2")]
+    good = FakeGh(prs, {})
+
+    def flaky(args):
+        if args[:3] == ["pr", "view", "2"]:
+            raise RuntimeError("timeout")
+        return good(args)
+
+    out = tmp_path / "o"; out.mkdir()
+    r = gather.collect_facts("o/r", tmp_path / "repo", out, tmp_path / "p", gh=flaky)
+    assert r["status"] == "absent"
+    retry = FakeGh(prs, {})
+    gather.collect_facts("o/r", tmp_path / "repo", out, tmp_path / "p", gh=retry)
+    assert [c[2] for c in retry.calls if c[:2] == ["pr", "view"]] == ["2"]

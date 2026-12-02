@@ -265,11 +265,17 @@ def _gh_json(args: list):
 
 
 def parse_linked_issues(text: str) -> list:
-    """Return sorted issue numbers linked via closes/fixes/refs keywords."""
+    """Return sorted issue numbers a PR links to.
+
+    Covers closes/fixes/resolves/refs keywords and bare "#N" mentions (real
+    PR bodies list issues as "- #139 ..." or "(#1948)"), which count as refs.
+    """
     found = set()
     for m in _LINK_RE.finditer(text or ""):
         for n in re.findall(r"#(\d+)", m.group(2)):
             found.add(int(n))
+    for n in re.findall(r"(?<![\w&/])#(\d+)\b", text or ""):
+        found.add(int(n))
     return sorted(found)
 
 
@@ -390,48 +396,51 @@ def collect_facts(slug: str, local_path, out_dir: Path,
 
         listing = gh(["pr", "list", "--repo", slug, "--state", "merged",
                       "--json", "number,updatedAt", "--limit", str(_PR_LIMIT)]) or []
-        for entry in listing:
-            key = str(entry["number"])
-            cached = cache["prs"].get(key)
-            if cached and cached.get("updatedAt") == entry.get("updatedAt"):
-                continue
-            d = gh(["pr", "view", key, "--repo", slug, "--json", _PR_DETAIL_FIELDS])
-            stats["pr_detail_calls"] += 1
-            if not d:
-                continue
-            linked = set(parse_linked_issues(d.get("body") or ""))
-            linked |= set(parse_linked_issues(d.get("title") or ""))
-            for ref in d.get("closingIssuesReferences") or []:
-                linked.add(int(ref["number"]))
-            cache["prs"][key] = {
-                "number": d["number"],
-                "title": d.get("title", ""),
-                "body": d.get("body", ""),
-                "mergedAt": d.get("mergedAt"),
-                "updatedAt": d.get("updatedAt") or entry.get("updatedAt"),
-                "files": [f.get("path", f) if isinstance(f, dict) else f
-                          for f in d.get("files") or []],
-                "labels": [l.get("name", l) if isinstance(l, dict) else l
-                           for l in d.get("labels") or []],
-                "baseRefName": d.get("baseRefName", ""),
-                "headRefName": d.get("headRefName", ""),
-                "mergeCommit": (d.get("mergeCommit") or {}).get("oid", ""),
-                "linked_issues": sorted(linked),
-            }
-            for n in sorted(linked):
-                try:
-                    iss = gh(["issue", "view", str(n), "--repo", slug,
-                              "--json", "number,labels"])
-                except Exception:
+        try:
+            for entry in listing:
+                key = str(entry["number"])
+                cached = cache["prs"].get(key)
+                if cached and cached.get("updatedAt") == entry.get("updatedAt"):
                     continue
-                stats["issue_calls"] += 1
-                if iss:
-                    cache["issues"][str(n)] = {
-                        "labels": [l.get("name", l) if isinstance(l, dict) else l
-                                   for l in iss.get("labels") or []]}
+                d = gh(["pr", "view", key, "--repo", slug, "--json", _PR_DETAIL_FIELDS])
+                stats["pr_detail_calls"] += 1
+                if not d:
+                    continue
+                linked = set(parse_linked_issues(d.get("body") or ""))
+                linked |= set(parse_linked_issues(d.get("title") or ""))
+                for ref in d.get("closingIssuesReferences") or []:
+                    linked.add(int(ref["number"]))
+                cache["prs"][key] = {
+                    "number": d["number"],
+                    "title": d.get("title", ""),
+                    "body": d.get("body", ""),
+                    "mergedAt": d.get("mergedAt"),
+                    "updatedAt": d.get("updatedAt") or entry.get("updatedAt"),
+                    "files": [f.get("path", f) if isinstance(f, dict) else f
+                              for f in d.get("files") or []],
+                    "labels": [l.get("name", l) if isinstance(l, dict) else l
+                               for l in d.get("labels") or []],
+                    "baseRefName": d.get("baseRefName", ""),
+                    "headRefName": d.get("headRefName", ""),
+                    "mergeCommit": (d.get("mergeCommit") or {}).get("oid", ""),
+                    "linked_issues": sorted(linked),
+                }
+                for n in sorted(linked):
+                    try:
+                        iss = gh(["issue", "view", str(n), "--repo", slug,
+                                  "--json", "number,labels"])
+                    except Exception:
+                        continue
+                    stats["issue_calls"] += 1
+                    if iss:
+                        cache["issues"][str(n)] = {
+                            "labels": [l.get("name", l) if isinstance(l, dict) else l
+                                       for l in iss.get("labels") or []]}
 
-        cache_path.parent.mkdir(parents=True, exist_ok=True)
-        cache_path.write_text(json.dumps(cache, indent=2, sort_keys=True))
+        finally:
+            # Persist progress even when gh fails mid-run, so a retry resumes.
+            cache_path.parent.mkdir(parents=True, exist_ok=True)
+            cache_path.write_text(json.dumps(cache, indent=2, sort_keys=True))
 
         issue_labels = {int(k): v.get("labels", []) for k, v in cache["issues"].items()}
         bulk = parse_bulk_create_sprints(Path(local_path)) if local_path else {}
