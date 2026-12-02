@@ -777,6 +777,59 @@ def trace_all_stale(
     return traced_slugs
 
 
+def note_from_graph(graph: dict, issues: list | None = None, today: str | None = None) -> str:
+    """Atlas markdown rendered from a feature graph; files_read is the graph's files."""
+    from datetime import date
+    files = sorted({n["file"] for n in graph.get("nodes") or [] if n.get("file")})
+    title = graph.get("title") or graph.get("slug")
+    fm = ("---\n" f"feature: {title}\n"
+          "files_read:\n" + ("\n".join(f"  - {f}" for f in files) or "  []") + "\n"
+          f"traced: {today or date.today().isoformat()}\n"
+          "stale: false\n"
+          f"commit_sha: {graph.get('commit_sha') or 'null'}\n"
+          "---\n")
+    ids = {}
+    lines = ["flowchart LR"]
+    for n in graph.get("nodes") or []:
+        nid = ids.setdefault(n["id"], _slugify_node(n["id"]))
+        lines.append(f"  {nid}[{n.get('title') or n['id']}]")
+    for e in graph.get("edges") or []:
+        if e.get("from") in ids and e.get("to") in ids:
+            lines.append(f"  {ids[e['from']]} --> {ids[e['to']]}")
+    eps = graph.get("entry_points") or []
+    parts = [
+        fm, f"## What\n\n{graph.get('summary') or title}\n",
+        "## Entry Points\n\n" + ("\n".join(f"- `{e}`" for e in eps) or "_No entry point discovered._") + "\n",
+        "## Related Issues\n\n" + ("\n".join(f"- #{i['number']} — {i['title']}" for i in issues or [])
+                                  or "_No related issues found in snapshot._") + "\n",
+        "## Flowchart\n\n```mermaid\n" + "\n".join(lines) + "\n```\n",
+        "## Key Files\n\n" + ("\n".join(
+            f"- `{f}` — " + "; ".join(n.get("summary") or "" for n in graph["nodes"]
+                                      if n.get("file") == f)[:200] for f in files)
+                              or "_No source files could be read during tracing._") + "\n",
+    ]
+    oq = graph.get("open_questions") or []
+    if oq:
+        parts.append("## Open Questions\n\n" + "\n".join(
+            f"<!-- OPEN QUESTION: {q} -->" for q in oq) + "\n")
+    return "\n".join(parts)
+
+
+def write_note_from_graph(vault_dir, target: str, graph: dict, slug: str) -> Path:
+    import json
+    vault_dir = Path(vault_dir)
+    issues: list = []
+    raw = vault_dir / "projects" / target / "raw"
+    snaps = sorted(p for p in raw.iterdir() if p.is_dir()) if raw.exists() else []
+    if snaps and (snaps[-1] / "issues.json").exists():
+        issues = _filter_issues(json.loads((snaps[-1] / "issues.json").read_text()).get("issues", []),
+                                graph.get("title") or slug)
+    path = vault_dir / "projects" / target / "atlas" / f"{slug}.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(note_from_graph(graph, issues))
+    return path
+
+
 # ---------------------------------------------------------------------------
 # Public helpers
 # ---------------------------------------------------------------------------
