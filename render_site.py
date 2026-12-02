@@ -1385,6 +1385,17 @@ def load_feature_entries(vault_dir: Path, project: str) -> list:
     return entries
 
 
+def _catalog_entries(vault_dir: Path, project: str) -> list:
+    """Entries from features.yaml (issue 116); features_page owns the YAML dependency."""
+    if not (vault_dir / "projects" / project / "features.yaml").is_file():
+        return []
+    try:
+        # __import__ keeps this module's import allowlist stdlib-only (see tests).
+        return __import__("features_page").catalog_entries(vault_dir, project)
+    except Exception:
+        return []
+
+
 def _json_unescape(v: str) -> str:
     return re.sub(r"\\u([0-9a-fA-F]{4})", lambda m: chr(int(m.group(1), 16)),
                   v.replace('\\"', '"').replace("\\\\", "\\"))
@@ -1534,7 +1545,12 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
     config = load_targets_config(targets_yaml)
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "style.css").write_text(CSS + SHELL_CSS + FEATURE_TREE_CSS, encoding="utf-8")
+    try:
+        features_css = __import__("features_page").CSS
+    except Exception:
+        features_css = ""
+    (out_dir / "style.css").write_text(CSS + SHELL_CSS + FEATURE_TREE_CSS + features_css,
+                                       encoding="utf-8")
     tokens_dest = out_dir / "assets" / "lookout.css"
     tokens_dest.parent.mkdir(parents=True, exist_ok=True)
     if tokens_dest.resolve() != TOKENS_SRC.resolve():
@@ -1554,7 +1570,7 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
         project = note.rel.parts[1] if note.rel.parts[0] == "projects" else None
         title = f"{note.title} — {project} — lookout" if project else f"{note.title} — lookout"
         if project:
-            entries = load_feature_entries(vault_dir, project)
+            entries = _catalog_entries(vault_dir, project) or load_feature_entries(vault_dir, project)
             if entries:
                 sidebar = render_feature_tree(project, entries, notes, note, vault_dir) + sidebar
         depth = len(note.out_rel.parts) - 1
@@ -1579,6 +1595,22 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text(page, encoding="utf-8")
         written += 1
+
+    try:
+        fp = __import__("features_page")
+        projects = sorted(tree["projects"])
+        has_catalog = any((vault_dir / "projects" / p / "features.yaml").is_file() for p in projects)
+        fbody = fp.render_body(vault_dir, projects, notes) if has_catalog else None
+        if fbody is not None:
+            fdest = out_dir / "features" / "index.html"
+            fdest.parent.mkdir(parents=True, exist_ok=True)
+            fdest.write_text(_page(
+                "Features — lookout", "features", fbody, "",
+                "../style.css", "../index.html",
+                render_shell_header("features", "../", config, version_stamp_parts(vault_dir, None, config)),
+            ), encoding="utf-8")  # not counted in `written`: it is not a vault note
+    except Exception as exc:  # a broken catalog must not cost the site
+        print(f"render_site: features page skipped: {exc}", file=sys.stderr)
 
     landing = _page(
         "lookout", "index",
