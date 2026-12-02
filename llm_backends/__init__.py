@@ -22,7 +22,7 @@ def get_backend(name: str):
         return cli.CliBackend()
     if name == "api":
         try:
-            from llm_backends import api
+            from llm_backends import openai_http as api
         except ImportError as exc:
             raise BackendError("api backend is not installed") from exc
         return api.ApiBackend()
