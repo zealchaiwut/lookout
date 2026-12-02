@@ -1,0 +1,15 @@
+features:
+  - id: login
+    label: Login
+    area: auth
+    status: confirmed
+    screens: [login.html]
+    entry_points: ["POST /login", "app/main.py::helper", nightly]
+    files: [app/main.py]
+    evidence: ["README.md: login section"]
+    created: 2026-01-01
+    updated: 2026-02-01
+  - id: signin
+    label: Sign in
+    status: dismissed
+    merged_into: login
