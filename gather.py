@@ -233,6 +233,256 @@ def _collect_gh(slug: str, out_dir: Path, pinned_numbers: set | None = None) -> 
                 "pinned_requested": 0, "pinned_resolved": 0}
 
 
+# ---------------------------------------------------------------------------
+# Sprint / issue / PR facts (issue #123)
+# ---------------------------------------------------------------------------
+
+_FACTS_CACHE_NAME = "facts_cache.json"
+_PR_LIMIT = 1000
+_PR_DETAIL_FIELDS = (
+    "number,title,body,mergedAt,updatedAt,files,labels,"
+    "baseRefName,headRefName,mergeCommit,closingIssuesReferences"
+)
+_SPRINT_LABEL_RE = re.compile(r"^sprint-(\d+)$")
+_SPRINT_BRANCH_RE = re.compile(r"(?:^|/)sprint/(sprint-\d+)\b")
+_LINK_RE = re.compile(
+    r"\b(close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?|references?)\b[:\s]+"
+    r"((?:[\w.-]+/[\w.-]+)?#\d+(?:\s*(?:,|and|&)\s*#\d+)*)",
+    re.IGNORECASE,
+)
+_ISSUE_PAREN_RE = re.compile(r"\(issues?\s+#(\d+)\)", re.IGNORECASE)
+
+
+def _gh_json(args: list):
+    """Run an authenticated, read-only gh command and parse its JSON output.
+
+    Raises RuntimeError on a non-zero exit. Tests monkeypatch this function.
+    """
+    r = subprocess.run(["gh", *args], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise RuntimeError(r.stderr.strip() or f"gh {' '.join(args[:2])} failed")
+    return json.loads(r.stdout) if r.stdout.strip() else None
+
+
+def parse_linked_issues(text: str) -> list:
+    """Return sorted issue numbers linked via closes/fixes/refs keywords."""
+    found = set()
+    for m in _LINK_RE.finditer(text or ""):
+        for n in re.findall(r"#(\d+)", m.group(2)):
+            found.add(int(n))
+    return sorted(found)
+
+
+def parse_bulk_create_sprints(local_path: Path) -> dict:
+    """Map issue number -> (sprint, doc path) from docs/bulk-create/*.md.
+
+    A file contributes when it has a `Sprint label: sprint-N` line; every
+    #N in the file is considered listed by it.
+    """
+    out: dict = {}
+    d = Path(local_path) / "docs" / "bulk-create"
+    if not d.is_dir():
+        return out
+    for p in sorted(d.glob("*.md")):
+        text = p.read_text(errors="replace")
+        m = re.search(r"^\W*Sprint label:\s*`?(sprint-\d+)`?", text,
+                      re.MULTILINE | re.IGNORECASE)
+        if not m:
+            continue
+        rel = f"docs/bulk-create/{p.name}"
+        for n in re.findall(r"#(\d+)", text):
+            out.setdefault(int(n), (m.group(1), rel))
+    return out
+
+
+def _git_merge_branch_map(local_path: Path) -> dict:
+    """Map commit sha -> sprint name for commits merged through sprint/sprint-N.
+
+    Reads merge commits whose subject names a sprint/sprint-N branch and
+    attributes every commit they brought in (and the merge commit itself).
+    """
+    mapping: dict = {}
+    try:
+        r = subprocess.run(
+            ["git", "-C", str(local_path), "log", "--merges",
+             "--format=%H %P|%s"],
+            capture_output=True, text=True,
+        )
+    except Exception:
+        return mapping
+    if r.returncode != 0:
+        return mapping
+    for line in r.stdout.splitlines():
+        head, _, subject = line.partition("|")
+        m = _SPRINT_BRANCH_RE.search(subject)
+        parts = head.split()
+        if not m or len(parts) < 3:
+            continue
+        sprint = m.group(1)
+        mapping.setdefault(parts[0], sprint)
+        rr = subprocess.run(
+            ["git", "-C", str(local_path), "rev-list",
+             f"{parts[1]}..{parts[2]}"],
+            capture_output=True, text=True,
+        )
+        if rr.returncode == 0:
+            for sha in rr.stdout.split():
+                mapping.setdefault(sha, sprint)
+    return mapping
+
+
+def resolve_sprint(issue_numbers, issue_labels: dict, bulk: dict,
+                   merge_branch: str = "") -> dict:
+    """Resolve a sprint: issue label, then bulk-create file, then merge branch.
+
+    Returns {"sprint", "rule", "reason"}; rule is one of "issue_label",
+    "bulk_create", "merge_branch", or "" with a reason when unresolved.
+    """
+    for n in issue_numbers:
+        for label in issue_labels.get(n, []) or []:
+            m = _SPRINT_LABEL_RE.match(label)
+            if m:
+                return {"sprint": label, "rule": "issue_label",
+                        "reason": f"issue #{n} carries label {label}"}
+    for n in issue_numbers:
+        if n in bulk:
+            sprint, doc = bulk[n]
+            return {"sprint": sprint, "rule": "bulk_create",
+                    "reason": f"{doc} lists #{n} under Sprint label {sprint}"}
+    if merge_branch:
+        return {"sprint": merge_branch, "rule": "merge_branch",
+                "reason": f"merged through branch sprint/{merge_branch}"}
+    if not issue_numbers:
+        why = "no linked issue and not merged through a sprint/sprint-N branch"
+    else:
+        why = ("no sprint label on linked issues, not listed in a "
+               "bulk-create file, not merged through a sprint/sprint-N branch")
+    return {"sprint": "", "rule": "", "reason": why}
+
+
+def _load_facts_cache(path: Path) -> dict:
+    try:
+        data = json.loads(path.read_text())
+        if isinstance(data, dict):
+            data.setdefault("prs", {})
+            data.setdefault("issues", {})
+            return data
+    except Exception:
+        pass
+    return {"prs": {}, "issues": {}}
+
+
+def collect_facts(slug: str, local_path, out_dir: Path,
+                  vault_project_dir: Path, gh=None) -> dict:
+    """Collect PR / issue / commit facts and resolve a sprint for each change.
+
+    Incremental: one `gh pr list` call names every merged PR with its
+    updatedAt; per-PR detail (and referenced-issue labels) is fetched only for
+    PRs that are new or changed versus the cache, so a rerun on an unchanged
+    repo makes no per-PR calls. Writes facts.json to out_dir and the cache to
+    <vault_project_dir>/facts_cache.json. Returns a sources entry dict.
+    """
+    gh = gh or _gh_json
+    stats = {"pr_detail_calls": 0, "issue_calls": 0}
+    try:
+        cache_path = Path(vault_project_dir) / _FACTS_CACHE_NAME
+        cache = _load_facts_cache(cache_path)
+
+        listing = gh(["pr", "list", "--repo", slug, "--state", "merged",
+                      "--json", "number,updatedAt", "--limit", str(_PR_LIMIT)]) or []
+        for entry in listing:
+            key = str(entry["number"])
+            cached = cache["prs"].get(key)
+            if cached and cached.get("updatedAt") == entry.get("updatedAt"):
+                continue
+            d = gh(["pr", "view", key, "--repo", slug, "--json", _PR_DETAIL_FIELDS])
+            stats["pr_detail_calls"] += 1
+            if not d:
+                continue
+            linked = set(parse_linked_issues(d.get("body") or ""))
+            linked |= set(parse_linked_issues(d.get("title") or ""))
+            for ref in d.get("closingIssuesReferences") or []:
+                linked.add(int(ref["number"]))
+            cache["prs"][key] = {
+                "number": d["number"],
+                "title": d.get("title", ""),
+                "body": d.get("body", ""),
+                "mergedAt": d.get("mergedAt"),
+                "updatedAt": d.get("updatedAt") or entry.get("updatedAt"),
+                "files": [f.get("path", f) if isinstance(f, dict) else f
+                          for f in d.get("files") or []],
+                "labels": [l.get("name", l) if isinstance(l, dict) else l
+                           for l in d.get("labels") or []],
+                "baseRefName": d.get("baseRefName", ""),
+                "headRefName": d.get("headRefName", ""),
+                "mergeCommit": (d.get("mergeCommit") or {}).get("oid", ""),
+                "linked_issues": sorted(linked),
+            }
+            for n in sorted(linked):
+                try:
+                    iss = gh(["issue", "view", str(n), "--repo", slug,
+                              "--json", "number,labels"])
+                except Exception:
+                    continue
+                stats["issue_calls"] += 1
+                if iss:
+                    cache["issues"][str(n)] = {
+                        "labels": [l.get("name", l) if isinstance(l, dict) else l
+                                   for l in iss.get("labels") or []]}
+
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        cache_path.write_text(json.dumps(cache, indent=2, sort_keys=True))
+
+        issue_labels = {int(k): v.get("labels", []) for k, v in cache["issues"].items()}
+        bulk = parse_bulk_create_sprints(Path(local_path)) if local_path else {}
+        branch_map = _git_merge_branch_map(Path(local_path)) if local_path else {}
+
+        changes = []
+        for key in sorted(cache["prs"], key=int):
+            pr = cache["prs"][key]
+            branch = ""
+            for ref in (pr.get("baseRefName"), pr.get("headRefName")):
+                m = _SPRINT_BRANCH_RE.search(ref or "")
+                if m:
+                    branch = m.group(1)
+                    break
+            branch = branch or branch_map.get(pr.get("mergeCommit", ""), "")
+            res = resolve_sprint(pr["linked_issues"], issue_labels, bulk, branch)
+            changes.append({"kind": "pr", "id": pr["number"], "title": pr["title"],
+                            "issues": pr["linked_issues"], **res})
+
+        # Commits merged without a PR record: resolve from the local git log.
+        pr_commits = {p.get("mergeCommit") for p in cache["prs"].values()}
+        if local_path:
+            r = subprocess.run(
+                ["git", "-C", str(local_path), "log", "--no-merges",
+                 "--format=%H|%s", "-200"],
+                capture_output=True, text=True)
+            if r.returncode == 0:
+                for line in r.stdout.splitlines():
+                    sha, _, subj = line.partition("|")
+                    if sha in pr_commits:
+                        continue
+                    issues = sorted({int(n) for n in _ISSUE_PAREN_RE.findall(subj)}
+                                    | set(parse_linked_issues(subj)))
+                    res = resolve_sprint(issues, issue_labels, bulk,
+                                         branch_map.get(sha, ""))
+                    changes.append({"kind": "commit", "id": sha[:12],
+                                    "title": subj, "issues": issues, **res})
+
+        payload = {"prs": [cache["prs"][k] for k in sorted(cache["prs"], key=int)],
+                   "issues": {k: v for k, v in sorted(cache["issues"].items(),
+                                                      key=lambda kv: int(kv[0]))},
+                   "changes": changes}
+        (Path(out_dir) / "facts.json").write_text(json.dumps(payload, indent=2))
+        return {"status": "ok", "error": "", "prs": len(cache["prs"]),
+                "changes": len(changes), **stats}
+    except FileNotFoundError:
+        return {"status": "absent", "error": "gh CLI not found", **stats}
+    except Exception as exc:
+        return {"status": "absent", "error": str(exc), **stats}
+
+
 def _git_short_sha(local_path: Path) -> str:
     """Short HEAD sha of the target repo; '' when unavailable."""
     try:
@@ -726,6 +976,8 @@ def gather(target_name):
             "pinned_requested": gh_result.get("pinned_requested", 0),
             "pinned_resolved": gh_result.get("pinned_resolved", 0),
         }
+        sources["facts"] = collect_facts(
+            github_slug, local_path, out_dir, vault_project_dir)
 
     if local_path is not None:
         _collect_git(local_path, out_dir)
