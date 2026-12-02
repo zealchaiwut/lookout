@@ -39,9 +39,12 @@ CLI (for checking the wiring):
 import hashlib
 import os
 import shutil
-import subprocess
+import subprocess  # noqa: F401  (tests patch llm.subprocess.run)
 import sys
 from pathlib import Path
+
+from llm_backends import BackendError, get_backend
+from llm_backends import cli as _cli
 
 REPO_ROOT = Path(__file__).parent
 DEFAULT_CACHE_DIR = REPO_ROOT / "vault" / ".llm-cache"
@@ -53,9 +56,9 @@ DEFAULT_TIMEOUT = 120
 ENV_ENABLE = "LOOKOUT_LLM"
 ENV_MODEL = "LOOKOUT_LLM_MODEL"
 ENV_TIMEOUT = "LOOKOUT_LLM_TIMEOUT"
-ENV_BIN = "LOOKOUT_CLAUDE_BIN"
-ENV_BIN_FALLBACK = "COMMANDER_CLAUDE_BIN"
-DEFAULT_BIN = "claude"
+ENV_BIN = _cli.ENV_BIN
+ENV_BIN_FALLBACK = _cli.ENV_BIN_FALLBACK
+DEFAULT_BIN = _cli.DEFAULT_BIN
 
 # Populated by ask(); read by callers that want to report what a run did.
 STATS = {"hits": 0, "misses": 0, "calls": 0, "failures": 0, "skipped": 0}
@@ -67,14 +70,8 @@ def enabled() -> bool:
 
 
 def claude_bin() -> str:
-    """CLI executable: LOOKOUT_CLAUDE_BIN, then COMMANDER_CLAUDE_BIN, then `claude`.
-
-    On the mini set LOOKOUT_CLAUDE_BIN=claude-ica (and a model ICA serves,
-    e.g. LOOKOUT_LLM_MODEL=claude-sonnet-5-5).
-    """
-    return (os.environ.get(ENV_BIN, "").strip()
-            or os.environ.get(ENV_BIN_FALLBACK, "").strip()
-            or DEFAULT_BIN)
+    """CLI executable (see llm_backends.cli.claude_bin)."""
+    return _cli.claude_bin()
 
 
 def available() -> bool:
@@ -82,12 +79,106 @@ def available() -> bool:
     return shutil.which(claude_bin()) is not None
 
 
-def _cache_key(model: str, prompt: str) -> str:
-    return hashlib.sha256(f"{model}\n{prompt}".encode("utf-8")).hexdigest()
+# --- configuration -----------------------------------------------------------
+
+DEFAULT_BACKEND = "cli"
+ENV_BACKEND = "LOOKOUT_LLM_BACKEND"
+ENV_TARGETS = "LOOKOUT_TARGETS_YAML"
+DEFAULT_MODELS = {
+    "cli": {"haiku": "haiku", "sonnet": "sonnet"},
+    "api": {
+        "haiku": "global/anthropic.claude-haiku-4-5-20251001-v1:0",
+        "sonnet": "global/anthropic.claude-sonnet-4-6",
+    },
+}
+DEFAULT_API = {"base_url": "https://sg.ica.ibm.com/ica/apis/v3",
+               "api_key_env": "OPENAI_API_KEY"}
+
+_backend_override: str | None = None
+
+
+def set_backend_override(name: str | None) -> None:
+    """Per-run override (bin/lookout --llm-backend NAME); highest precedence."""
+    global _backend_override
+    _backend_override = (name or "").strip() or None
+
+
+def load_config(targets_yaml: Path | None = None) -> dict:
+    """The `llm:` block of targets.yaml (empty dict if absent/unreadable)."""
+    path = targets_yaml or Path(os.environ.get(ENV_TARGETS) or REPO_ROOT / "targets.yaml")
+    try:
+        import yaml
+        data = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+    except Exception:
+        return {}
+    block = data.get("llm") if isinstance(data, dict) else None
+    return block if isinstance(block, dict) else {}
+
+
+def resolve_backend(config: dict | None = None) -> str:
+    """override > LOOKOUT_LLM_BACKEND > llm.backend > cli."""
+    config = load_config() if config is None else config
+    return (_backend_override
+            or os.environ.get(ENV_BACKEND, "").strip()
+            or str(config.get("backend") or "").strip()
+            or DEFAULT_BACKEND)
+
+
+def resolve_model_id(backend: str, alias: str, config: dict) -> str:
+    models = dict(DEFAULT_MODELS.get(backend, {}))
+    user = (config.get("models") or {})
+    if isinstance(user, dict):
+        scoped = user.get(backend)
+        if isinstance(scoped, dict):  # models: {cli: {haiku: ..}, api: {..}}
+            models.update(scoped)
+    return str(models.get(alias, alias))
+
+
+def _cache_key(model: str, prompt: str, backend: str = DEFAULT_BACKEND) -> str:
+    # cli keeps the historical key so existing cache entries stay valid;
+    # every other backend is namespaced so answers never cross backends.
+    if backend == DEFAULT_BACKEND:
+        return hashlib.sha256(f"{model}\n{prompt}".encode("utf-8")).hexdigest()
+    return hashlib.sha256(f"{backend}\n{model}\n{prompt}".encode("utf-8")).hexdigest()
 
 
 def _cache_path(cache_dir: Path, key: str) -> Path:
     return cache_dir / f"{key}.txt"
+
+
+def _attempt(backend_name, prompt, alias, config, timeout, cache_dir, use_cache, label):
+    """One backend try. Returns text, or raises BackendError."""
+    backend = get_backend(backend_name)
+    model_id = resolve_model_id(backend_name, alias, config)
+    cached = _cache_path(cache_dir, _cache_key(model_id, prompt, backend_name))
+    if use_cache and cached.exists():
+        try:
+            text = cached.read_text(encoding="utf-8")
+            STATS["hits"] += 1
+            return text
+        except OSError:
+            pass  # unreadable cache entry — regenerate
+    ok = available() if backend_name == "cli" else backend.available()
+    if not ok:
+        STATS["failures"] += 1
+        raise BackendError(f"`{claude_bin()}` not found on PATH"
+                           if backend_name == "cli" else f"{backend_name} backend unavailable")
+    STATS["misses"] += 1
+    STATS["calls"] += 1
+    shown = f"{claude_bin()} -p" if backend_name == "cli" else f"{backend_name} backend"
+    print(f"llm: calling {shown} --model {model_id}{label} …", file=sys.stderr)
+    try:
+        text = backend.complete(prompt, model_id, timeout)
+    except BackendError:
+        STATS["failures"] += 1
+        raise
+    if use_cache:
+        try:
+            cache_dir.mkdir(parents=True, exist_ok=True)
+            cached.write_text(text, encoding="utf-8")
+        except OSError:
+            pass  # cache is an optimisation, never a requirement
+    return text
 
 
 def ask(
@@ -107,75 +198,33 @@ def ask(
 
     This function never raises and never propagates a non-zero exit.
     """
-    model = model or os.environ.get(ENV_MODEL) or DEFAULT_MODEL
-    cache_dir = cache_dir or DEFAULT_CACHE_DIR
-    if timeout is None:
-        try:
-            timeout = int(os.environ.get(ENV_TIMEOUT, DEFAULT_TIMEOUT))
-        except ValueError:
-            timeout = DEFAULT_TIMEOUT
-
     if not enabled():
         STATS["skipped"] += 1
         return fallback
 
-    key = _cache_key(model, prompt)
-    cached = _cache_path(cache_dir, key)
-    if use_cache and cached.exists():
+    config = load_config()
+    alias = model or os.environ.get(ENV_MODEL) or str(config.get("model") or "") or DEFAULT_MODEL
+    cache_dir = cache_dir or DEFAULT_CACHE_DIR
+    if timeout is None:
+        raw = os.environ.get(ENV_TIMEOUT) or config.get("timeout") or DEFAULT_TIMEOUT
         try:
-            STATS["hits"] += 1
-            return cached.read_text(encoding="utf-8")
-        except OSError:
-            pass  # unreadable cache entry — fall through and regenerate
+            timeout = int(raw)
+        except (TypeError, ValueError):
+            timeout = DEFAULT_TIMEOUT
 
-    if not available():
-        STATS["failures"] += 1
-        print(f"llm: `{claude_bin()}` not found on PATH — using deterministic fallback",
-              file=sys.stderr)
-        return fallback
-
-    STATS["misses"] += 1
-    STATS["calls"] += 1
+    primary = resolve_backend(config)
+    chain = [primary]
+    fb = str(config.get("fallback_backend") or "").strip()
+    if fb and fb != primary:
+        chain.append(fb)
     label = f" ({purpose})" if purpose else ""
-    print(f"llm: calling {claude_bin()} -p --model {model}{label} …", file=sys.stderr)
 
-    try:
-        result = subprocess.run(
-            [claude_bin(), "-p", prompt, "--model", model],
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-        )
-    except subprocess.TimeoutExpired:
-        STATS["failures"] += 1
-        print(f"llm: timed out after {timeout}s — using fallback", file=sys.stderr)
-        return fallback
-    except OSError as exc:
-        STATS["failures"] += 1
-        print(f"llm: could not run claude ({exc}) — using fallback", file=sys.stderr)
-        return fallback
-
-    if result.returncode != 0:
-        STATS["failures"] += 1
-        err = (result.stderr or "").strip().splitlines()
-        detail = err[-1] if err else f"exit {result.returncode}"
-        print(f"llm: call failed ({detail}) — using fallback", file=sys.stderr)
-        return fallback
-
-    text = (result.stdout or "").strip()
-    if not text:
-        STATS["failures"] += 1
-        print("llm: empty response — using fallback", file=sys.stderr)
-        return fallback
-
-    if use_cache:
+    for name in chain:
         try:
-            cache_dir.mkdir(parents=True, exist_ok=True)
-            cached.write_text(text, encoding="utf-8")
-        except OSError:
-            pass  # cache is an optimisation, never a requirement
-
-    return text
+            return _attempt(name, prompt, alias, config, timeout, cache_dir, use_cache, label)
+        except BackendError as exc:
+            print(f"llm: {exc} — using fallback", file=sys.stderr)
+    return fallback
 
 
 def status() -> dict:
@@ -184,6 +233,7 @@ def status() -> dict:
         "enabled": enabled(),
         "claude_bin": claude_bin(),
         "claude_on_path": available(),
+        "backend": resolve_backend(),
         "model": os.environ.get(ENV_MODEL) or DEFAULT_MODEL,
         "cache_dir": str(DEFAULT_CACHE_DIR),
         "cache_entries": (
