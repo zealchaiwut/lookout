@@ -244,7 +244,7 @@ _PR_DETAIL_FIELDS = (
     "baseRefName,headRefName,mergeCommit,closingIssuesReferences"
 )
 _SPRINT_LABEL_RE = re.compile(r"^sprint-(\d+)$")
-_SPRINT_BRANCH_RE = re.compile(r"(?:^|/)sprint/(sprint-\d+)\b")
+_SPRINT_BRANCH_RE = re.compile(r"(?:^|[/\s'\"])sprint/(sprint-\d+)\b")
 _LINK_RE = re.compile(
     r"\b(close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?|references?)\b[:\s]+"
     r"((?:[\w.-]+/[\w.-]+)?#\d+(?:\s*(?:,|and|&)\s*#\d+)*)",
@@ -310,7 +310,7 @@ def _git_merge_branch_map(local_path: Path) -> dict:
     mapping: dict = {}
     try:
         r = subprocess.run(
-            ["git", "-C", str(local_path), "log", "--merges",
+            ["git", "-C", str(local_path), "log", "--all", "--merges",
              "--format=%H %P|%s"],
             capture_output=True, text=True,
         )
