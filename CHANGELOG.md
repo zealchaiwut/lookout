@@ -5,6 +5,17 @@ sprint finishes. Dated per-sprint files live under [docs/changelog/](docs/change
 
 ## Unreleased
 
+- History and decision candidates (sprint-20): `gather.py` collects sprint /
+  issue / PR facts (`facts.json`); `history.py` builds project, feature and
+  node timelines with supersedes links (`history.json`);
+  `decision_candidates.py <target> [--cap N]` asks the LLM (only when
+  `LOOKOUT_LLM` is set) for decisions explicit in commit/PR text and writes
+  `decisions_candidates.json`. Quotes must appear verbatim and be under 30
+  words. Candidates never touch the human-owned `decisions.md` until
+  confirmed (`POST /decisions/<target>/confirm`, localhost only, appends with a
+  `confirmed_from:` line); dismissed candidates are never re-proposed.
+  Changelog: [docs/changelog/sprint-20.md](docs/changelog/sprint-20.md).
+
 - Feature graphs (sprint-19): `trace_graph.py` LLM-traces a feature from its
   catalog entry points into `vault/projects/<target>/features/<id>.json`;
   `--all-stale` batch mode retraces stale features and regenerates atlas notes
