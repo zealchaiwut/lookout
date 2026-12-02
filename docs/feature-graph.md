@@ -84,6 +84,8 @@ targets:
       external: "Third-party service called over HTTP"
 ```
 
+Keys that look like path patterns (contain `/`, `*` or `.`) map a glob to a runtime label, e.g. `"backend/**": render`. The first matching pattern wins and overrides the LLM's label (see `classify_graph.py`).
+
 The `runtimes` map is optional — targets without it are still valid.
 
 ---
@@ -196,3 +198,12 @@ EOF
 | `'llm' should not be valid` | A non-LLM node includes an `llm` object |
 | `'<field>' is a required property` | A required top-level or node field is absent |
 | `'<value>' is not one of [...]` | An enum field (`type`, `kind`) has an unrecognised value |
+
+
+---
+
+## Producing graphs
+
+- `python3 trace_graph.py <target> <feature-id>` seeds from the catalog entry points, walks the code index's resolved calls, and asks the LLM (`LOOKOUT_LLM=1`; no-op otherwise) for a graph. The reply is checked by `verify_graph`; on failure it gets one retry, then `features/<id>.trace-failed.json` records the reason. Oversized seed files are sliced to the entry-point functions (focused slicing) so they fit `--budget`.
+- `python3 trace_graph.py <target> --all-stale [--batch-size N]` traces up to N (default 3) confirmed features whose graph is missing or stale (file-hash sidecar `features/<id>.files.json`, else `git diff` against `commit_sha`, else mtime). Atlas notes (`atlas/<id>.md`) are regenerated from each graph.
+- `python3 classify_graph.py <target> <feature-id>` deterministically sets `runtime` (from `runtimes` globs) and `llm`/`db` node types (from the code index), with no LLM call. LLM-claimed `llm` nodes without a call site are downgraded to `python` with an open question.
