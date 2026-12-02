@@ -1,0 +1,136 @@
+{
+  "schema_version": "1",
+  "target": "perf-coach",
+  "slug": "race-finish-estimate",
+  "title": "Race finish estimate",
+  "summary": "Entry point and orchestration for computing race-day finish time estimates, using cached predictions when available or live computation via training load analysis, fitness projection, and performance calibration.",
+  "traced_at": "2026-12-02T11:36:35Z",
+  "commit_sha": "5b08518543f5583624698ec61b13afdeba624c7f",
+  "entry_points": [
+    "estimate_race_finish"
+  ],
+  "nodes": [
+    {
+      "id": "estimate_race_finish",
+      "type": "python",
+      "title": "Race finish estimate API",
+      "runtime": "render",
+      "file": "backend/services/race_finish_estimate.py",
+      "symbol": "estimate_race_finish",
+      "line_start": 251,
+      "line_end": 348,
+      "reads": [],
+      "writes": [],
+      "summary": "Entry point that returns the race-day finish estimate, preferring cached predictions when fresh (< 7 days old) otherwise computing live."
+    },
+    {
+      "id": "latest_shown_prediction",
+      "type": "db",
+      "title": "Get cached race prediction",
+      "runtime": "render",
+      "file": "backend/services/race_finish_estimate.py",
+      "symbol": "_latest_shown_prediction",
+      "line_start": 65,
+      "line_end": 87,
+      "reads": [
+        "RacePrediction"
+      ],
+      "writes": [],
+      "summary": "Retrieves the most recent RacePrediction row for the race from the database."
+    },
+    {
+      "id": "compute_race_day_estimate",
+      "type": "db",
+      "title": "Live race estimate computation",
+      "runtime": "render",
+      "file": "backend/services/race_finish_estimate.py",
+      "symbol": "_compute_race_day_estimate",
+      "line_start": 90,
+      "line_end": 248,
+      "reads": [
+        "UserPreferences",
+        "Race",
+        "EconomyCeilingSnapshot"
+      ],
+      "writes": [],
+      "summary": "Computes race-day finish time by blending endurance/speed scores, applying fitness projections, calibrations, and Riegel floor constraints."
+    },
+    {
+      "id": "endurance_speed_from_cache",
+      "type": "db",
+      "title": "Get cached performance scores",
+      "runtime": "render",
+      "file": "backend/services/race_finish_estimate.py",
+      "symbol": "_endurance_speed_from_cache",
+      "line_start": 39,
+      "line_end": 62,
+      "reads": [
+        "SummaryCache"
+      ],
+      "writes": [],
+      "summary": "Fetches the latest endurance and speed scores from the performance summary cache for blending into base score."
+    },
+    {
+      "id": "fmt_hms",
+      "type": "python",
+      "title": "Format seconds as HH:MM:SS",
+      "runtime": "render",
+      "file": "backend/services/race_finish_estimate.py",
+      "symbol": "_fmt_hms",
+      "line_start": 28,
+      "line_end": 36,
+      "reads": [],
+      "writes": [],
+      "summary": "Converts seconds to human-readable hours:minutes:seconds format for display."
+    },
+    {
+      "id": "today_bangkok",
+      "type": "python",
+      "title": "Get current date in Bangkok timezone",
+      "runtime": "render",
+      "file": "backend/utils/time.py",
+      "symbol": "today_bangkok",
+      "line_start": 16,
+      "line_end": 17,
+      "reads": [],
+      "writes": [],
+      "summary": "Returns today's date in Asia/Bangkok timezone."
+    }
+  ],
+  "edges": [
+    {
+      "from": "estimate_race_finish",
+      "to": "today_bangkok",
+      "kind": "calls"
+    },
+    {
+      "from": "estimate_race_finish",
+      "to": "latest_shown_prediction",
+      "kind": "calls"
+    },
+    {
+      "from": "estimate_race_finish",
+      "to": "compute_race_day_estimate",
+      "kind": "calls"
+    },
+    {
+      "from": "estimate_race_finish",
+      "to": "fmt_hms",
+      "kind": "calls"
+    },
+    {
+      "from": "compute_race_day_estimate",
+      "to": "endurance_speed_from_cache",
+      "kind": "calls"
+    }
+  ],
+  "open_questions": [
+    "What external services compute training load (daily_tss_series, resolve_user_ewma_days, compute_load_curves) and fitness projection (project_fitness)?",
+    "What algorithm does score_to_estimated_finish_time use to convert a performance score to finish time?",
+    "How do the ceiling computation services (ceiling_from_b_race_result, projected_ctl_to_score_ceiling) determine performance ceilings?",
+    "What does combined_correction do and how are calibrations loaded and applied?",
+    "How does riegel_project project past race times to estimate finish times at different distances?",
+    "What is the confidence_band value and how is it calculated?",
+    "Which API endpoints or other services call estimate_race_finish to get race predictions?"
+  ]
+}

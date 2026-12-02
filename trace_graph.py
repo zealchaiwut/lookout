@@ -80,14 +80,44 @@ def seed_files(feature: dict, index: dict) -> tuple:
     return [], "none"
 
 
-def call_path(index: dict, seeds: list) -> list:
-    """Seed files plus files reached through resolved calls, nearest first."""
+def seed_symbols(feature: dict, index: dict) -> dict:
+    """{file: {symbol, ...}} for entry points that name a handler or function.
+    Lets an oversized seed file (e.g. a monolithic main.py) be sent as just
+    those functions instead of being dropped whole."""
+    py = (index or {}).get("python") or {}
+    out = {}
+    for ep in feature.get("entry_points") or []:
+        for r in py.get("routes") or []:
+            if ep in (f'{r["method"]} {r["path"]}', r["path"],
+                      f'{r["file"]}::{r["handler"]}'):
+                out.setdefault(r["file"], set()).add(r["handler"])
+        if "::" in ep:
+            f, s = ep.split("::", 1)
+            out.setdefault(f, set()).add(s)
+    return out
+
+
+def _focused_calls(mod: dict, symbols) -> list:
+    """Calls made inside the named functions only."""
+    spans = [(f["line"], f.get("end_line") or f["line"]) for f in mod.get("functions") or []
+             if f["name"] in symbols]
+    return [c for c in mod.get("calls") or []
+            if any(a <= (c.get("line") or 0) <= b for a, b in spans)]
+
+
+def call_path(index: dict, seeds: list, focus=None) -> list:
+    """Seed files plus files reached through resolved calls, nearest first.
+    With `focus` ({file: symbols}) a seed file contributes only the calls made
+    inside those functions, so a monolithic module does not drag in the app."""
+    focus = focus or {}
     modules = ((index or {}).get("python") or {}).get("modules") or {}
     order, seen, frontier = list(seeds), set(seeds), list(seeds)
     for _ in range(MAX_DEPTH):
         count = {}
         for rel in frontier:
-            for c in (modules.get(rel) or {}).get("calls") or []:
+            mod = modules.get(rel) or {}
+            calls = _focused_calls(mod, focus[rel]) if focus.get(rel) else mod.get("calls") or []
+            for c in calls:
                 tgt = (c.get("resolved") or "").split("::")[0]
                 if tgt and tgt in modules and tgt not in seen and not _TEST_RE.search(tgt):
                     count[tgt] = count.get(tgt, 0) + 1
@@ -108,24 +138,41 @@ def _slice(index: dict, files: list) -> dict:
             "models": [m for m in py.get("models") or [] if m["file"] in keep]}
 
 
-def _sources(root: Path, files: list, budget: int) -> tuple:
+def _focus_text(text: str, index: dict, rel: str, symbols) -> str:
+    """Only the named functions of an oversized file; blank lines elsewhere keep
+    the original line numbers."""
+    funcs = (((index or {}).get("python") or {}).get("modules") or {}).get(rel, {}) \
+        .get("functions") or []
+    lines = text.splitlines()
+    keep = set()
+    for fn in funcs:
+        if fn["name"] in symbols:
+            keep.update(range(fn["line"], (fn.get("end_line") or fn["line"]) + 1))
+    return "\n".join(l if i in keep else "" for i, l in enumerate(lines, 1)).rstrip()
+
+
+def _sources(root: Path, files: list, budget: int, focus=None, index=None) -> tuple:
     out, used, skipped = {}, 0, []
     for f in files:
         p = root / f
         if not p.is_file():
             continue
         text = p.read_text(encoding="utf-8", errors="replace")
-        if used + len(text) > budget:
+        if used + len(text) > budget and (focus or {}).get(f):
+            text = _focus_text(text, index, f, focus[f])
+        cost = len(text.replace("\n\n", "\n"))
+        if used + cost > budget:
             skipped.append(f)
             continue
         out[f] = text
-        used += len(text)
+        used += cost
     return out, skipped
 
 
 def build_prompt(feature, seeds, files, index, sources, skipped, schema_text) -> str:
     src = "\n\n".join(f"=== {f} ===\n" + "\n".join(
-        f"{i}: {l}" for i, l in enumerate(t.splitlines(), 1)) for f, t in sources.items())
+        f"{i}: {l}" for i, l in enumerate(t.splitlines(), 1) if l.strip())
+        for f, t in sources.items())
     return (
         "You are tracing one feature of a code base into an execution graph.\n"
         f"Feature: {feature.get('label') or feature.get('id')} (id {feature.get('id')}).\n"
@@ -133,6 +180,8 @@ def build_prompt(feature, seeds, files, index, sources, skipped, schema_text) ->
         "Reply with ONLY a JSON object with keys: title, summary, entry_points "
         "(node ids), nodes, edges, open_questions. Nodes/edges follow these JSON "
         "schema definitions:\n" + schema_text + "\n"
+        "All source you need is inline below; do not try to read files or use tools. "
+        "Show only the focused functions if a file is partial. "
         "Rules: every node needs a short one-sentence summary; `file` must be one "
         "of the provided files and `symbol` must be defined there; line numbers "
         "come from the numbered source below. Do NOT invent nodes. Anything you "
@@ -302,8 +351,9 @@ def trace(target, feature_id, vault, root, budget=DEFAULT_BUDGET, now=None, log=
         _write_hashes(out_dir, feature_id, g, root)
         return {"status": "open", "path": out, "graph": g, "reason": "no seeds"}
 
-    files = call_path(index, seeds)
-    sources, skipped = _sources(root, files, budget)
+    focus = seed_symbols(feature, index)
+    files = call_path(index, seeds, focus)
+    sources, skipped = _sources(root, files, budget, focus, index)
     schema = json.loads((REPO_ROOT / "schemas" / "feature_graph.schema.json").read_text())
     schema_text = json.dumps({"node": schema["$defs"]["node"],
                               "edge": schema["$defs"]["edge"],

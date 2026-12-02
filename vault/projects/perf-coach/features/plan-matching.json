@@ -1,0 +1,249 @@
+{
+  "schema_version": "1",
+  "target": "perf-coach",
+  "slug": "plan-matching",
+  "title": "Plan-matching (Planned Session \u2192 Workout)",
+  "summary": "Automatic and on-demand matching engine that links user-planned training sessions to actual completed workouts based on date, session type, and duration heuristics, with idempotent status transitions and manual override respect.",
+  "traced_at": "2026-12-02T11:37:39Z",
+  "commit_sha": "5b08518543f5583624698ec61b13afdeba624c7f",
+  "entry_points": [
+    "reconcile_planned_sessions"
+  ],
+  "nodes": [
+    {
+      "id": "reconcile_planned_sessions",
+      "type": "api",
+      "title": "Reconcile Planned Sessions Endpoint",
+      "runtime": "render",
+      "file": "backend/main.py",
+      "symbol": "reconcile_planned_sessions",
+      "line_start": 7815,
+      "line_end": 7820,
+      "reads": [],
+      "writes": [],
+      "summary": "HTTP endpoint that triggers plan-matching reconciliation for the authenticated user."
+    },
+    {
+      "id": "reconcile_user",
+      "type": "db",
+      "title": "Main Matching Engine",
+      "runtime": "render",
+      "file": "backend/services/plan_matching.py",
+      "symbol": "reconcile_user",
+      "line_start": 145,
+      "line_end": 283,
+      "reads": [
+        "PlannedSession",
+        "Workout"
+      ],
+      "writes": [
+        "PlannedSession"
+      ],
+      "summary": "Idempotent matcher that assigns statuses (done_auto, done_manual, needs_review, missed_auto, planned) to planned sessions by pairwise comparison with reconciled workouts."
+    },
+    {
+      "id": "planned_duration_seconds",
+      "type": "python",
+      "title": "Parse Planned Duration",
+      "runtime": "render",
+      "file": "backend/services/plan_matching.py",
+      "symbol": "_planned_duration_seconds",
+      "line_start": 35,
+      "line_end": 74,
+      "reads": [],
+      "writes": [],
+      "summary": "Extracts planned duration in seconds from run/strength session structure by summing block durations and interpolating rest periods."
+    },
+    {
+      "id": "type_family_matches",
+      "type": "python",
+      "title": "Check Type Compatibility",
+      "runtime": "render",
+      "file": "backend/services/plan_matching.py",
+      "symbol": "_type_family_matches",
+      "line_start": 81,
+      "line_end": 89,
+      "reads": [],
+      "writes": [],
+      "summary": "Verifies planned session type (run/strength/plyo) aligns with workout type family (run vs non-run)."
+    },
+    {
+      "id": "is_run_workout",
+      "type": "python",
+      "title": "Identify Run Workouts",
+      "runtime": "render",
+      "file": "backend/services/plan_matching.py",
+      "symbol": "_is_run_workout",
+      "line_start": 77,
+      "line_end": 78,
+      "reads": [],
+      "writes": [],
+      "summary": "Returns true if workout_type is 'run' (case-insensitive)."
+    },
+    {
+      "id": "duration_ratio",
+      "type": "python",
+      "title": "Compute Duration Difference",
+      "runtime": "render",
+      "file": "backend/services/plan_matching.py",
+      "symbol": "_duration_ratio",
+      "line_start": 91,
+      "line_end": 98,
+      "reads": [],
+      "writes": [],
+      "summary": "Returns absolute relative duration difference (actual vs planned), or None if planned duration unknown."
+    },
+    {
+      "id": "review_candidates",
+      "type": "db",
+      "title": "Get Candidate Pool for Review",
+      "runtime": "render",
+      "file": "backend/services/plan_matching.py",
+      "symbol": "review_candidates",
+      "line_start": 101,
+      "line_end": 142,
+      "reads": [
+        "PlannedSession",
+        "Workout"
+      ],
+      "writes": [],
+      "summary": "Returns unmatched workouts within \u00b1DAY_WINDOW (1 day), matching session type, and \u2264\u00b140% duration threshold."
+    },
+    {
+      "id": "unplanned_workout_ids",
+      "type": "db",
+      "title": "Get Unmatched (Ghost) Workouts",
+      "runtime": "render",
+      "file": "backend/services/plan_matching.py",
+      "symbol": "unplanned_workout_ids",
+      "line_start": 286,
+      "line_end": 319,
+      "reads": [
+        "PlannedSession",
+        "Workout"
+      ],
+      "writes": [],
+      "summary": "Returns set of workout IDs in [start, end] not linked to any resolved planned session."
+    },
+    {
+      "id": "today_bangkok",
+      "type": "python",
+      "title": "Get Current Bangkok Date",
+      "runtime": "render",
+      "file": "backend/utils/time.py",
+      "symbol": "today_bangkok",
+      "line_start": 16,
+      "line_end": 17,
+      "reads": [],
+      "writes": [],
+      "summary": "Returns today's date in Bangkok timezone for missed-session detection (after planned_date + DAY_WINDOW)."
+    },
+    {
+      "id": "planned_sessions_table",
+      "type": "db",
+      "title": "PlannedSession Table",
+      "runtime": "neon",
+      "reads": [],
+      "writes": [],
+      "summary": "Persistent store of planned sessions with matched_workout_id link, status, and structure (session_type, blocks)."
+    },
+    {
+      "id": "workouts_table",
+      "type": "db",
+      "title": "Workout Table",
+      "runtime": "neon",
+      "reads": [],
+      "writes": [],
+      "summary": "Persistent store of reconciled workouts with workout_date, workout_type, and duration_seconds."
+    }
+  ],
+  "edges": [
+    {
+      "from": "reconcile_planned_sessions",
+      "to": "reconcile_user",
+      "kind": "calls"
+    },
+    {
+      "from": "reconcile_user",
+      "to": "planned_sessions_table",
+      "kind": "reads"
+    },
+    {
+      "from": "reconcile_user",
+      "to": "workouts_table",
+      "kind": "reads"
+    },
+    {
+      "from": "reconcile_user",
+      "to": "today_bangkok",
+      "kind": "calls"
+    },
+    {
+      "from": "reconcile_user",
+      "to": "planned_duration_seconds",
+      "kind": "calls"
+    },
+    {
+      "from": "reconcile_user",
+      "to": "type_family_matches",
+      "kind": "calls"
+    },
+    {
+      "from": "reconcile_user",
+      "to": "duration_ratio",
+      "kind": "calls"
+    },
+    {
+      "from": "reconcile_user",
+      "to": "planned_sessions_table",
+      "kind": "writes"
+    },
+    {
+      "from": "type_family_matches",
+      "to": "is_run_workout",
+      "kind": "calls"
+    },
+    {
+      "from": "review_candidates",
+      "to": "planned_sessions_table",
+      "kind": "reads"
+    },
+    {
+      "from": "review_candidates",
+      "to": "workouts_table",
+      "kind": "reads"
+    },
+    {
+      "from": "review_candidates",
+      "to": "type_family_matches",
+      "kind": "calls"
+    },
+    {
+      "from": "review_candidates",
+      "to": "duration_ratio",
+      "kind": "calls"
+    },
+    {
+      "from": "unplanned_workout_ids",
+      "to": "planned_sessions_table",
+      "kind": "reads"
+    },
+    {
+      "from": "unplanned_workout_ids",
+      "to": "workouts_table",
+      "kind": "reads"
+    }
+  ],
+  "open_questions": [
+    "What HTTP method and FastAPI route decorator is used for reconcile_planned_sessions? (not shown in snippet)",
+    "What triggers reconciliation? Manual endpoint call, scheduled job, event handler, or combination?",
+    "Does PlannedSession.structure have a Pydantic model definition defining run_structure vs strength_structure schema?",
+    "Are database queries indexed on (user_id, planned_date) and (user_id, workout_date) for performance at scale?",
+    "How is matched_workout_id indexed? Composite index with user_id?",
+    "What background jobs exist? Does a scheduler run reconcile_user() after workouts are ingested from Strava/Stryd?",
+    "What documentation exists in docs/calculations/plan-matching.md beyond the tunable thresholds?",
+    "How are done_manual links created? Is there a separate PATCH endpoint that manual matches go through?",
+    "What is the latency target for the endpoint? Is it cached, or does each call query fresh from the database?",
+    "Does the matcher handle timezone-aware planned_date boundaries correctly across date changes?"
+  ]
+}
