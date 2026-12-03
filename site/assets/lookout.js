@@ -79,6 +79,58 @@
     });
   });
 
+  // Screen diagrams: clicking a node reveals its entry in the figure's node
+  // list. Without JS the whole list is visible.
+  doc.querySelectorAll("figure[data-diagram]").forEach(function (fig) {
+    var items = fig.querySelectorAll("[data-node]");
+    fig.classList.add("js");
+    function pick(id) {
+      items.forEach(function (li) {
+        li.hidden = li.getAttribute("data-node") !== id;
+      });
+    }
+    fig.querySelectorAll("svg g.node").forEach(function (g) {
+      g.style.cursor = "pointer";
+      g.addEventListener("click", function () { pick(g.getAttribute("data-id")); });
+    });
+    items.forEach(function (li, i) { li.hidden = i !== 0; });
+  });
+
+  // Map view: focus mode dims every node and edge not directly connected to
+  // the selected node. Without JS the static diagram and node list are complete.
+  doc.querySelectorAll("figure[data-map]").forEach(function (fig) {
+    var on = false;
+    function focus(id) {
+      var near = {};
+      near[id] = true;
+      fig.querySelectorAll(".map-edge").forEach(function (e) {
+        var hit = e.getAttribute("data-from") === id || e.getAttribute("data-to") === id;
+        if (hit) { near[e.getAttribute("data-from")] = true; near[e.getAttribute("data-to")] = true; }
+        e.style.opacity = !on || hit ? "" : "0.15";
+      });
+      fig.querySelectorAll(".map-node").forEach(function (g) {
+        g.style.opacity = !on || near[g.getAttribute("data-node")] ? "" : "0.2";
+      });
+    }
+    fig.querySelectorAll(".map-node").forEach(function (g) {
+      g.style.cursor = "pointer";
+      g.addEventListener("click", function () { on = true; focus(g.getAttribute("data-node")); });
+    });
+    fig.addEventListener("dblclick", function () { on = false; focus(""); });
+  });
+
+  // Trace view: filter the index as you type. Without JS the full list shows.
+  doc.querySelectorAll("input[data-trace-search]").forEach(function (box) {
+    var items = doc.querySelectorAll(".trace-index li");
+    box.addEventListener("input", function () {
+      var qs = box.value.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+      items.forEach(function (li) {
+        var t = li.getAttribute("data-index") || "";
+        li.hidden = qs.length > 0 && !qs.some(function (q) { return t.indexOf(q) >= 0; });
+      });
+    });
+  });
+
   window.addEventListener("hashchange", highlight);
   highlight();
 })();
