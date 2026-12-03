@@ -5,6 +5,12 @@ sprint finishes. Dated per-sprint files live under [docs/changelog/](docs/change
 
 ## Unreleased
 
+- Diagrams and views (sprint-22): `diagram_render.py` renders feature graphs
+  as inline SVG with a geometry lint; `screen_diagrams.py` draws page -> API ->
+  table diagrams per screen sub-view; `map_view.py` adds a one-feature-at-a-time
+  Map page; `trace_view.py` adds Trace (symptom search) and Findings pages.
+  All work with JS off. Changelog: [docs/changelog/sprint-22.md](docs/changelog/sprint-22.md).
+
 - Logic wiki (sprint-21): per-feature wiki pages built by `wiki_sections.py`
   (deterministic), `wiki_narrative.py` (verified LLM calculation steps) and
   `wiki_drift.py` (stale docs + contradiction candidates), rendered by
