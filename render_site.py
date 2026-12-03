@@ -1661,6 +1661,23 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
     except Exception as exc:  # a broken catalog must not cost the site
         print(f"render_site: features page skipped: {exc}", file=sys.stderr)
 
+    try:
+        mv = __import__("map_view")
+        for proj in sorted(tree["projects"]):
+            graphs = mv.load_graphs(vault_dir, proj)
+            if not graphs:
+                continue
+            mdest = out_dir / "map" / "index.html"
+            mdest.parent.mkdir(parents=True, exist_ok=True)
+            mdest.write_text(_page(
+                "Map — lookout", "map", mv.render_map_html(proj, graphs), "",
+                "../style.css", "../index.html",
+                render_shell_header("map", "../", config, version_stamp_parts(vault_dir, None, config)),
+            ), encoding="utf-8")
+            break  # one project per page, like the features page
+    except Exception as exc:  # a broken graph must not cost the site
+        print(f"render_site: map page skipped: {exc}", file=sys.stderr)
+
     landing = _page(
         "lookout", "index",
         _landing_body(tree, notes),
