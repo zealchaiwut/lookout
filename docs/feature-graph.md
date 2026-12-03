@@ -207,3 +207,16 @@ EOF
 - `python3 trace_graph.py <target> <feature-id>` seeds from the catalog entry points, walks the code index's resolved calls, and asks the LLM (`LOOKOUT_LLM=1`; no-op otherwise) for a graph. The reply is checked by `verify_graph`; on failure it gets one retry, then `features/<id>.trace-failed.json` records the reason. Oversized seed files are sliced to the entry-point functions (focused slicing) so they fit `--budget`.
 - `python3 trace_graph.py <target> --all-stale [--batch-size N]` traces up to N (default 3) confirmed features whose graph is missing or stale (file-hash sidecar `features/<id>.files.json`, else `git diff` against `commit_sha`, else mtime). Atlas notes (`atlas/<id>.md`) are regenerated from each graph.
 - `python3 classify_graph.py <target> <feature-id>` deterministically sets `runtime` (from `runtimes` globs) and `llm`/`db` node types (from the code index), with no LLM call. LLM-claimed `llm` nodes without a call site are downgraded to `python` with an open question.
+
+## Diagrams and site views (sprint-22)
+
+| Module | Command | Output |
+|---|---|---|
+| `diagram_render.py` | `python3 diagram_render.py <target> <feature-id> [--out DIR]` | Inline SVG from a stored graph, linted (`lint_svg`) |
+| `screen_diagrams.py` | `python3 screen_diagrams.py <target> [--out DIR]` | Per-screen diagrams from the code index `screens` map |
+| `map_view.py` | `python3 map_view.py ...` (also run by `render_site.py`) | `site/map/index.html` |
+| `trace_view.py` | `python3 trace_view.py ...` (also run by `render_site.py`) | `site/trace/index.html`, `site/findings/index.html` |
+
+Pages are static HTML and complete with JS off; `lookout.js` only adds tabs,
+focus mode and index filtering. Findings come from wiki Debug sections
+(`wiki_drift.py`) and `drift.md`.
