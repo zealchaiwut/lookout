@@ -1,0 +1,160 @@
+features:
+  - id: 1-problem
+    label: 1. Problem
+    area: product
+    status: candidate
+    evidence:
+    - 'PRODUCT.md: section heading ''1. Problem'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: 10-milestones-roadmap-set-these-in-commander-at-step-6
+    label: 10. Milestones (roadmap → set these in commander at step 6)
+    area: product
+    status: candidate
+    evidence:
+    - 'PRODUCT.md: section heading ''10. Milestones (roadmap → set these in commander
+      at step 6)'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: 11-risks-open-questions
+    label: 11. Risks / open questions
+    area: product
+    status: candidate
+    evidence:
+    - 'PRODUCT.md: section heading ''11. Risks / open questions'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: 2-who-it-s-for
+    label: 2. Who it's for
+    area: product
+    status: candidate
+    evidence:
+    - 'PRODUCT.md: section heading "2. Who it''s for"'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: 3-what-it-is
+    label: 3. What it is
+    area: product
+    status: candidate
+    evidence:
+    - 'PRODUCT.md: section heading ''3. What it is'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: 4-core-concepts-glossary
+    label: 4. Core concepts (glossary)
+    area: product
+    status: candidate
+    evidence:
+    - 'PRODUCT.md: section heading ''4. Core concepts (glossary)'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: 5-core-flows
+    label: 5. Core flows
+    area: product
+    status: candidate
+    evidence:
+    - 'PRODUCT.md: section heading ''5. Core flows'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: 6-screens-feeds-claude-design-at-step-4
+    label: 6. Screens (feeds Claude Design at step 4)
+    area: product
+    status: candidate
+    evidence:
+    - 'PRODUCT.md: section heading ''6. Screens (feeds Claude Design at step 4)'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: 7-scope-v1-in
+    label: 7. Scope (v1, in)
+    area: product
+    status: candidate
+    evidence:
+    - 'PRODUCT.md: section heading ''7. Scope (v1, in)'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: 8-non-goals-explicit
+    label: 8. Non-goals (explicit)
+    area: product
+    status: candidate
+    evidence:
+    - 'PRODUCT.md: section heading ''8. Non-goals (explicit)'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: 9-architecture-stack
+    label: 9. Architecture / stack
+    area: product
+    status: candidate
+    evidence:
+    - 'PRODUCT.md: section heading ''9. Architecture / stack'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-cases
+    label: /cases routes
+    area: /cases
+    status: candidate
+    entry_points:
+    - GET /cases
+    - POST /cases
+    files:
+    - app/main.py
+    - app/routers/cases.py
+    evidence:
+    - 3 routes under /cases in app/main.py, app/routers/cases.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-cases-case-id
+    label: /cases/{case_id} routes
+    area: /cases/{case_id}
+    status: candidate
+    entry_points:
+    - GET /cases/{case_id}
+    - POST /cases/{case_id}/bake-off
+    - POST /cases/{case_id}/probe
+    - POST /cases/{case_id}/rerank
+    - POST /cases/{case_id}/verdict
+    files:
+    - app/main.py
+    - app/routers/cases.py
+    evidence:
+    - 6 routes under /cases/{case_id} in app/main.py, app/routers/cases.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-login
+    label: /login routes
+    area: /login
+    status: candidate
+    entry_points:
+    - GET /login
+    - POST /login
+    files:
+    - app/main.py
+    evidence:
+    - 2 routes under /login in app/main.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-logout
+    label: /logout routes
+    area: /logout
+    status: candidate
+    entry_points:
+    - GET /logout
+    - POST /logout
+    files:
+    - app/main.py
+    evidence:
+    - 2 routes under /logout in app/main.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-sources
+    label: /sources routes
+    area: /sources
+    status: candidate
+    entry_points:
+    - GET /sources
+    - POST /sources
+    files:
+    - app/routers/sources.py
+    evidence:
+    - 2 routes under /sources in app/routers/sources.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
