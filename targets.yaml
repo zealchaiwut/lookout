@@ -30,6 +30,12 @@ targets:
       "backend/**": render
       "frontend/**": browser
       "scripts/**": mac-mini
+    # Sub-views of a multi-view page: {view: [script file names]} (#132)
+    screen_views:
+      frontend/pages/training-log.html:
+        Log: [training-log.js, training.js]
+        Plan: [training-plan.js]
+        Performance: [training-performance.js]
   viral-radar:
     commander_slug: viral-radar
     github: zealchaiwut/viral-radar

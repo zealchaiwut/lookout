@@ -79,6 +79,23 @@
     });
   });
 
+  // Screen diagrams: clicking a node reveals its entry in the figure's node
+  // list. Without JS the whole list is visible.
+  doc.querySelectorAll("figure[data-diagram]").forEach(function (fig) {
+    var items = fig.querySelectorAll("[data-node]");
+    fig.classList.add("js");
+    function pick(id) {
+      items.forEach(function (li) {
+        li.hidden = li.getAttribute("data-node") !== id;
+      });
+    }
+    fig.querySelectorAll("svg g.node").forEach(function (g) {
+      g.style.cursor = "pointer";
+      g.addEventListener("click", function () { pick(g.getAttribute("data-id")); });
+    });
+    items.forEach(function (li, i) { li.hidden = i !== 0; });
+  });
+
   window.addEventListener("hashchange", highlight);
   highlight();
 })();
