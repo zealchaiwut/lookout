@@ -1,0 +1,134 @@
+"""nightly_stages.py — deterministic explorer stages for `lookout --all` (#136).
+
+Per target, in order: code_index, catalog_seed, history, wiki_sections,
+diagrams, map. None of them call an LLM, so a default nightly run spends zero
+tokens. LLM stages (catalog_naming) run only when a positive budget is passed
+(`lookout --all --llm-budget N`); the default is 0 (off).
+
+Every stage is isolated: a failure is recorded and the rest still run.
+"""
+import json
+import sys
+import traceback
+from pathlib import Path
+
+DETERMINISTIC_STAGES = ("code_index", "catalog_seed", "history",
+                        "wiki_sections", "diagrams", "map")
+LLM_STAGES = ("catalog_naming",)
+OK, SKIPPED, ERROR = "ok", "skipped", "error"
+
+
+def _graph_ids(vault, target):
+    import map_view
+    return sorted(map_view.load_graphs(vault, target))
+
+
+def _stage_code_index(ctx):
+    import feature_catalog
+    from extractors import registry
+    if ctx["repo"] is None:
+        return SKIPPED, "no local checkout"
+    if feature_catalog.latest_code_index(ctx["vault"], ctx["target"]) is not None:
+        return OK, "present"
+    raw = ctx["vault"] / "projects" / ctx["target"] / "raw"
+    snaps = sorted(d for d in raw.iterdir() if d.is_dir()) if raw.is_dir() else []
+    if not snaps:
+        return SKIPPED, "no snapshot"
+    registry.write_code_index(ctx["repo"], snaps[-1])
+    return OK, "written"
+
+
+def _stage_catalog_seed(ctx):
+    import catalog_seed
+    if ctx["repo"] is None:
+        return SKIPPED, "no local checkout"
+    changed = catalog_seed.seed_target(ctx["vault"], ctx["target"], repo=ctx["repo"])
+    return OK, "updated" if changed else "unchanged"
+
+
+def _stage_history(ctx):
+    import history
+    return OK, history.generate_history(ctx["target"], ctx["vault"], ctx["repo"]).name
+
+
+def _stage_wiki_sections(ctx):
+    import wiki_sections
+    ids = _graph_ids(ctx["vault"], ctx["target"])
+    if not ids:
+        return SKIPPED, "no feature graphs"
+    if ctx["repo"] is None:
+        return SKIPPED, "no local checkout"
+    for fid in ids:
+        wiki_sections.generate(ctx["target"], fid, ctx["vault"], ctx["repo"])
+    return OK, f"{len(ids)} pages"
+
+
+def _stage_diagrams(ctx):
+    import diagram_render
+    import map_view
+    import screen_diagrams
+    graphs = map_view.load_graphs(ctx["vault"], ctx["target"])
+    if not graphs:
+        return SKIPPED, "no feature graphs"
+    out = ctx["vault"] / "projects" / ctx["target"] / "diagrams"
+    out.mkdir(parents=True, exist_ok=True)
+    n = 0
+    for fid, g in graphs.items():
+        for d in diagram_render.render_diagrams(g):
+            (out / f"{fid}-{d['name']}.svg").write_text(d["svg"])
+            n += 1
+    if ctx["repo"] is not None:
+        n += len(screen_diagrams.generate(ctx["target"], ctx["vault"], ctx["repo"],
+                                          ctx["targets_yaml"]))
+    return OK, f"{n} diagrams"
+
+
+def _stage_map(ctx):
+    import map_view
+    out = ctx["vault"] / "projects" / ctx["target"] / "map.html"
+    p = map_view.generate(ctx["vault"], ctx["target"], out)
+    return (OK, p.name) if p else (SKIPPED, "no feature graphs")
+
+
+def _stage_catalog_naming(ctx):
+    import catalog_naming
+    res = catalog_naming.name_target(ctx["vault"], ctx["target"], cap=ctx["budget"])
+    return OK, f"{len(res.get('candidates') or [])} named (cap {ctx['budget']})"
+
+
+_FUNCS = {
+    "code_index": _stage_code_index, "catalog_seed": _stage_catalog_seed,
+    "history": _stage_history, "wiki_sections": _stage_wiki_sections,
+    "diagrams": _stage_diagrams, "map": _stage_map,
+    "catalog_naming": _stage_catalog_naming,
+}
+
+
+def run_stages(target, vault_dir, targets_yaml=None, llm_budget=0) -> dict:
+    """Run the nightly stages for one target. Returns {stage: {status, detail}}."""
+    import derive
+    vault = Path(vault_dir)
+    ty = Path(targets_yaml) if targets_yaml else derive.TARGETS_YAML
+    repo = derive._target_local_path(target, ty)
+    if repo is not None and not repo.is_dir():
+        repo = None
+    ctx = {"target": target, "vault": vault, "repo": repo,
+           "targets_yaml": ty, "budget": llm_budget}
+    results = {}
+    for name in DETERMINISTIC_STAGES:
+        results[name] = _run(name, ctx)
+    for name in LLM_STAGES:
+        if llm_budget and llm_budget > 0:
+            results[name] = _run(name, ctx)
+        else:
+            results[name] = {"status": SKIPPED, "detail": "LLM budget off"}
+    return results
+
+
+def _run(name, ctx):
+    try:
+        status, detail = _FUNCS[name](ctx)
+        return {"status": status, "detail": str(detail)}
+    except Exception as exc:
+        traceback.print_exc(file=sys.stderr)
+        return {"status": ERROR, "detail": f"{type(exc).__name__}: {exc}"}
