@@ -102,7 +102,14 @@ def main():
         lock_path = Path(os.environ.get("LOOKOUT_LOCK_PATH", "/tmp/lookout-all.lock"))
         targets_yaml = Path(os.environ.get("LOOKOUT_TARGETS_YAML", str(TARGETS_YAML)))
         lint_script = Path(os.environ.get("LOOKOUT_LINT_SCRIPT", str(LINT_SCRIPT)))
+        budget = 0
+        for i, a in enumerate(sys.argv):
+            if a == "--llm-budget" and i + 1 < len(sys.argv):
+                budget = int(sys.argv[i + 1])
+            elif a.startswith("--llm-budget="):
+                budget = int(a.split("=", 1)[1])
         _, any_failed = all_runner_module.run_all(
+            llm_budget=budget,
             targets_yaml=targets_yaml,
             lint_script=lint_script,
             lock_path=lock_path,
