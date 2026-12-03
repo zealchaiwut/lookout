@@ -1,0 +1,284 @@
+"""trace_view.py — Trace and Findings views (#134).
+
+Trace: symptom search over feature labels, node titles, symbols, files and
+table names (deterministic fuzzy match), plus a backward walk from each UI
+(or terminal) node to its sources, with runtime badges.
+
+Findings: stale-doc, hypothesis and confirmed findings per target, parsed from
+the wiki Debug sections (wiki_drift.py) and drift.md (drift.py), each with a
+stable id, evidence, a verify snippet when the graph knows the tables, and a
+link back to its wiki section.
+
+Static HTML: the full index and every finding are in the markup; lookout.js
+only filters the index list as you type.
+"""
+import difflib
+import hashlib
+import json
+import re
+import sys
+from html import escape
+from pathlib import Path
+
+import map_view
+
+W_LABEL, W_TITLE, W_SYMBOL, W_FILE, W_TABLE, W_SUMMARY = 5, 4, 3, 2, 4, 1
+
+
+def tokens(s: str) -> list:
+    return re.findall(r"[a-z0-9]+", (s or "").lower().replace("_", " "))
+
+
+def _tok_score(q: str, words: set, text: str) -> float:
+    """1.0 for substring hit, else fuzzy ratio when close enough (typos)."""
+    if q in text or (q.endswith("s") and q[:-1] in text):
+        return 1.0
+    best = max((difflib.SequenceMatcher(None, q, w).ratio() for w in words), default=0)
+    return best if best >= 0.8 and len(q) > 3 else 0.0
+
+
+def build_index(graphs: dict) -> list:
+    """One entry per feature, node and table: {kind,id,feature,label,fields}."""
+    entries, tables = [], {}
+    for slug, g in sorted(graphs.items()):
+        entries.append({"kind": "feature", "id": slug, "feature": slug, "label": g.get("title") or slug,
+                        "fields": [(W_LABEL, g.get("title") or slug), (W_SUMMARY, g.get("summary") or "")]})
+        for n in g["nodes"]:
+            entries.append({"kind": "node", "id": f"{slug}--{n['id']}", "feature": slug, "node": n["id"],
+                            "label": n["title"],
+                            "fields": [(W_TITLE, n["title"]), (W_SYMBOL, n.get("symbol") or ""),
+                                       (W_FILE, n.get("file") or ""), (W_SUMMARY, n.get("summary") or "")]})
+            for t in (n.get("reads") or []) + (n.get("writes") or []):
+                tb = tables.setdefault(t, {"features": set(), "nodes": set(), "written": set()})
+                tb["features"].add(slug)
+                tb["nodes"].add(f"{slug}--{n['id']}")
+                if t in (n.get("writes") or []):
+                    tb["written"].add(f"{slug}--{n['id']}")
+    for t, tb in sorted(tables.items()):
+        entries.append({"kind": "table", "id": f"table:{t}", "feature": sorted(tb["features"])[0],
+                        "features": sorted(tb["features"]), "label": t,
+                        "nodes": sorted(tb["nodes"]), "written": sorted(tb["written"]),
+                        "fields": [(W_TABLE, t)]})
+    return entries
+
+
+def search(entries: list, query: str, limit: int = 20) -> list:
+    """Ranked entries for a symptom query. Deterministic: score desc, then kind, then id.
+
+    Every query token must be accounted for somewhere to score at all counts;
+    an entry's score is the sum over tokens of the best weighted field hit, so
+    entries matching more of the symptom words rank higher. A feature also
+    inherits a share of its nodes' scores, so the feature whose nodes explain
+    the symptom outranks a single node.
+    """
+    qs = list(dict.fromkeys(tokens(query)))
+    if not qs:
+        return []
+    score = {}
+    for e in entries:
+        s = 0.0
+        for q in qs:
+            best = 0.0
+            for w, text in e["fields"]:
+                lt = (text or "").lower().replace("_", " ")
+                hit = w * _tok_score(q, set(tokens(text)), lt)
+                if hit and q == lt.strip():
+                    hit *= 4  # the whole field is the query: an exact name beats inherited scores
+                best = max(best, hit)
+            s += best
+        score[e["id"]] = s
+    for e in entries:
+        if e["kind"] == "feature":
+            score[e["id"]] += 0.5 * sum(score[n["id"]] for n in entries
+                                        if n["kind"] == "node" and n["feature"] == e["id"])
+    # A table inherits from the nodes that touch it; a symptom such as
+    # duplicates lands where rows are written, so writers count in full and
+    # readers at a quarter.
+    for e in entries:
+        if e["kind"] == "table":
+            score[e["id"]] += sum((1.0 if n in e["written"] else 0.25) * score.get(n, 0)
+                                  for n in e["nodes"])
+    order = {"feature": 0, "table": 1, "node": 2}
+    hits = [e for e in entries if score[e["id"]] > 0]
+    hits.sort(key=lambda e: (-score[e["id"]], order[e["kind"]], e["id"]))
+    return [dict(e, score=round(score[e["id"]], 3)) for e in hits[:limit]]
+
+
+def trace_back(g: dict, node_id: str) -> list:
+    """Every path from a source down to node_id, as lists of node ids (source first)."""
+    inn = {}
+    for e in g.get("edges") or []:
+        inn.setdefault(e["to"], []).append(e["from"])
+    paths = []
+
+    def walk(i, tail):
+        ups = [u for u in inn.get(i, []) if u not in tail]
+        if not ups:
+            paths.append([i] + tail)
+            return
+        for u in sorted(ups):
+            walk(u, [i] + tail)
+    walk(node_id, [])
+    return sorted(paths)
+
+
+def start_nodes(g: dict) -> list:
+    ui = [n["id"] for n in g["nodes"] if n.get("type") == "ui"]
+    if ui:
+        return ui
+    has_out = {e["from"] for e in g.get("edges") or []}
+    return [n["id"] for n in g["nodes"] if n["id"] not in has_out]
+
+
+# ---------------------------------------------------------------- findings
+
+def _fid(*parts) -> str:
+    return "F-" + hashlib.sha1("|".join(parts).encode()).hexdigest()[:6]
+
+
+def _debug(text: str) -> str:
+    m = re.search(r"^## Debug\s*$(.*)", text, re.M | re.S)
+    return m.group(1) if m else ""
+
+
+def parse_wiki_findings(slug: str, text: str) -> list:
+    dbg = _debug(text)
+    stale_part, _, cand_part = dbg.partition("### Contradiction candidates")
+    out = []
+    for m in re.finditer(r"^- `([^`]+)` — last edited ([\d-]+); (\d+) later commit\(s\)[^\n]*\n((?:  - [^\n]*\n?)*)",
+                         stale_part, re.M):
+        doc, when, n, commits = m.groups()
+        out.append({"id": _fid(slug, "stale", doc), "feature": slug, "kind": "stale doc",
+                    "title": f"{doc} is older than the code it describes",
+                    "evidence": [f"last edited {when}; {n} later commit(s) touched this feature's files"]
+                                + [c.strip()[2:].strip() for c in commits.splitlines() if c.strip()],
+                    "code_file": None})
+    for m in re.finditer(r"^- Candidate: ([^\n]+)\n  - doc: ([^\n]+)\n  - code: ([^\n]+)", cand_part, re.M):
+        claim, doc, code = m.groups()
+        cf = re.search(r"— (\S+?):\d+\s*$", code)
+        out.append({"id": _fid(slug, "hyp", claim), "feature": slug, "kind": "hypothesis",
+                    "title": claim, "evidence": ["doc " + doc, "code " + code],
+                    "code_file": cf.group(1) if cf else None})
+    return out
+
+
+def parse_drift_flags(text: str) -> list:
+    out = []
+    for m in re.finditer(r"^## Flag \d+: ([^\n]+)\n\n\*\*Claim:\*\* ([^\n]+)\n\n\*\*Evidence:\*\* ([^\n]+)"
+                         r"(?:\n\n\*\*Suggested fix:\*\* ([^\n]+))?", text, re.M):
+        sig, claim, ev, fix = m.groups()
+        out.append({"id": _fid("drift", sig, claim), "feature": None, "kind": "confirmed in code",
+                    "title": claim, "evidence": [f"{sig}: {ev}"] + ([f"suggested fix: {fix}"] if fix else []),
+                    "code_file": None})
+    return out
+
+
+def _tables_for_file(graphs: dict, slug: str, rel) -> list:
+    g = graphs.get(slug) or {}
+    out = []
+    for n in g.get("nodes", []):
+        if rel and n.get("file") == rel:
+            out += (n.get("writes") or []) + (n.get("reads") or [])
+    return list(dict.fromkeys(out))
+
+
+def collect_findings(vault, project: str, graphs: dict) -> list:
+    base = Path(vault) / "projects" / project
+    found = []
+    wdir = base / "wiki"
+    for p in sorted(wdir.glob("*.md")) if wdir.is_dir() else []:
+        f = parse_wiki_findings(p.stem, p.read_text(encoding="utf-8", errors="replace"))
+        for x in f:
+            x["wiki"] = f"wiki/{p.stem}"
+            x["anchor"] = "debug"
+            tabs = _tables_for_file(graphs, p.stem, x["code_file"])
+            if tabs:
+                x["verify"] = "\n".join(f'SELECT * FROM "{t}" LIMIT 20;' for t in tabs)
+        found += f
+    d = base / "drift.md"
+    if d.exists():
+        for x in parse_drift_flags(d.read_text(encoding="utf-8", errors="replace")):
+            x["wiki"], x["anchor"] = "drift", ""
+            found.append(x)
+    return found
+
+
+# -------------------------------------------------------------------- HTML
+
+def _wiki_href(f: dict, project: str) -> str:
+    return f"../notes/projects/{project}/{f['wiki']}.html" + (f"#{f['anchor']}" if f.get("anchor") else "")
+
+
+def render_findings_html(project: str, findings: list) -> str:
+    out = [f'<section class="findings-view"><h1>Findings — {escape(project)}</h1>',
+           '<p class="legend">Kinds: confirmed in code, hypothesis (unconfirmed), stale doc.</p>']
+    if not findings:
+        out.append("<p>No findings recorded.</p>")
+    out.append('<ul class="finding-list">')
+    for f in findings:
+        out.append(f'<li class="finding" id="{escape(f["id"])}" data-kind="{escape(f["kind"])}">'
+                   f'<strong><code>{escape(f["id"])}</code> <span class="tag">{escape(f["kind"])}</span> '
+                   f'{escape(f["title"])}</strong><ul class="evidence">'
+                   + "".join(f"<li>{escape(e)}</li>" for e in f["evidence"]) + "</ul>")
+        if f.get("verify"):
+            out.append(f'<pre class="verify"><code>{escape(f["verify"])}</code></pre>')
+        out.append(f'<a class="wiki-link" href="{escape(_wiki_href(f, project))}">'
+                   f'Wiki section: {escape(f["wiki"].split("/")[-1])}</a></li>')
+    out.append("</ul></section>")
+    return "\n".join(out)
+
+
+def _badge(n: dict) -> str:
+    return f'<span class="runtime">{escape(n.get("runtime") or "unknown")}</span>'
+
+
+def render_trace_html(project: str, graphs: dict) -> str:
+    entries = build_index(graphs)
+    out = [f'<section class="trace-view"><h1>Trace — {escape(project)}</h1>',
+           '<p class="legend">Search a symptom (feature, node, symbol, file or table words). '
+           'Each trace walks back from an endpoint to its sources.</p>',
+           '<input type="search" data-trace-search placeholder="e.g. strava stryd duplicate" aria-label="Symptom search">',
+           '<ul class="trace-index">']
+    for e in entries:
+        if e["kind"] == "node":
+            continue
+        href = f"#trace-{e['feature']}" if e["kind"] == "feature" else f"#table-{e['label']}"
+        out.append(f'<li data-index="{escape(" ".join(tokens(e["label"] + " " + " ".join(t for _, t in e["fields"]))))}" '
+                   f'data-kind="{e["kind"]}"><span class="tag">{e["kind"].upper()}</span> '
+                   f'<a href="{escape(href)}">{escape(e["label"])}</a></li>')
+    out.append("</ul>")
+    tables = {}
+    for slug, g in sorted(graphs.items()):
+        nodes = {n["id"]: n for n in g["nodes"]}
+        out.append(f'<section class="trace-feature" id="trace-{escape(slug)}"><h2>{escape(g.get("title") or slug)}</h2>')
+        for s in start_nodes(g):
+            out.append(f'<h3>From {escape(nodes[s]["title"])} {_badge(nodes[s])}</h3><ol class="trace-paths">')
+            for path in trace_back(g, s):
+                out.append("<li>" + " → ".join(
+                    f'{escape(nodes[i]["title"])} {_badge(nodes[i])}' for i in path) + "</li>")
+            out.append("</ol>")
+        out.append("</section>")
+        for n in g["nodes"]:
+            for t in (n.get("reads") or []) + (n.get("writes") or []):
+                tables.setdefault(t, set()).add(slug)
+    if tables:
+        out.append('<section class="trace-tables"><h2>Tables</h2><ul>')
+        for t, fs in sorted(tables.items()):
+            out.append(f'<li id="table-{escape(t)}"><code>{escape(t)}</code> used by: ' + ", ".join(
+                f'<a href="#trace-{escape(s)}">{escape(s)}</a>' for s in sorted(fs)) + "</li>")
+        out.append("</ul></section>")
+    out.append("</section>")
+    return "\n".join(out)
+
+
+def main(argv=None) -> int:
+    a = sys.argv[1:] if argv is None else argv
+    vault = a[1] if len(a) > 1 else "vault"
+    graphs = map_view.load_graphs(vault, a[0])
+    for r in search(build_index(graphs), " ".join(a[2:]))[:10]:
+        print(r["score"], r["kind"], r["label"])
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
