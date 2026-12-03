@@ -1678,6 +1678,25 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
     except Exception as exc:  # a broken graph must not cost the site
         print(f"render_site: map page skipped: {exc}", file=sys.stderr)
 
+    try:
+        tv = __import__("trace_view")
+        for proj in sorted(tree["projects"]):
+            graphs = tv.map_view.load_graphs(vault_dir, proj)
+            if not graphs:
+                continue
+            for sub, body in (("trace", tv.render_trace_html(proj, graphs)),
+                              ("findings", tv.render_findings_html(
+                                  proj, tv.collect_findings(vault_dir, proj, graphs)))):
+                dest = out_dir / sub / "index.html"
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_text(_page(
+                    f"{sub.title()} — lookout", sub, body, "", "../style.css", "../index.html",
+                    render_shell_header(sub, "../", config, version_stamp_parts(vault_dir, None, config)),
+                ), encoding="utf-8")
+            break  # one project per page, like the map page
+    except Exception as exc:  # a broken graph must not cost the site
+        print(f"render_site: trace/findings pages skipped: {exc}", file=sys.stderr)
+
     landing = _page(
         "lookout", "index",
         _landing_body(tree, notes),
