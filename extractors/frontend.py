@@ -78,10 +78,13 @@ class FrontendAdapter(Adapter):
             return None
         src = src.split("?")[0]
         cand = (repo / src.lstrip("/")) if src.startswith("/") else (page.parent / src)
-        if not cand.is_file() and src.startswith("/"):
-            cand = next((c for c in repo.rglob(Path(src).name)
+        if not cand.is_file():
+            # root-relative ("/js/x.js") or served-from-another-dir ("js/x.js"
+            # in frontend/pages/ but the file lives in frontend/js/): match by suffix
+            tail = src.lstrip("/")
+            cand = next((c for c in sorted(repo.rglob(Path(src).name))
                          if c.is_file() and not set(c.parts) & _SKIP_DIRS
-                         and c.as_posix().endswith(src.lstrip("/"))), cand)
+                         and c.as_posix().endswith("/" + tail)), cand)
         try:
             return cand.relative_to(repo).as_posix() if cand.is_file() else None
         except ValueError:
