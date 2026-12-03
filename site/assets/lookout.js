@@ -119,6 +119,18 @@
     fig.addEventListener("dblclick", function () { on = false; focus(""); });
   });
 
+  // Trace view: filter the index as you type. Without JS the full list shows.
+  doc.querySelectorAll("input[data-trace-search]").forEach(function (box) {
+    var items = doc.querySelectorAll(".trace-index li");
+    box.addEventListener("input", function () {
+      var qs = box.value.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+      items.forEach(function (li) {
+        var t = li.getAttribute("data-index") || "";
+        li.hidden = qs.length > 0 && !qs.some(function (q) { return t.indexOf(q) >= 0; });
+      });
+    });
+  });
+
   window.addEventListener("hashchange", highlight);
   highlight();
 })();
