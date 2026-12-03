@@ -22,6 +22,7 @@ import yaml
 
 import gather as gather_module
 import derive as derive_module
+import nightly_stages
 
 REPO_ROOT = Path(__file__).parent
 TARGETS_YAML = REPO_ROOT / "targets.yaml"
@@ -123,7 +124,7 @@ def _load_sweep_status(vault_dir: Path) -> dict:
     return data
 
 
-def _update_sweep_status(prev: dict, results: list, now: str) -> dict:
+def _update_sweep_status(prev: dict, results: list, now: str, stage_log=None) -> dict:
     """Fold this run's per-target results into the persisted sweep status."""
     targets = dict(prev.get("targets") or {})
     for name, success, reason in results:
@@ -142,6 +143,8 @@ def _update_sweep_status(prev: dict, results: list, now: str) -> dict:
             entry["last_ok"] = False
             entry["last_reason"] = reason
             entry["last_failure_at"] = now
+        if stage_log and name in stage_log:
+            entry["stages"] = stage_log[name]
         targets[name] = entry
     out = {"updated": now, "targets": targets}
     try:
@@ -181,6 +184,16 @@ def _render_sweep_status(status: dict) -> str:
                 f"- `{name}` has failed {consecutive} runs in a row ({reason})"
             )
     lines.append("")
+    staged = [(n, e["stages"]) for n, e in sorted((status.get("targets") or {}).items())
+              if e.get("stages")]
+    if staged:
+        lines += ["## Stages", "", "| Target | Stage | Status | Detail |",
+                  "| --- | --- | --- | --- |"]
+        for n, stages in staged:
+            for sname, r in stages.items():
+                d = (r.get("detail") or "—").replace("\n", " ").replace("|", "/")
+                lines.append(f"| `{n}` | {sname} | {r.get('status')} | {d} |")
+        lines.append("")
     if repeating:
         lines.append("## Repeating failures")
         lines.append("")
@@ -248,7 +261,8 @@ def _commit_sweep_status(repo_root, snapshot_branch=None):
     )
 
 
-def run_one(target, targets_yaml, lint_script, repo_root, snapshot_branch=None):
+def run_one(target, targets_yaml, lint_script, repo_root, snapshot_branch=None,
+            llm_budget=0, stage_log=None):
     """Run the full pipeline for one target.
 
     Returns:
@@ -275,6 +289,15 @@ def run_one(target, targets_yaml, lint_script, repo_root, snapshot_branch=None):
     if derive_module.any_error(derive_results):
         failed = [r["stage"] for r in derive_results if r["status"] == derive_module.ERROR]
         return False, f"derive failed: {', '.join(failed)}"
+
+    # Nightly explorer stages (#136) — isolated; a failing stage never fails the
+    # target or stops the other stages. LLM stages run only with a budget > 0.
+    stages = nightly_stages.run_stages(
+        target, Path(repo_root) / "vault", targets_yaml, llm_budget=llm_budget)
+    if stage_log is not None:
+        stage_log[target] = stages
+    for sname, r in stages.items():
+        print(f"  stage {sname}: {r['status']} {r['detail']}")
 
     # Lint
     lint_result = subprocess.run(
@@ -304,7 +327,8 @@ def run_one(target, targets_yaml, lint_script, repo_root, snapshot_branch=None):
     return True, "ok"
 
 
-def run_all(targets_yaml=None, lint_script=None, lock_path=None, repo_root=None):
+def run_all(targets_yaml=None, lint_script=None, lock_path=None, repo_root=None,
+            llm_budget=0):
     """Run the full pipeline for every registered target.
 
     Acquires a mkdir-based lock to prevent concurrent invocations. Processes
@@ -332,6 +356,7 @@ def run_all(targets_yaml=None, lint_script=None, lock_path=None, repo_root=None)
 
     targets = load_targets_from_yaml(_targets_yaml)
     results = []
+    stage_log = {}
 
     try:
         for target in targets:
@@ -339,6 +364,7 @@ def run_all(targets_yaml=None, lint_script=None, lock_path=None, repo_root=None)
             success, reason = run_one(
                 target, _targets_yaml, _lint_script, _repo_root,
                 snapshot_branch=snapshot_branch,
+                llm_budget=llm_budget, stage_log=stage_log,
             )
             results.append((target, success, reason))
             status = "ok" if success else f"FAILED: {reason}"
@@ -356,7 +382,8 @@ def run_all(targets_yaml=None, lint_script=None, lock_path=None, repo_root=None)
 
     vault_dir = Path(_repo_root) / "vault"
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    status = _update_sweep_status(_load_sweep_status(vault_dir), results, now)
+    status = _update_sweep_status(
+        _load_sweep_status(vault_dir), results, now, stage_log)
     _write_sweep_status(vault_dir, status)
     _commit_sweep_status(_repo_root, snapshot_branch=snapshot_branch)
     _print_sweep_summary(results, status)
