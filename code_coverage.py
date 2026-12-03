@@ -14,12 +14,14 @@ Usage
     python3 code_coverage.py [--vault <dir>] [--targets-yaml <path>]
 """
 import argparse
+import json
 import sys
 from pathlib import Path
 
 import yaml
 
 import atlas_trace
+import feature_catalog
 from atlas_coverage import _atlas_notes, _feature_name
 from extractors import registry
 
@@ -61,12 +63,37 @@ def summarise(index: dict) -> dict:
     return out
 
 
+def catalog_counts(vault_dir: Path, target: str) -> dict:
+    """Feature counts by status, plus trace-graph counts."""
+    base = Path(vault_dir) / "projects" / target
+    counts = {s: 0 for s in feature_catalog.STATUSES}
+    cat = base / "features.yaml"
+    feats = feature_catalog.parse_catalog(cat) if cat.is_file() else []
+    for f in feats:
+        if f.get("status") in counts:
+            counts[f["status"]] += 1
+    gdir = base / "features"
+    graphs = ([p for p in gdir.glob("*.json") if not p.name.endswith(".files.json")]
+              if gdir.is_dir() else [])
+    nodes = edges = 0
+    for p in graphs:
+        try:
+            g = json.loads(p.read_text(encoding="utf-8"))
+        except ValueError:
+            continue
+        nodes += len(g.get("nodes") or [])
+        edges += len(g.get("edges") or [])
+    return {"features": len(feats), **counts, "graphs": len(graphs),
+            "graph nodes": nodes, "graph edges": edges}
+
+
 def analyse_target(target: str, local_path, vault_dir: Path) -> dict:
     if local_path is None or not Path(local_path).is_dir():
         return {"status": "unavailable"}
     local_path = Path(local_path)
     res = summarise(registry.run_adapters(local_path))
     res["status"] = "ok"
+    res["catalog"] = catalog_counts(vault_dir, target)
     no_entry = []
     for note in _atlas_notes(vault_dir / "projects" / target):
         text = note.read_text(encoding="utf-8", errors="replace")
@@ -92,6 +119,8 @@ def render_report(results: dict) -> str:
             lines.append(f"Note: profile only — {PROFILE_ONLY_NOTE}")
         lines += ["", "| metric | count |", "|---|---|"]
         lines += [f"| {k} | {v} |" for k, v in r["counts"]]
+        lines += ["", "| catalog / graph | count |", "|---|---|"]
+        lines += [f"| {k} | {v} |" for k, v in (r.get("catalog") or {}).items()]
         lines += ["", f"Top {TOP_N} functions by fan-in:", ""]
         if r["top_fan_in"]:
             lines += ["| function | fan-in |", "|---|---|"]

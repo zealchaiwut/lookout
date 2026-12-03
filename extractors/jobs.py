@@ -7,7 +7,7 @@ import shlex
 from pathlib import Path
 
 from extractors.base import Adapter
-from extractors.profile import _SKIP_DIRS
+from extractors.profile import _SKIP_DIRS, is_skipped_dir
 
 _CRON_NAMES = {"crontab", "cron"}
 _CRON_SUFFIXES = (".cron", ".crontab")
@@ -15,7 +15,7 @@ _CRON_SUFFIXES = (".cron", ".crontab")
 
 def _walk(repo):
     for root, dirs, files in os.walk(repo):
-        dirs[:] = sorted(d for d in dirs if d not in _SKIP_DIRS)
+        dirs[:] = sorted(d for d in dirs if not is_skipped_dir(d))
         for f in sorted(files):
             yield Path(root) / f
 
