@@ -103,11 +103,26 @@ def main():
         targets_yaml = Path(os.environ.get("LOOKOUT_TARGETS_YAML", str(TARGETS_YAML)))
         lint_script = Path(os.environ.get("LOOKOUT_LINT_SCRIPT", str(LINT_SCRIPT)))
         budget = 0
+        raw_budget = None
         for i, a in enumerate(sys.argv):
-            if a == "--llm-budget" and i + 1 < len(sys.argv):
-                budget = int(sys.argv[i + 1])
+            if a == "--llm-budget":
+                if i + 1 >= len(sys.argv):
+                    print("Usage: bin/lookout --all [--llm-budget N]  (N: non-negative integer)",
+                          file=sys.stderr)
+                    sys.exit(2)
+                raw_budget = sys.argv[i + 1]
             elif a.startswith("--llm-budget="):
-                budget = int(a.split("=", 1)[1])
+                raw_budget = a.split("=", 1)[1]
+        if raw_budget is not None:
+            try:
+                budget = int(raw_budget)
+                if budget < 0:
+                    raise ValueError
+            except ValueError:
+                print(f"error: --llm-budget expects a non-negative integer, got {raw_budget!r}",
+                      file=sys.stderr)
+                print("Usage: bin/lookout --all [--llm-budget N]", file=sys.stderr)
+                sys.exit(2)
         _, any_failed = all_runner_module.run_all(
             llm_budget=budget,
             targets_yaml=targets_yaml,
@@ -177,6 +192,8 @@ def main():
 
     if len(sys.argv) < 2 or not sys.argv[1]:
         print("Usage: bin/lookout <target>", file=sys.stderr)
+        print("       bin/lookout --all [--llm-budget N]  (N>0 enables LLM stages; default 0)",
+              file=sys.stderr)
         print(f"Valid targets: {', '.join(valid_targets)}", file=sys.stderr)
         sys.exit(1)
 

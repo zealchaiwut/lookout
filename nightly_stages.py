@@ -24,18 +24,16 @@ def _graph_ids(vault, target):
 
 
 def _stage_code_index(ctx):
-    import feature_catalog
     from extractors import registry
     if ctx["repo"] is None:
         return SKIPPED, "no local checkout"
-    if feature_catalog.latest_code_index(ctx["vault"], ctx["target"]) is not None:
-        return OK, "present"
     raw = ctx["vault"] / "projects" / ctx["target"] / "raw"
     snaps = sorted(d for d in raw.iterdir() if d.is_dir()) if raw.is_dir() else []
     if not snaps:
         return SKIPPED, "no snapshot"
+    # Always re-extract into the latest snapshot so the index tracks code changes.
     registry.write_code_index(ctx["repo"], snaps[-1])
-    return OK, "written"
+    return OK, "refreshed"
 
 
 def _stage_catalog_seed(ctx):
@@ -93,7 +91,7 @@ def _stage_map(ctx):
 def _stage_catalog_naming(ctx):
     import catalog_naming
     res = catalog_naming.name_target(ctx["vault"], ctx["target"], cap=ctx["budget"])
-    return OK, f"{len(res.get('candidates') or [])} named (cap {ctx['budget']})"
+    return OK, f"{len(res.get('candidates') or [])} candidates (cap {ctx['budget']})"
 
 
 _FUNCS = {
