@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 
 from extractors.base import Adapter
-from extractors.profile import _SKIP_DIRS
+from extractors.profile import _SKIP_DIRS, is_skipped_dir
 
 _SCRIPT_SRC = re.compile(r"<script\b[^>]*\bsrc\s*=\s*[\"']([^\"']+)[\"']", re.I)
 _INLINE = re.compile(r"<script\b(?![^>]*\bsrc\s*=)[^>]*>(.*?)</script>", re.I | re.S)
@@ -67,7 +67,7 @@ class FrontendAdapter(Adapter):
     @staticmethod
     def _pages(repo):
         for root, dirs, files in os.walk(repo):
-            dirs[:] = sorted(d for d in dirs if d not in _SKIP_DIRS)
+            dirs[:] = sorted(d for d in dirs if not is_skipped_dir(d))
             for f in sorted(files):
                 if f.endswith((".html", ".htm")):
                     yield Path(root) / f
@@ -83,7 +83,7 @@ class FrontendAdapter(Adapter):
             # in frontend/pages/ but the file lives in frontend/js/): match by suffix
             tail = src.lstrip("/")
             cand = next((c for c in sorted(repo.rglob(Path(src).name))
-                         if c.is_file() and not set(c.parts) & _SKIP_DIRS
+                         if c.is_file() and not any(is_skipped_dir(x) for x in c.parts)
                          and c.as_posix().endswith("/" + tail)), cand)
         try:
             return cand.relative_to(repo).as_posix() if cand.is_file() else None
