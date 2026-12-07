@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lookout top bar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500&amp;family=Instrument+Serif&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2e5aa8}a:hover{color:#1f3f78}
+</style>
+</helmet>
+<header style="box-sizing: border-box; width: 100%; min-height: 72px; padding: 12px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 16px; background: #ffffff; border-bottom: 1px solid #d9dce3; font-family: Geist, system-ui, sans-serif; color: #2d3142">
+  <a href="Main.dc.html" style="font-family: 'Instrument Serif', serif; font-size: 26px; color: #2d3142; text-decoration: none">lookout</a>
+  <button type="button" aria-label="Switch project, current Perf-coach" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; border: 1.5px solid #bf4520; border-radius: 10px; background: #fbeee8; color: #2d3142; font: 600 16px Geist, sans-serif; cursor: pointer">
+    <span style="width: 10px; height: 10px; border-radius: 5px; background: #bf4520"></span>
+    <span>{{project}}</span>
+    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" style="fill: none; stroke: #2d3142; stroke-width: 1.6"><path d="M3 5 L7 9 L11 5"></path></svg>
+  </button>
+  <nav aria-label="Sections" style="display: flex; flex-wrap: wrap; gap: 4px; flex: 1 1 520px">
+    <sc-for list="{{items}}" as="item" hint-placeholder-count="8">
+      <a href="{{item.href}}" style="{{item.style}}">{{item.label}}</a>
+    </sc-for>
+  </nav>
+  <div style="display: flex; align-items: center; gap: 8px; flex: 0 1 460px; min-width: 280px">
+    <label style="flex: 1 1 auto; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 1px solid #c9cdd6; border-radius: 10px; background: #f5f5f5">
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="fill: none; stroke: #4f5d75; stroke-width: 1.6"><circle cx="7" cy="7" r="5"></circle><path d="M11 11 L14 14"></path></svg>
+      <input type="search" placeholder="Search features, APIs, files, findings" aria-label="Search" style="flex: 1; border: 0; background: transparent; font: 15px Geist, sans-serif; color: #2d3142; outline: none; min-width: 0">
+      <span style="font: 12px 'Geist Mono', monospace; color: #4f5d75; border: 1px solid #c9cdd6; border-radius: 4px; padding: 1px 5px">⌘K</span>
+    </label>
+    <a href="Resync.dc.html" style="display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid #c9cdd6; border-radius: 10px; background: #ffffff; color: #2d3142; font: 500 15px Geist, sans-serif; text-decoration: none; white-space: nowrap">
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="fill: none; stroke: #2d3142; stroke-width: 1.6"><path d="M13 8 A5 5 0 1 1 11.5 4.5"></path><path d="M12 1.5 L12 5 L8.5 5"></path></svg>
+      Resync
+      <svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true" style="fill: none; stroke: #2d3142; stroke-width: 1.6"><path d="M3 5 L7 9 L11 5"></path></svg>
+    </a>
+  </div>
+</header>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["Overview","Features","Screens","Wiki","Diagrams","Map","Trace","Findings"],"default":"Overview"},"project":{"editor":null,"default":"Perf-coach"},"$preview":{"width":1440,"height":72}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const active = this.props.active ?? 'Overview';
+    const links = [
+      ['Overview', 'Main.dc.html'], ['Features', 'Features.dc.html'], ['Screens', 'Screens.dc.html'], ['Wiki', 'Wiki.dc.html'],
+      ['Diagrams', 'Diagrams.dc.html'], ['Map', 'Map.dc.html'], ['Trace', 'Trace.dc.html'], ['Findings', 'Findings.dc.html']
+    ];
+    const base = 'display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px; font-size: 15px; text-decoration: none; ';
+    const items = links.map(([label, href]) => ({
+      label, href,
+      style: base + (label === active
+        ? 'background: #2d3142; color: #ffffff; font-weight: 600'
+        : 'color: #2d3142; font-weight: 500')
+    }));
+    return { items, project: this.props.project ?? 'Perf-coach' };
+  }
+}
+</script>
+</body>
+</html>

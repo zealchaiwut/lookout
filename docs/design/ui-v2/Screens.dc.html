@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Perf-coach screens</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500&amp;family=Instrument+Serif&amp;display=swap">
+<style>
+body{margin:0;background:#f5f5f5}
+a{color:#2e5aa8}a:hover{color:#1f3f78}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #f5f5f5; font-family: Geist, system-ui, sans-serif; color: #2d3142; display: flex; flex-direction: column">
+  <dc-import name="TopBar" active="Screens" project="Perf-coach" hint-size="100%,72px"></dc-import>
+
+  <main style="box-sizing: border-box; width: 100%; max-width: 1360px; margin: 0 auto; padding: 28px 40px 24px; display: flex; flex-direction: column; gap: 22px">
+    <section style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px">
+      <div style="flex: 1 1 520px">
+        <h1 style="margin: 0; font: 400 44px/1.1 'Instrument Serif', serif">Screens</h1>
+        <p style="margin: 6px 0 0; font-size: 16px; color: #4f5d75">Captured from the running UAT app on every Resync, so each page of Lookout can show what the user actually sees.</p>
+        <div style="margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px">
+          <span style="padding: 5px 10px; border-radius: 999px; background: #ffffff; border: 1px solid #c9cdd6">Source · UAT [base url]</span>
+          <span style="padding: 5px 10px; border-radius: 999px; background: #ffffff; border: 1px solid #c9cdd6">Last capture · 7 Dec 12:29</span>
+          <span style="padding: 5px 10px; border-radius: 999px; background: #ffffff; border: 1px solid #c9cdd6">10 of 11 screens</span>
+          <span style="padding: 5px 10px; border-radius: 999px; background: #e6f2ea; color: #1f6b3d">Signed in · test athlete</span>
+        </div>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+        <div role="group" aria-label="Viewport" style="display: flex; gap: 4px; background: #e8eaef; border-radius: 8px; padding: 3px">
+          <button type="button" onClick="{{desktop}}" style="{{deskStyle}}">Desktop</button>
+          <button type="button" onClick="{{phone}}" style="{{phoneStyle}}">Phone</button>
+        </div>
+        <a href="Resync.dc.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 8px; background: #2d3142; color: #ffffff; text-decoration: none; font-weight: 600">Capture now</a>
+      </div>
+    </section>
+
+    <section aria-label="Filters" style="display: flex; flex-wrap: wrap; gap: 8px">
+      <button type="button" style="min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #2d3142; background: #2d3142; color: #ffffff; font: 500 14px Geist, sans-serif">All · 11</button>
+      <button type="button" style="min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #bf4520; background: #ffffff; color: #a63a19; font: 500 14px Geist, sans-serif">Changed since last capture · 2</button>
+      <button type="button" style="min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #c9cdd6; background: #ffffff; color: #2d3142; font: 500 14px Geist, sans-serif">Not captured · 1</button>
+    </section>
+
+    <section aria-label="Captured screens" style="display: grid; grid-template-columns: repeat(auto-fill, minmax({{minW}}, 1fr)); gap: 18px">
+      <article style="display: flex; flex-direction: column; gap: 8px">
+        <dc-import name="Shot" kind="list" url="uat.perf-coach/training/log" caption="Desktop · 7 Dec 12:29" h="{{shotH}}" hint-size="100%,200px"></dc-import>
+        <div style="display: flex; justify-content: space-between; gap: 8px; align-items: baseline"><b>Training › Log</b><span style="padding: 2px 8px; border-radius: 999px; background: #fbeee8; color: #a63a19; font-size: 12px; font-weight: 500">Changed</span></div>
+        <span style="display: flex; flex-wrap: wrap; gap: 12px; font-size: 13px"><a href="#compare">Before / after</a><a href="Diagrams.dc.html">Diagram</a><a href="Features.dc.html">2 features</a></span>
+      </article>
+      <article style="display: flex; flex-direction: column; gap: 8px">
+        <dc-import name="Shot" kind="cards" url="uat.perf-coach/training/plan" caption="Desktop · 7 Dec 12:29" h="{{shotH}}" hint-size="100%,200px"></dc-import>
+        <div style="display: flex; justify-content: space-between; gap: 8px; align-items: baseline"><b>Training › Plan</b><span style="padding: 2px 8px; border-radius: 999px; background: #fbeee8; color: #a63a19; font-size: 12px; font-weight: 500">Changed</span></div>
+        <span style="display: flex; flex-wrap: wrap; gap: 12px; font-size: 13px"><a href="#">Before / after</a><a href="Diagrams.dc.html">Diagram</a><a href="Features.dc.html">2 features</a></span>
+      </article>
+      <article style="display: flex; flex-direction: column; gap: 8px">
+        <dc-import name="Shot" kind="chart" url="uat.perf-coach/training/performance" caption="Desktop · 7 Dec 12:29" h="{{shotH}}" hint-size="100%,200px"></dc-import>
+        <div style="display: flex; justify-content: space-between; gap: 8px; align-items: baseline"><b>Training › Performance</b></div>
+        <span style="display: flex; flex-wrap: wrap; gap: 12px; font-size: 13px"><a href="Diagrams.dc.html">Diagram</a><a href="Wiki.dc.html">Race finish estimate</a></span>
+      </article>
+      <article style="display: flex; flex-direction: column; gap: 8px">
+        <dc-import name="Shot" kind="cards" url="uat.perf-coach/" caption="Desktop · 7 Dec 12:29" h="{{shotH}}" hint-size="100%,200px"></dc-import>
+        <b>Home</b>
+        <span style="display: flex; flex-wrap: wrap; gap: 12px; font-size: 13px"><a href="Diagrams.dc.html">Diagram</a><a href="Features.dc.html">Readiness</a></span>
+      </article>
+      <article style="display: flex; flex-direction: column; gap: 8px">
+        <dc-import name="Shot" kind="chart" url="uat.perf-coach/body" caption="Desktop · 7 Dec 12:29" h="{{shotH}}" hint-size="100%,200px"></dc-import>
+        <b>Body</b>
+        <span style="display: flex; flex-wrap: wrap; gap: 12px; font-size: 13px"><a href="Diagrams.dc.html">Diagram</a><a href="Features.dc.html">Weight, body composition</a></span>
+      </article>
+      <article style="display: flex; flex-direction: column; gap: 8px">
+        <div style="height: {{shotHpx}}; box-sizing: border-box; border: 1px dashed #bf4520; border-radius: 10px; background: #fdf6f3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px; text-align: center; font-size: 13px; line-height: 1.45">
+          <span>Not captured: this page needs a plan id.</span>
+          <span style="font-family: 'Geist Mono', monospace; color: #4f5d75">/plans/{plan_id}</span>
+          <a href="#config">Add a sample id in targets.yaml</a>
+        </div>
+        <b>Plan detail</b>
+      </article>
+    </section>
+
+    <section id="compare" aria-labelledby="cmp-h" style="background: #ffffff; border: 1px solid #d9dce3; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+      <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: baseline">
+        <h2 id="cmp-h" style="margin: 0; font-size: 20px">Training › Log · before and after</h2>
+        <span style="font-size: 14px; color: #4f5d75">Changed areas outlined · code changes in between: <a href="#">37dc766</a>, <a href="#">e85e247</a></span>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px">
+        <div style="display: flex; flex-direction: column; gap: 6px"><span style="font: 500 12px 'Geist Mono', monospace; color: #4f5d75">30 NOV · BEFORE</span><dc-import name="Shot" kind="list" url="uat.perf-coach/training/log" caption="30 Nov 02:30" h="{{ 260 }}" hint-size="100%,260px"></dc-import></div>
+        <div style="display: flex; flex-direction: column; gap: 6px; position: relative"><span style="font: 500 12px 'Geist Mono', monospace; color: #4f5d75">7 DEC · AFTER</span><dc-import name="Shot" kind="list" url="uat.perf-coach/training/log" caption="7 Dec 12:29" h="{{ 260 }}" hint-size="100%,260px"></dc-import><span aria-hidden="true" style="position: absolute; left: 22%; top: 128px; width: 70%; height: 40px; border: 2px solid #bf4520; border-radius: 6px"></span></div>
+      </div>
+    </section>
+
+    <section id="config" aria-labelledby="cfg-h" style="display: flex; flex-wrap: wrap; gap: 20px; background: #ffffff; border: 1px solid #d9dce3; border-radius: 12px; padding: 20px">
+      <div style="flex: 1 1 360px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.5">
+        <h2 id="cfg-h" style="margin: 0; font-size: 18px">How capture works</h2>
+        <span>On Resync, a headless browser opens the UAT app, visits every route from the screens map, and saves a desktop and a phone screenshot.</span>
+        <span>Login, in order: the UAT test login (token in .env, test athlete, never expires); else your saved session from Log in to UAT; else the step stops and shows the Log in button. Only UAT is ever opened, never production.</span>
+      </div>
+      <pre style="flex: 1 1 360px; margin: 0; padding: 14px 16px; border-radius: 8px; background: #f5f5f5; border: 1px solid #eceef2; font: 13px/1.6 'Geist Mono', monospace; white-space: pre-wrap">uat:
+  base_url: [UAT url]
+  login:
+    token_env: LOOKOUT_UAT_TOKEN
+    session: vault/.auth/perf-coach.json
+  viewports: [desktop, phone]
+  routes: auto      # from the screens map
+  samples:
+    plan_id: [an id]</pre>
+    </section>
+
+    <footer style="display: flex; justify-content: flex-end; font: 12px 'Geist Mono', monospace; color: #4f5d75">develop · 4af9811951e6 · built 2026-12-07 12:29</footer>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1700}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { phone: false }; }
+  renderVals() {
+    const on = 'min-height: 38px; padding: 0 14px; border: 0; border-radius: 6px; background: #ffffff; color: #2d3142; font: 600 14px Geist, sans-serif; cursor: pointer';
+    const off = 'min-height: 38px; padding: 0 14px; border: 0; border-radius: 6px; background: transparent; color: #4f5d75; font: 500 14px Geist, sans-serif; cursor: pointer';
+    const p = this.state.phone;
+    return {
+      desktop: () => this.setState({ phone: false }),
+      phone: () => this.setState({ phone: true }),
+      deskStyle: p ? off : on, phoneStyle: p ? on : off,
+      minW: p ? '180px' : '380px',
+      shotH: p ? 360 : 220,
+      shotHpx: (p ? 360 : 220) + 'px'
+    };
+  }
+}
+</script>
+</body>
+</html>

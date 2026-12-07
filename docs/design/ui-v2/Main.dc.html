@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Perf-coach project home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500&amp;family=Instrument+Serif&amp;display=swap">
+<style>
+body{margin:0;background:#f5f5f5}
+a{color:#2e5aa8}a:hover{color:#1f3f78}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #f5f5f5; font-family: Geist, system-ui, sans-serif; color: #2d3142; display: flex; flex-direction: column">
+  <dc-import name="TopBar" active="Overview" project="Perf-coach" hint-size="100%,72px"></dc-import>
+
+  <div style="display: flex; flex-wrap: wrap; flex: 1; align-items: flex-start">
+    <aside aria-label="Features" style="flex: 1 1 260px; max-width: 300px; box-sizing: border-box; padding: 20px 16px; border-right: 1px solid #d9dce3; background: #ffffff; align-self: stretch">
+      <div style="display: flex; gap: 4px; margin-bottom: 16px; background: #f0f1f4; border-radius: 8px; padding: 3px">
+        <button type="button" style="flex: 1; min-height: 36px; border: 0; border-radius: 6px; background: #ffffff; font: 600 13px Geist, sans-serif; color: #2d3142">By area</button>
+        <button type="button" style="flex: 1; min-height: 36px; border: 0; border-radius: 6px; background: transparent; font: 500 13px Geist, sans-serif; color: #4f5d75">By screen</button>
+        <button type="button" style="flex: 1; min-height: 36px; border: 0; border-radius: 6px; background: transparent; font: 500 13px Geist, sans-serif; color: #4f5d75">By code</button>
+      </div>
+      <div style="font: 500 12px 'Geist Mono', monospace; color: #4f5d75; text-transform: uppercase; letter-spacing: 0.06em; margin: 0 0 8px 4px">Confirmed · 5</div>
+      <div style="display: flex; flex-direction: column; gap: 2px; font-size: 14px">
+        <div style="padding: 8px 4px 4px; font-weight: 600">Activity sync</div>
+        <a href="Trace.dc.html" style="padding: 8px 12px; border-radius: 6px; color: #2d3142; text-decoration: none; background: #eef1f7">Sync and reconcile</a>
+        <div style="padding: 12px 4px 4px; font-weight: 600">Training</div>
+        <a href="#" style="padding: 8px 12px; color: #2d3142; text-decoration: none">Training load (CTL · ATL · TSB)</a>
+        <a href="#" style="padding: 8px 12px; color: #2d3142; text-decoration: none">Plan matching</a>
+        <a href="#" style="padding: 8px 12px; color: #2d3142; text-decoration: none">Coach week import</a>
+        <div style="padding: 12px 4px 4px; font-weight: 600">Racing</div>
+        <a href="#" style="padding: 8px 12px; color: #2d3142; text-decoration: none">Race finish estimate</a>
+      </div>
+      <div style="margin-top: 20px; padding: 12px; border: 1px dashed #bf4520; border-radius: 8px; font-size: 13px; line-height: 1.45">
+        <b>151 suggested features</b> are waiting for review. They show here once confirmed.
+        <div style="margin-top: 8px"><a href="#">Review suggestions →</a></div>
+      </div>
+    </aside>
+
+    <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 32px 40px 24px; display: flex; flex-direction: column; gap: 28px; max-width: 1180px">
+      <section style="display: flex; flex-direction: column; gap: 12px">
+        <div style="font: 500 12px 'Geist Mono', monospace; color: #4f5d75; letter-spacing: 0.06em; text-transform: uppercase">Project · zealchaiwut/perf-coach</div>
+        <h1 style="margin: 0; font: 400 52px/1.05 'Instrument Serif', serif">Perf-coach</h1>
+        <p style="margin: 0; font-size: 18px; line-height: 1.5; max-width: 760px">A personal training coach. It syncs runs from Strava and Stryd, tracks training load, plans each week against a target race and estimates race finish times.</p>
+        <div style="font-size: 13px; color: #4f5d75">From PRODUCT.md · <a href="#">edit description</a></div>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px">
+          <span style="padding: 6px 10px; border: 1px solid #c9cdd6; border-radius: 999px; font-size: 13px; background: #ffffff">Web app on Render</span>
+          <span style="padding: 6px 10px; border: 1px solid #c9cdd6; border-radius: 999px; font-size: 13px; background: #ffffff">Neon Postgres</span>
+          <span style="padding: 6px 10px; border: 1px solid #c9cdd6; border-radius: 999px; font-size: 13px; background: #ffffff">Mac mini worker :9100</span>
+          <span style="padding: 6px 10px; border: 1px solid #c9cdd6; border-radius: 999px; font-size: 13px; background: #ffffff">Last change 30 Nov · <a href="#">37dc766</a></span>
+        </div>
+      </section>
+
+      <section aria-labelledby="start" style="background: #ffffff; border: 1px solid #d9dce3; border-radius: 12px; padding: 24px">
+        <h2 id="start" style="margin: 0 0 4px; font-size: 20px">Start here</h2>
+        <p style="margin: 0 0 16px; font-size: 14px; color: #4f5d75">What Lookout needs from you before this project's pages are complete.</p>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+          <a href="#" style="display: flex; gap: 14px; padding: 16px; border: 1.5px solid #bf4520; border-radius: 10px; text-decoration: none; color: #2d3142">
+            <span style="font: 400 34px/1 'Instrument Serif', serif; color: #bf4520">1</span>
+            <span><b style="font-size: 16px">Review 151 suggested features</b><br><span style="font-size: 14px; color: #4f5d75; line-height: 1.5">Only 5 are confirmed. Wiki, Map and Trace grow as you confirm.</span></span>
+          </a>
+          <a href="Findings.dc.html" style="display: flex; gap: 14px; padding: 16px; border: 1px solid #d9dce3; border-radius: 10px; text-decoration: none; color: #2d3142">
+            <span style="font: 400 34px/1 'Instrument Serif', serif; color: #4f5d75">2</span>
+            <span><b style="font-size: 16px">Triage [N] findings</b><br><span style="font-size: 14px; color: #4f5d75; line-height: 1.5">Out-of-date docs and possible bugs. Confirm or dismiss each.</span></span>
+          </a>
+          <a href="#" style="display: flex; gap: 14px; padding: 16px; border: 1px solid #d9dce3; border-radius: 10px; text-decoration: none; color: #2d3142">
+            <span style="font: 400 34px/1 'Instrument Serif', serif; color: #4f5d75">3</span>
+            <span><b style="font-size: 16px">Check 3 wiki pages</b><br><span style="font-size: 14px; color: #4f5d75; line-height: 1.5">Race finish estimate, plan matching, training load.</span></span>
+          </a>
+          <a href="#health" style="display: flex; gap: 14px; padding: 16px; border: 1px solid #d9dce3; border-radius: 10px; text-decoration: none; color: #2d3142">
+            <span style="font: 400 34px/1 'Instrument Serif', serif; color: #4f5d75">4</span>
+            <span><b style="font-size: 16px">Fix 3 missing sources</b><br><span style="font-size: 14px; color: #4f5d75; line-height: 1.5">Commander, the daily brief and sprint history were not read this run.</span></span>
+          </a>
+        </div>
+      </section>
+
+      <section aria-labelledby="how" style="display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap">
+          <h2 id="how" style="margin: 0; font-size: 20px">How it runs</h2>
+          <a href="Diagrams.dc.html" style="font-size: 14px">Open system diagram →</a>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px">
+          <div style="flex: 1 1 180px; background: #ffffff; border: 1px solid #d9dce3; border-radius: 10px; padding: 14px">
+            <div style="font: 500 11px 'Geist Mono', monospace; color: #4f5d75; text-transform: uppercase">Browser</div>
+            <div style="font-weight: 600; margin: 4px 0">Frontend pages</div>
+            <div style="font-size: 13px; color: #4f5d75; line-height: 1.45">Training (Log, Plan, Performance), Home, Body, Races</div>
+          </div>
+          <div aria-hidden="true" style="align-self: center; color: #4f5d75; font-size: 18px">→</div>
+          <div style="flex: 1 1 180px; background: #ffffff; border: 1.5px solid #2d3142; border-radius: 10px; padding: 14px">
+            <div style="font: 500 11px 'Geist Mono', monospace; color: #4f5d75; text-transform: uppercase">Render</div>
+            <div style="font-weight: 600; margin: 4px 0">FastAPI · 60 API groups</div>
+            <div style="font-size: 13px; color: #4f5d75; line-height: 1.45">backend/services: 122 files of logic</div>
+          </div>
+          <div aria-hidden="true" style="align-self: center; color: #4f5d75; font-size: 18px">→</div>
+          <div style="flex: 1 1 180px; background: #ffffff; border: 1px solid #d9dce3; border-radius: 10px; padding: 14px">
+            <div style="font: 500 11px 'Geist Mono', monospace; color: #4f5d75; text-transform: uppercase">Neon</div>
+            <div style="font-weight: 600; margin: 4px 0">Postgres</div>
+            <div style="font-size: 13px; color: #4f5d75; line-height: 1.45">workouts, plans, job_queue and more</div>
+          </div>
+          <div aria-hidden="true" style="align-self: center; color: #4f5d75; font-size: 18px">←</div>
+          <div style="flex: 1 1 180px; background: #ffffff; border: 1px solid #d9dce3; border-radius: 10px; padding: 14px">
+            <div style="font: 500 11px 'Geist Mono', monospace; color: #4f5d75; text-transform: uppercase">Mac mini</div>
+            <div style="font-weight: 600; margin: 4px 0">Worker :9100</div>
+            <div style="font-size: 13px; color: #4f5d75; line-height: 1.45">Polls job_queue, runs scripts</div>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="feat" style="display: flex; flex-direction: column; gap: 12px">
+        <h2 id="feat" style="margin: 0; font-size: 20px">Main features</h2>
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px">
+          <div style="background: #ffffff; border: 1px solid #d9dce3; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+            <b>Sync and reconcile</b>
+            <span style="font-size: 14px; color: #4f5d75; line-height: 1.45">Pulls Strava and Stryd runs and merges duplicates into one workout.</span>
+            <span style="display: flex; gap: 12px; font-size: 14px"><a href="#">Wiki</a><a href="Diagrams.dc.html">Diagram</a><a href="Trace.dc.html">Trace</a></span>
+          </div>
+          <div style="background: #ffffff; border: 1px solid #d9dce3; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+            <b>Training load</b>
+            <span style="font-size: 14px; color: #4f5d75; line-height: 1.45">Fitness, fatigue and form (CTL, ATL, TSB) from each session's TSS.</span>
+            <span style="display: flex; gap: 12px; font-size: 14px"><a href="#">Wiki</a><a href="Diagrams.dc.html">Diagram</a><a href="Trace.dc.html">Trace</a></span>
+          </div>
+          <div style="background: #ffffff; border: 1px solid #d9dce3; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+            <b>Race finish estimate</b>
+            <span style="font-size: 14px; color: #4f5d75; line-height: 1.45">Predicts finish time from recent form, Riegel scaling and calibration.</span>
+            <span style="display: flex; gap: 12px; font-size: 14px"><a href="#">Wiki</a><a href="Diagrams.dc.html">Diagram</a><a href="Trace.dc.html">Trace</a></span>
+          </div>
+          <div style="background: #ffffff; border: 1px solid #d9dce3; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+            <b>Plan matching</b>
+            <span style="font-size: 14px; color: #4f5d75; line-height: 1.45">Matches completed runs to planned sessions in the week.</span>
+            <span style="display: flex; gap: 12px; font-size: 14px"><a href="#">Wiki</a><a href="Diagrams.dc.html">Diagram</a><a href="Trace.dc.html">Trace</a></span>
+          </div>
+          <div style="background: #ffffff; border: 1px solid #d9dce3; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+            <b>Coach week import</b>
+            <span style="font-size: 14px; color: #4f5d75; line-height: 1.45">Imports a coach's week into planned sessions.</span>
+            <span style="display: flex; gap: 12px; font-size: 14px"><a href="#">Wiki</a><a href="Diagrams.dc.html">Diagram</a><a href="Trace.dc.html">Trace</a></span>
+          </div>
+        </div>
+      </section>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px">
+        <section aria-labelledby="recent" style="background: #ffffff; border: 1px solid #d9dce3; border-radius: 12px; padding: 20px">
+          <h2 id="recent" style="margin: 0 0 12px; font-size: 18px">Recent changes</h2>
+          <div style="display: flex; flex-direction: column; font-size: 14px">
+            <div style="display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid #eceef2"><span style="font-family: 'Geist Mono', monospace; color: #4f5d75; width: 52px; flex: none">30 Nov</span><span>v3 refine against mocks · <a href="#">#2022–#2037</a></span></div>
+            <div style="display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid #eceef2"><span style="font-family: 'Geist Mono', monospace; color: #4f5d75; width: 52px; flex: none">29 Nov</span><span>Race-first season, load plan, v3 surfaces · <a href="#">#1985–#2004</a></span></div>
+            <div style="display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid #eceef2"><span style="font-family: 'Geist Mono', monospace; color: #4f5d75; width: 52px; flex: none">26 Nov</span><span>Strava 1 km laps on Stryd-less runs</span></div>
+            <div style="display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid #eceef2"><span style="font-family: 'Geist Mono', monospace; color: #4f5d75; width: 52px; flex: none">24 Nov</span><span>Fix: count pace TSS for Strava-only runs after sync</span></div>
+            <div style="display: flex; gap: 12px; padding: 10px 0"><span style="font-family: 'Geist Mono', monospace; color: #4f5d75; width: 52px; flex: none">24 Nov</span><span>7-axis fitness signal in the session drawer</span></div>
+          </div>
+          <a href="#" style="display: inline-block; margin-top: 10px; font-size: 14px">Full history by sprint →</a>
+        </section>
+
+        <section id="health" aria-labelledby="health-h" style="background: #ffffff; border: 1px solid #d9dce3; border-radius: 12px; padding: 20px">
+          <h2 id="health-h" style="margin: 0 0 12px; font-size: 18px">Data sources this run</h2>
+          <div style="display: flex; flex-direction: column; gap: 10px; font-size: 14px">
+            <div style="display: flex; gap: 10px; align-items: flex-start"><span style="flex: none; margin-top: 3px; width: 10px; height: 10px; border-radius: 5px; background: #2f7d4f"></span><span><b>Code index</b> · read 4 adapters (profile, python, jobs, frontend)</span></div>
+            <div style="display: flex; gap: 10px; align-items: flex-start"><span style="flex: none; margin-top: 3px; width: 10px; height: 10px; border-radius: 5px; background: #2f7d4f"></span><span><b>Spec pack</b> · 4 of 5 present. API.md is missing. <a href="#">Create it</a></span></div>
+            <div style="display: flex; gap: 10px; align-items: flex-start"><span style="flex: none; margin-top: 3px; width: 10px; height: 10px; border-radius: 2px; background: #bf4520"></span><span><b>Commander</b> · not reachable at localhost:8000, so sprint capacity is unknown. Start Commander, then Resync.</span></div>
+            <div style="display: flex; gap: 10px; align-items: flex-start"><span style="flex: none; margin-top: 3px; width: 10px; height: 10px; border-radius: 2px; background: #bf4520"></span><span><b>Daily brief</b> · brief.json not found. Health shows as unknown until Hermes writes it.</span></div>
+            <div style="display: flex; gap: 10px; align-items: flex-start"><span style="flex: none; margin-top: 3px; width: 10px; height: 10px; border-radius: 2px; background: #bf4520"></span><span><b>Sprint history</b> · not collected. History pages fall back to commits. <a href="#">See run log</a></span></div>
+          </div>
+          <div style="margin-top: 14px; padding-top: 12px; border-top: 1px solid #eceef2; font-size: 13px; color: #4f5d75">Hidden because empty: Journal mentions, Open questions, What to do next.</div>
+        </section>
+      </div>
+
+      <footer style="display: flex; justify-content: flex-end; padding-top: 8px; font: 12px 'Geist Mono', monospace; color: #4f5d75">develop · 4af9811951e6 · built 2026-12-07 12:29</footer>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1720}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
