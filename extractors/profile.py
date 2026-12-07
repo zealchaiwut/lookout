@@ -9,6 +9,13 @@ from extractors.base import Adapter
 
 _SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv", "dist",
               "build", ".next", "target", ".tox", ".mypy_cache"}
+_SKIP_PREFIXES = ("venv", ".venv")
+
+
+def is_skipped_dir(name: str) -> bool:
+    """True for vendored/backup dirs: venv.bak-*, .venv-old, flows.bak-*, ..."""
+    return (name in _SKIP_DIRS or name.startswith(_SKIP_PREFIXES)
+            or ".bak" in name)
 
 _LANGS = {
     ".py": "Python", ".js": "JavaScript", ".jsx": "JavaScript",
@@ -35,7 +42,7 @@ _FRAMEWORKS = {
 
 def _walk(repo: Path):
     for root, dirs, files in os.walk(repo):
-        dirs[:] = [d for d in dirs if d not in _SKIP_DIRS]
+        dirs[:] = [d for d in dirs if not is_skipped_dir(d)]
         for f in files:
             yield Path(root) / f
 
