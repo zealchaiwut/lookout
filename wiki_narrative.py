@@ -57,7 +57,7 @@ def build_prompt(graph, pack):
         '{"title","formula","file","line","reads"}. "formula" is a rule or formula in plain text '
         "quoting constants exactly as written in the source; \"file\" and \"line\" cite the line "
         "(as numbered below) where the step happens; \"reads\" is a short string of what it reads. "
-        "Do not invent constants. Cite the file and the single line number where each rule or "
+        "Do not invent constants. Cite code lines (the line that executes the rule), never docstring or comment lines. Cite the file and the single line number where each rule or "
         "constant is defined or applied; \"line\" must be one integer. Every number in a formula must "
         "appear in the cited file, so when a stage calls a helper in another file (speed weight, VDOT "
         "conversion, Riegel projection and floor, confidence band) make it its own step citing that "

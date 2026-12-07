@@ -52,6 +52,8 @@ DEFAULT_CACHE_DIR = REPO_ROOT / "vault" / ".llm-cache"
 # Mechanical, well-bounded generation. Nothing Lookout asks for needs more.
 DEFAULT_MODEL = "haiku"
 DEFAULT_TIMEOUT = 120
+# ICA-served model id used when the CLI is claude-ica and no model is configured.
+ICA_DEFAULT_MODEL = "claude-sonnet-5-5"
 
 ENV_ENABLE = "LOOKOUT_LLM"
 ENV_MODEL = "LOOKOUT_LLM_MODEL"
@@ -80,6 +82,16 @@ def enabled() -> bool:
 def claude_bin() -> str:
     """CLI executable (see llm_backends.cli.claude_bin)."""
     return _cli.claude_bin()
+
+
+def default_model() -> str:
+    """Model alias used when neither env nor config sets one.
+
+    `haiku` is not served by ICA, so claude-ica defaults to an ICA-served id.
+    """
+    if Path(claude_bin()).name == "claude-ica":
+        return ICA_DEFAULT_MODEL
+    return DEFAULT_MODEL
 
 
 def available() -> bool:
@@ -214,7 +226,7 @@ def ask(
         return fallback
 
     config = load_config()
-    alias = model or os.environ.get(ENV_MODEL) or str(config.get("model") or "") or DEFAULT_MODEL
+    alias = model or os.environ.get(ENV_MODEL) or str(config.get("model") or "") or default_model()
     cache_dir = cache_dir or DEFAULT_CACHE_DIR
     if timeout is None:
         raw = os.environ.get(ENV_TIMEOUT) or config.get("timeout") or DEFAULT_TIMEOUT

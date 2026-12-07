@@ -187,7 +187,8 @@ def unavailable_reasons(repo, mods, rel, cache):
         if isinstance(r, ast.Return) and isinstance(r.value, ast.Dict):
             for k, v in zip(r.value.keys, r.value.values):
                 if isinstance(k, ast.Constant) and k.value == "reason" \
-                        and isinstance(v, ast.Constant) and isinstance(v.value, str):
+                        and isinstance(v, ast.Constant) and isinstance(v.value, str) \
+                        and v.value.strip():
                     out.append({"reason": v.value, "file": rel, "line": r.lineno})
     return sorted(out, key=lambda x: x["line"])
 
