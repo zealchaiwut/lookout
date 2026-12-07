@@ -2,7 +2,7 @@
 
 - Date: 2026-12-07
 - Sprint label: sprint-28
-- Default labels: lookout, ui-v2, features (plus `backlog`; the `uat` tag is omitted because it collides with the `UAT` state label)
+- Default labels: lookout, ui-v2, features (plus `backlog`)
 - Sprint goal: Reviewing the 151 suggested features is fast: one at a time, with evidence, hints and keyboard shortcuts.
 - Depends on: S1.
 - Status: queued (created; dispatch after dependencies merge)

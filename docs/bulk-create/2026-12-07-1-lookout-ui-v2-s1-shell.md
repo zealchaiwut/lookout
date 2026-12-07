@@ -2,7 +2,7 @@
 
 - Date: 2026-12-07
 - Sprint label: sprint-26
-- Default labels: lookout, ui-v2, shell (plus `backlog`; the `uat` tag is omitted because it collides with the `UAT` state label)
+- Default labels: lookout, ui-v2, shell (plus `backlog`)
 - Sprint goal: Every page sits on the new shell: tokens, top bar, footer stamp, feature sidebar and search.
 - Depends on: none.
 - Status: ready (created, not yet dispatched)

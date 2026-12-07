@@ -2,7 +2,7 @@
 
 - Date: 2026-12-07
 - Sprint label: sprint-29
-- Default labels: lookout, ui-v2, diagrams (plus `backlog`; the `uat` tag is omitted because it collides with the `UAT` state label)
+- Default labels: lookout, ui-v2, diagrams (plus `backlog`)
 - Sprint goal: Diagrams always has an index and never 404s; Map shows one feature at a time in runtime columns.
 - Depends on: S1.
 - Status: queued (created; dispatch after dependencies merge)
