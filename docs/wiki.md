@@ -34,4 +34,11 @@ All accept `--vault` and `--repo`.
   tolerates entry nodes without symbol/runtime and lists a route handler that is
   itself an entry point.
 
+- **Tunables rule**: `wiki_sections.py` lists module-level constants found in the
+  feature's functions plus the functions they call, up to `TUNABLE_HOPS = 2` call
+  hops from the roots (roots are hop 0). Constants further away are not listed.
+- **Drift LLM failure**: if the drift LLM call returns nothing, the Debug section
+  says "LLM call failed" rather than "None raised." (which means the model ran and
+  found nothing verifiable).
+
 Generated candidates never touch the human-owned `decisions.md`.
