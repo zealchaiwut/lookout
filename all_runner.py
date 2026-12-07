@@ -143,8 +143,18 @@ def _update_sweep_status(prev: dict, results: list, now: str, stage_log=None) ->
             entry["last_ok"] = False
             entry["last_reason"] = reason
             entry["last_failure_at"] = now
-        if stage_log and name in stage_log:
-            entry["stages"] = stage_log[name]
+        if stage_log is not None:
+            if name in stage_log:
+                entry["stages"] = stage_log[name]
+                bad = [k for k, r in stage_log[name].items() if r.get("status") == "error"]
+                entry["failed_stages"] = bad
+                entry["consecutive_stage_failures"] = (
+                    int(entry.get("consecutive_stage_failures") or 0) + 1 if bad else 0)
+            else:
+                # Target failed before the stage run: drop stale stage data.
+                entry.pop("stages", None)
+                entry.pop("failed_stages", None)
+                entry.pop("consecutive_stage_failures", None)
         targets[name] = entry
     out = {"updated": now, "targets": targets}
     try:
@@ -183,6 +193,12 @@ def _render_sweep_status(status: dict) -> str:
             repeating.append(
                 f"- `{name}` has failed {consecutive} runs in a row ({reason})"
             )
+    for name in sorted(status.get("targets") or {}):
+        e = status["targets"][name]
+        n = int(e.get("consecutive_stage_failures") or 0)
+        if n >= 2:
+            repeating.append(
+                f"- `{name}` stages failing {n} runs in a row ({', '.join(e.get('failed_stages') or [])})")
     lines.append("")
     staged = [(n, e["stages"]) for n, e in sorted((status.get("targets") or {}).items())
               if e.get("stages")]
@@ -213,6 +229,7 @@ def _write_sweep_status(vault_dir: Path, status: dict) -> None:
 def _print_sweep_summary(results: list, status: dict) -> None:
     print("\n=== lookout --all summary ===")
     records = status.get("targets") or {}
+    repeating_stage = []
     for target, success, reason in results:
         entry = records.get(target) or {}
         if success:
@@ -229,6 +246,14 @@ def _print_sweep_summary(results: list, status: dict) -> None:
         for name, entry in sorted(records.items())
         if not entry.get("last_ok") and int(entry.get("consecutive_failures") or 0) >= 2
     ]
+    for name, entry in sorted(records.items()):
+        if int(entry.get("consecutive_stage_failures") or 0) >= 2:
+            repeating_stage.append((name, entry))
+    if repeating_stage:
+        print("\n=== repeating stage failures ===")
+        for name, entry in repeating_stage:
+            print(f"  {name}: {entry['consecutive_stage_failures']} consecutive — "
+                  f"{', '.join(entry.get('failed_stages') or [])}")
     if repeating:
         print("\n=== repeating failures ===")
         for name, entry in repeating:
@@ -388,5 +413,7 @@ def run_all(targets_yaml=None, lint_script=None, lock_path=None, repo_root=None,
     _commit_sweep_status(_repo_root, snapshot_branch=snapshot_branch)
     _print_sweep_summary(results, status)
 
-    any_failed = any(not r[1] for r in results)
+    any_failed = any(not r[1] for r in results) or any(
+        r.get("status") == "error"
+        for stages in stage_log.values() for r in stages.values())
     return results, any_failed
