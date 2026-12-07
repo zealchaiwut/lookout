@@ -132,6 +132,24 @@ def start_nodes(g: dict) -> list:
 
 # ---------------------------------------------------------------- findings
 
+def anchor_slug(name: str) -> str:
+    """URL-fragment-safe slug for table names ('x' if nothing usable remains)."""
+    return re.sub(r"[^a-z0-9]+", "-", str(name).lower()).strip("-") or "x"
+
+
+def _table_anchors(names) -> dict:
+    """name -> unique 'table-<slug>' id (collisions get -2, -3 in sorted order)."""
+    used, out = set(), {}
+    for n in sorted(set(names)):
+        base = cand = "table-" + anchor_slug(n)
+        k = 2
+        while cand in used:
+            cand, k = f"{base}-{k}", k + 1
+        used.add(cand)
+        out[n] = cand
+    return out
+
+
 def _fid(*parts) -> str:
     return "F-" + hashlib.sha1("|".join(parts).encode()).hexdigest()[:6]
 
@@ -239,10 +257,12 @@ def render_trace_html(project: str, graphs: dict) -> str:
            'Each trace walks back from an endpoint to its sources.</p>',
            '<input type="search" data-trace-search placeholder="e.g. strava stryd duplicate" aria-label="Symptom search">',
            '<ul class="trace-index">']
+    anchors = _table_anchors(t for g in graphs.values() for n in g["nodes"]
+                             for t in (n.get("reads") or []) + (n.get("writes") or []))
     for e in entries:
         if e["kind"] == "node":
             continue
-        href = f"#trace-{e['feature']}" if e["kind"] == "feature" else f"#table-{e['label']}"
+        href = f"#trace-{e['feature']}" if e["kind"] == "feature" else "#" + anchors.get(e["label"], "table-" + anchor_slug(e["label"]))
         out.append(f'<li data-index="{escape(" ".join(tokens(e["label"] + " " + " ".join(t for _, t in e["fields"]))))}" '
                    f'data-kind="{e["kind"]}"><span class="tag">{e["kind"].upper()}</span> '
                    f'<a href="{escape(href)}">{escape(e["label"])}</a></li>')
@@ -264,7 +284,7 @@ def render_trace_html(project: str, graphs: dict) -> str:
     if tables:
         out.append('<section class="trace-tables"><h2>Tables</h2><ul>')
         for t, fs in sorted(tables.items()):
-            out.append(f'<li id="table-{escape(t)}"><code>{escape(t)}</code> used by: ' + ", ".join(
+            out.append(f'<li id="{anchors[t]}"><code>{escape(t)}</code> used by: ' + ", ".join(
                 f'<a href="#trace-{escape(s)}">{escape(s)}</a>' for s in sorted(fs)) + "</li>")
         out.append("</ul></section>")
     out.append("</section>")

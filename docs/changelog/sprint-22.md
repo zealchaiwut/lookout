@@ -6,3 +6,4 @@
 - #134: `trace_view.py` — Trace page (symptom search, backward walk from UI nodes with runtime badges) and Findings page (stale-doc, hypothesis, confirmed findings from wiki Debug sections and `drift.md`, with stable ids and verify snippets)
 
 `render_site.py` builds the Map, Trace and Findings pages per project; a broken graph skips the page rather than failing the site.
+- #155: Trace index/table anchors are now slugged (`table-<slug>`, collision-safe) so unusual table names give valid fragments; drift-derived findings linking to the `drift` page is confirmed intended (pinned by test); `FrontendAdapter._resolve` suffix/`/`-boundary matching now has a direct unit test.
