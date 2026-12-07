@@ -42,6 +42,21 @@ def _host_ok(header: str | None) -> bool:
     return host.lower() in LOCAL_HOSTS
 
 
+def _origin_ok(headers) -> bool:
+    """Reject cross-site POSTs: Origin/Referer, when present, must be same-origin localhost."""
+    host = (headers.get("Host") or "").lower()
+    for name in ("Origin", "Referer"):
+        val = headers.get(name)
+        if val is None:
+            continue
+        u = urlparse(val)
+        if u.scheme not in ("http", "https") or (u.netloc or "").lower() != host:
+            return False
+        if not _host_ok(u.netloc):
+            return False
+    return True
+
+
 _PROJECT_RE = re.compile(r"/notes/projects/([^/]+)/")
 
 _job_lock = threading.Lock()
@@ -270,6 +285,9 @@ class Handler(SimpleHTTPRequestHandler):
     def do_POST(self):
         if not is_local_client(self.client_address[0]) or not _host_ok(self.headers.get("Host")):
             self._send(403, b"localhost only")
+            return
+        if not _origin_ok(self.headers):
+            self._send(403, b"cross-origin request rejected")
             return
         parsed = urlparse(self.path)
         path = parsed.path.rstrip("/") or "/"
