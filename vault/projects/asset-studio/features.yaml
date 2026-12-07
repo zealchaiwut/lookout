@@ -1,0 +1,772 @@
+features:
+  - id: ai-outline-generation
+    label: AI Outline Generation
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''AI Outline Generation'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: batch-flow
+    label: Batch Flow
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Batch Flow'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: brand-context
+    label: Brand Context
+    area: product
+    status: candidate
+    evidence:
+    - 'PRODUCT.md: section heading ''Brand Context'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: brand-settings
+    label: Brand Settings
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Brand Settings'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: caption-hashtags-generation
+    label: Caption + Hashtags Generation
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Caption + Hashtags Generation'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: carousel
+    label: Carousel (v2)
+    area: features
+    status: candidate
+    evidence:
+    - 'docs/features/carousel.md: topic document'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: carousel-builder
+    label: Carousel Builder
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Carousel Builder'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: carousel-builder-flow-v2
+    label: Carousel Builder Flow v2
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Carousel Builder Flow v2'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: carousel-content-brief
+    label: Carousel content brief (for Claude / content planning)
+    area: features
+    status: candidate
+    evidence:
+    - 'docs/features/carousel-content-brief.md: topic document'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: character-action-generation
+    label: Character Action Generation
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Character Action Generation'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: character-cutout-library
+    label: Character Cutout Library
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Character Cutout Library'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: character-picker
+    label: Character Picker
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Character Picker'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: code-state
+    label: Code State
+    area: architecture
+    status: candidate
+    evidence:
+    - 'docs/architecture/code-state.md: topic document'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: compose-post
+    label: Compose post
+    area: .
+    status: candidate
+    entry_points:
+    - compose.py::compose_post
+    files:
+    - compose.py
+    evidence:
+    - 'compose.py::compose_post: fan-in 3'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: consistency-lock
+    label: Consistency Lock
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Consistency Lock'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: content-queue
+    label: Content Queue
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Content Queue'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: core-user-flows
+    label: Core User Flows
+    area: product
+    status: candidate
+    evidence:
+    - 'PRODUCT.md: section heading ''Core User Flows'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: design-principles
+    label: Design Principles
+    area: product
+    status: candidate
+    evidence:
+    - 'PRODUCT.md: section heading ''Design Principles'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: export-to-dated-folder
+    label: Export to Dated Folder
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Export to Dated Folder'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: get-account
+    label: Get account
+    area: services
+    status: candidate
+    entry_points:
+    - services/accounts.py::get_account
+    files:
+    - services/accounts.py
+    evidence:
+    - 'services/accounts.py::get_account: fan-in 12'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: get-account-template
+    label: Get account template
+    area: services
+    status: candidate
+    entry_points:
+    - services/accounts_templates.py::get_account_template
+    files:
+    - services/accounts_templates.py
+    evidence:
+    - 'services/accounts_templates.py::get_account_template: fan-in 4'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: get-background
+    label: Get background
+    area: services
+    status: candidate
+    entry_points:
+    - services/library.py::get_background
+    files:
+    - services/library.py
+    evidence:
+    - 'services/library.py::get_background: fan-in 3'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: get-logo
+    label: Get logo
+    area: services
+    status: candidate
+    entry_points:
+    - services/library.py::get_logo
+    files:
+    - services/library.py
+    evidence:
+    - 'services/library.py::get_logo: fan-in 3'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: html-template-render-engine
+    label: HTML Template Render Engine
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''HTML Template Render Engine'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: import-draft-engine
+    label: Import → Draft Engine
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Import → Draft Engine'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: job-persistence-9-16-export
+    label: Job Persistence & 9:16 Export
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Job Persistence & 9:16 Export'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: legacy-carousel-removal
+    label: Legacy Carousel Removal
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Legacy Carousel Removal'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: multi-ratio-rendering
+    label: Multi-Ratio Rendering
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Multi-Ratio Rendering'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: per-account-asset-tree
+    label: Per-Account Asset Tree
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Per-Account Asset Tree'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: per-slide-text-carousel-arc
+    label: Per-Slide Text & Carousel Arc
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Per-Slide Text & Carousel Arc'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: persist-job
+    label: Persist job
+    area: services
+    status: candidate
+    entry_points:
+    - services/jobs.py::persist_job
+    files:
+    - services/jobs.py
+    evidence:
+    - 'services/jobs.py::persist_job: fan-in 4'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-accounts-handle
+    label: /accounts/{handle} routes
+    area: /accounts/{handle}
+    status: candidate
+    entry_points:
+    - GET /accounts/{handle}/bound/backgrounds
+    - GET /accounts/{handle}/bound/characters
+    - GET /accounts/{handle}/bound/logos
+    - PUT /accounts/{handle}/bindings
+    files:
+    - routers/library.py
+    evidence:
+    - 4 routes under /accounts/{handle} in routers/library.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-api-compose
+    label: /api/compose routes
+    area: /api/compose
+    status: candidate
+    entry_points:
+    - POST /api/compose
+    files:
+    - routers/compose.py
+    - server.py
+    evidence:
+    - 2 routes under /api/compose in routers/compose.py, server.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-api-profile
+    label: /api/profile routes
+    area: /api/profile
+    status: candidate
+    entry_points:
+    - GET /api/profile
+    - GET /api/profile/instruction-context
+    - POST /api/profile
+    - POST /api/profile/asset
+    files:
+    - server.py
+    evidence:
+    - 4 routes under /api/profile in server.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-api-templates
+    label: /api/templates routes
+    area: /api/templates
+    status: candidate
+    entry_points:
+    - GET /api/templates
+    - GET /api/templates/{name}
+    - POST /api/templates/{name}/assets
+    - PUT /api/templates/{name}
+    files:
+    - routers/templates.py
+    evidence:
+    - 4 routes under /api/templates in routers/templates.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-background-sets
+    label: /background-sets routes
+    area: /background-sets
+    status: candidate
+    entry_points:
+    - GET /background-sets
+    - POST /background-sets
+    files:
+    - routers/library.py
+    evidence:
+    - 2 routes under /background-sets in routers/library.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-background-sets-set-id
+    label: /background-sets/{set_id} routes
+    area: /background-sets/{set_id}
+    status: candidate
+    entry_points:
+    - GET /background-sets/{set_id}
+    - PUT /background-sets/{set_id}
+    files:
+    - routers/library.py
+    evidence:
+    - 2 routes under /background-sets/{set_id} in routers/library.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-backgrounds
+    label: /backgrounds routes
+    area: /backgrounds
+    status: candidate
+    entry_points:
+    - GET /backgrounds
+    - POST /backgrounds
+    files:
+    - routers/library.py
+    evidence:
+    - 2 routes under /backgrounds in routers/library.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-backgrounds-bg-id
+    label: /backgrounds/{bg_id} routes
+    area: /backgrounds/{bg_id}
+    status: candidate
+    entry_points:
+    - DELETE /backgrounds/{bg_id}
+    - GET /backgrounds/{bg_id}/prompt
+    - POST /backgrounds/{bg_id}/variations
+    files:
+    - routers/library.py
+    evidence:
+    - 3 routes under /backgrounds/{bg_id} in routers/library.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-backgrounds-jobs
+    label: /backgrounds/jobs routes
+    area: /backgrounds/jobs
+    status: candidate
+    entry_points:
+    - GET /backgrounds/jobs
+    - GET /backgrounds/jobs/{job_id}
+    files:
+    - routers/library.py
+    evidence:
+    - 2 routes under /backgrounds/jobs in routers/library.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-batch-id-jobs
+    label: /{batch_id}/jobs routes
+    area: /{batch_id}/jobs
+    status: candidate
+    entry_points:
+    - DELETE /{batch_id}/jobs/{job_id}
+    - POST /{batch_id}/jobs
+    files:
+    - routers/batch.py
+    evidence:
+    - 2 routes under /{batch_id}/jobs in routers/batch.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-batch-id-order
+    label: /{batch_id}/order routes
+    area: /{batch_id}/order
+    status: candidate
+    entry_points:
+    - POST /{batch_id}/order
+    - PUT /{batch_id}/order
+    files:
+    - routers/batch.py
+    evidence:
+    - 2 routes under /{batch_id}/order in routers/batch.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-characters
+    label: /characters routes
+    area: /characters
+    status: candidate
+    entry_points:
+    - GET /characters
+    - POST /characters
+    files:
+    - routers/library.py
+    evidence:
+    - 2 routes under /characters in routers/library.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-characters-character-id
+    label: /characters/{character_id} routes
+    area: /characters/{character_id}
+    status: candidate
+    entry_points:
+    - GET /characters/{character_id}
+    - GET /characters/{character_id}/{subdir}/{path:path}
+    - PUT /characters/{character_id}
+    files:
+    - routers/library.py
+    evidence:
+    - 3 routes under /characters/{character_id} in routers/library.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-flows
+    label: /flows routes
+    area: /flows
+    status: candidate
+    entry_points:
+    - GET /flows
+    - POST /flows
+    files:
+    - routers/slides.py
+    - routers/v2flows.py
+    evidence:
+    - 3 routes under /flows in routers/slides.py, routers/v2flows.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-flows-flow-id
+    label: /flows/{flow_id} routes
+    area: /flows/{flow_id}
+    status: candidate
+    entry_points:
+    - DELETE /flows/{flow_id}
+    - DELETE /flows/{flow_id}/performance
+    - DELETE /flows/{flow_id}/slides/{slide_index}
+    - DELETE /flows/{flow_id}/slides/{slide_index}/background
+    - DELETE /flows/{flow_id}/slides/{slide_index}/character
+    - DELETE /flows/{flow_id}/slides/{slide_index}/images/{slot_key}
+    - DELETE /flows/{flow_id}/slides/{slide_index}/logo
+    - GET /flows/{flow_id}
+    - GET /flows/{flow_id}/slides/{slide_index}/images/{slot_key}
+    - GET /flows/{flow_id}/slides/{slide_index}/preview
+    - GET /flows/{flow_id}/slides/{slide_index}/slots
+    - PATCH /flows/{flow_id}/status
+    - POST /flows/{flow_id}/caption
+    - POST /flows/{flow_id}/export
+    - POST /flows/{flow_id}/slides
+    - POST /flows/{flow_id}/slides/{slide_index}/images/{slot_key}
+    - PUT /flows/{flow_id}/caption
+    - PUT /flows/{flow_id}/performance
+    - PUT /flows/{flow_id}/slides/reorder
+    - PUT /flows/{flow_id}/slides/{slide_index}/background
+    - PUT /flows/{flow_id}/slides/{slide_index}/character
+    - PUT /flows/{flow_id}/slides/{slide_index}/layout
+    - PUT /flows/{flow_id}/slides/{slide_index}/logo
+    - PUT /flows/{flow_id}/slides/{slide_index}/text-on-dark
+    - PUT /flows/{flow_id}/slides/{slide_index}/texts
+    files:
+    - routers/slides.py
+    - routers/v2flows.py
+    evidence:
+    - 31 routes under /flows/{flow_id} in routers/slides.py, routers/v2flows.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-handle
+    label: /{handle} routes
+    area: /{handle}
+    status: candidate
+    entry_points:
+    - GET /{handle}
+    - PUT /{handle}
+    files:
+    - routers/accounts.py
+    evidence:
+    - 2 routes under /{handle} in routers/accounts.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-handle-backgrounds
+    label: /{handle}/backgrounds routes
+    area: /{handle}/backgrounds
+    status: candidate
+    entry_points:
+    - DELETE /{handle}/backgrounds/{bg_id}
+    - GET /{handle}/backgrounds
+    - GET /{handle}/backgrounds/{filename}
+    - POST /{handle}/backgrounds
+    files:
+    - routers/accounts.py
+    evidence:
+    - 4 routes under /{handle}/backgrounds in routers/accounts.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-handle-brand
+    label: /{handle}/brand routes
+    area: /{handle}/brand
+    status: candidate
+    entry_points:
+    - GET /{handle}/brand
+    - GET /{handle}/brand/{filename}
+    files:
+    - routers/accounts.py
+    evidence:
+    - 2 routes under /{handle}/brand in routers/accounts.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-handle-characters
+    label: /{handle}/characters routes
+    area: /{handle}/characters
+    status: candidate
+    entry_points:
+    - DELETE /{handle}/characters/cutouts/{cutout_id}
+    - GET /{handle}/characters/cutouts
+    - GET /{handle}/characters/jobs
+    - GET /{handle}/characters/jobs/{job_id}
+    - GET /{handle}/characters/magnific
+    - GET /{handle}/characters/raw
+    - GET /{handle}/characters/{subdir}/{path:path}
+    - PATCH /{handle}/characters/raw/{raw_id}
+    - POST /{handle}/characters/cutout
+    - POST /{handle}/characters/generate
+    - POST /{handle}/characters/magnific/import
+    files:
+    - routers/accounts.py
+    - routers/characters.py
+    evidence:
+    - 11 routes under /{handle}/characters in routers/accounts.py, routers/characters.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-handle-templates
+    label: /{handle}/templates routes
+    area: /{handle}/templates
+    status: candidate
+    entry_points:
+    - GET /{handle}/templates
+    - GET /{handle}/templates/{layout}
+    - POST /{handle}/templates
+    - PUT /{handle}/templates/{layout}
+    files:
+    - routers/accounts.py
+    evidence:
+    - 4 routes under /{handle}/templates in routers/accounts.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-logo-sets
+    label: /logo-sets routes
+    area: /logo-sets
+    status: candidate
+    entry_points:
+    - GET /logo-sets
+    - POST /logo-sets
+    files:
+    - routers/library.py
+    evidence:
+    - 2 routes under /logo-sets in routers/library.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-logo-sets-set-id
+    label: /logo-sets/{set_id} routes
+    area: /logo-sets/{set_id}
+    status: candidate
+    entry_points:
+    - GET /logo-sets/{set_id}
+    - PUT /logo-sets/{set_id}
+    files:
+    - routers/library.py
+    evidence:
+    - 2 routes under /logo-sets/{set_id} in routers/library.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-logos
+    label: /logos routes
+    area: /logos
+    status: candidate
+    entry_points:
+    - GET /logos
+    - POST /logos
+    files:
+    - routers/library.py
+    evidence:
+    - 2 routes under /logos in routers/library.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-logos-jobs
+    label: /logos/jobs routes
+    area: /logos/jobs
+    status: candidate
+    entry_points:
+    - GET /logos/jobs
+    - GET /logos/jobs/{job_id}
+    files:
+    - routers/library.py
+    evidence:
+    - 2 routes under /logos/jobs in routers/library.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-logos-logo-id
+    label: /logos/{logo_id} routes
+    area: /logos/{logo_id}
+    status: candidate
+    entry_points:
+    - DELETE /logos/{logo_id}
+    - GET /logos/{logo_id}/prompt
+    - POST /logos/{logo_id}/variations
+    files:
+    - routers/library.py
+    evidence:
+    - 3 routes under /logos/{logo_id} in routers/library.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-run-batch-id
+    label: /run/{batch_id} routes
+    area: /run/{batch_id}
+    status: candidate
+    entry_points:
+    - GET /run/{batch_id}
+    - POST /run/{batch_id}/order
+    files:
+    - routers/batch.py
+    evidence:
+    - 2 routes under /run/{batch_id} in routers/batch.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-start
+    label: /start routes
+    area: /start
+    status: candidate
+    entry_points:
+    - POST /start
+    files:
+    - routers/magnific_auth.py
+    - routers/reel.py
+    evidence:
+    - 2 routes under /start in routers/magnific_auth.py, routers/reel.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: run-op
+    label: Run op
+    area: .
+    status: candidate
+    entry_points:
+    - magnific_client.py::run_op
+    files:
+    - magnific_client.py
+    evidence:
+    - 'magnific_client.py::run_op: fan-in 3'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: single-image-post-mode
+    label: Single-Image Post Mode
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Single-Image Post Mode'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: slide-compositing
+    label: Slide Compositing
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Slide Compositing'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: slide-text-editing
+    label: Slide Text Editing
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Slide Text Editing'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: stat-data-layout-with-chart-slot
+    label: Stat / Data Layout with Chart Slot
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Stat / Data Layout with Chart Slot'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: target-user
+    label: Target User
+    area: product
+    status: candidate
+    evidence:
+    - 'PRODUCT.md: section heading ''Target User'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: template-config-system
+    label: Template Config System
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Template Config System'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: template-pack-v1
+    label: Template Pack v1
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Template Pack v1'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: text-to-image-slide-backgrounds
+    label: Text-to-Image Slide Backgrounds
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Text-to-Image Slide Backgrounds'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: thai-brand-fonts
+    label: Thai Brand Fonts
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Thai Brand Fonts'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: visual-sourcing
+    label: Visual Sourcing
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Visual Sourcing'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: what-asset-studio-is
+    label: What asset-studio Is
+    area: product
+    status: candidate
+    evidence:
+    - 'PRODUCT.md: section heading ''What asset-studio Is'''
+    created: '2026-12-03'
+    updated: '2026-12-03'

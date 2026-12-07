@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 from extractors.base import Adapter
-from extractors.profile import _SKIP_DIRS
+from extractors.profile import _SKIP_DIRS, is_skipped_dir
 
 _HTTP_METHODS = {"get", "post", "put", "delete", "patch", "options", "head"}
 _LLM_PACKAGES = {"anthropic", "openai", "groq", "cerebras"}
@@ -44,9 +44,25 @@ def _dotted_call(call, parts):
     return ".".join([inner] + list(reversed(parts)))
 
 
+def _jsonable(v):
+    """Make a literal JSON-safe: sets sorted, tuples/bytes/keys stringified."""
+    if isinstance(v, dict):
+        return {k if isinstance(k, str) else str(k): _jsonable(x)
+                for k, x in v.items()}
+    if isinstance(v, (set, frozenset)):
+        return sorted((_jsonable(x) for x in v), key=repr)
+    if isinstance(v, (list, tuple)):
+        return [_jsonable(x) for x in v]
+    if isinstance(v, bytes):
+        return v.decode("utf-8", "replace")
+    if isinstance(v, complex):
+        return str(v)
+    return v
+
+
 def _literal(node):
     try:
-        return ast.literal_eval(node)
+        return _jsonable(ast.literal_eval(node))
     except Exception:
         return None
 
@@ -66,7 +82,7 @@ class PythonAdapter(Adapter):
     @staticmethod
     def _files(repo):
         for root, dirs, files in os.walk(repo):
-            dirs[:] = sorted(d for d in dirs if d not in _SKIP_DIRS)
+            dirs[:] = sorted(d for d in dirs if not is_skipped_dir(d))
             for f in sorted(files):
                 if f.endswith(".py"):
                     yield Path(root) / f

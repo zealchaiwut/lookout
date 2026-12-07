@@ -1,0 +1,1825 @@
+features:
+  - id: 0-content
+    label: Commander Architecture
+    area: architecture
+    status: candidate
+    evidence:
+    - 'docs/architecture/0_content.md: topic document'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: 1-state-and-source-of-truth
+    label: 1. State & source-of-truth model
+    area: architecture
+    status: candidate
+    evidence:
+    - 'docs/architecture/1_state-and-source-of-truth.md: topic document'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: 10-devops
+    label: 10. DevOps process
+    area: architecture
+    status: candidate
+    evidence:
+    - 'docs/architecture/10_devops.md: topic document'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: 11-remote-work
+    label: 11. Remote work
+    area: architecture
+    status: candidate
+    evidence:
+    - 'docs/architecture/11_remote-work.md: topic document'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: 12-security-and-secrets
+    label: 12. Security & secrets
+    area: architecture
+    status: candidate
+    evidence:
+    - 'docs/architecture/12_security-and-secrets.md: topic document'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: 13-observability-and-cost
+    label: 13. Observability & cost
+    area: architecture
+    status: candidate
+    evidence:
+    - 'docs/architecture/13_observability-and-cost.md: topic document'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: 14-roadmap-and-sequencing
+    label: 14. Roadmap & sequencing
+    area: architecture
+    status: candidate
+    evidence:
+    - 'docs/architecture/14_roadmap-and-sequencing.md: topic document'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: 2-3a-frontend-module-boundaries
+    label: 2.3a
+    area: architecture
+    status: candidate
+    evidence:
+    - 'docs/architecture/2.3a-frontend-module-boundaries.md: topic document'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: 2-3b-project-html-extraction-plan
+    label: 'project.html inline JS extraction plan (issue #2412)'
+    area: architecture
+    status: candidate
+    evidence:
+    - 'docs/architecture/2.3b-project-html-extraction-plan.md: topic document'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: 2-app-dashboard-architecture
+    label: 2. App / Dashboard architecture
+    area: architecture
+    status: candidate
+    evidence:
+    - 'docs/architecture/2_app-dashboard-architecture.md: topic document'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: 3-sprint-flow
+    label: 3. Sprint flow (work flow)
+    area: architecture
+    status: candidate
+    evidence:
+    - 'docs/architecture/3_sprint-flow.md: topic document'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: 4-agents
+    label: 4. Agents
+    area: architecture
+    status: candidate
+    evidence:
+    - 'docs/architecture/4_agents.md: topic document'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: 5-concurrency-and-locking
+    label: 5. Concurrency & locking
+    area: architecture
+    status: candidate
+    evidence:
+    - 'docs/architecture/5_concurrency-and-locking.md: topic document'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: 6-failure-and-recovery
+    label: 6. Failure & recovery semantics
+    area: architecture
+    status: candidate
+    evidence:
+    - 'docs/architecture/6_failure-and-recovery.md: topic document'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: 7-git-branch-strategy
+    label: 7. Git / branch strategy
+    area: architecture
+    status: candidate
+    evidence:
+    - 'docs/architecture/7_git-branch-strategy.md: topic document'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: 8-database-and-local-env
+    label: 8. Database, connection & local env/files
+    area: architecture
+    status: candidate
+    evidence:
+    - 'docs/architecture/8_database-and-local-env.md: topic document'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: 9-multiple-projects
+    label: 9. Multiple projects
+    area: architecture
+    status: candidate
+    evidence:
+    - 'docs/architecture/9_multiple-projects.md: topic document'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: activity-log-linking
+    label: Activity log linking
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Activity log linking'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: add-comment
+    label: Add comment
+    area: apps/dashboard
+    status: candidate
+    entry_points:
+    - apps/dashboard/github_client.py::add_comment
+    files:
+    - apps/dashboard/github_client.py
+    evidence:
+    - 'apps/dashboard/github_client.py::add_comment: fan-in 4'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: agent-cli-selection
+    label: Agent CLI selection
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Agent CLI selection'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: agent-env
+    label: Agent env
+    area: services/sprint_manager
+    status: candidate
+    entry_points:
+    - services/sprint_manager/agent_cli.py::agent_env
+    files:
+    - services/sprint_manager/agent_cli.py
+    evidence:
+    - 'services/sprint_manager/agent_cli.py::agent_env: fan-in 9'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: agent-guide
+    label: Agent guide
+    area: /api/agent-guide
+    status: candidate
+    entry_points:
+    - apps/dashboard/routers/agent_guide.py::get_agent_guide
+    files:
+    - apps/dashboard/routers/agent_guide.py
+    - apps/dashboard/routers/agent_guide_service.py
+    evidence:
+    - 'module cluster agent_guide_*: apps/dashboard/routers/agent_guide.py, apps/dashboard/routers/agent_guide_service.py'
+    - 'apps/dashboard/routers/agent_guide_service.py::load_guide: fan-in 1'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: agent-model
+    label: Agent model
+    area: services/sprint_manager
+    status: candidate
+    entry_points:
+    - services/sprint_manager/agent_cli.py::agent_model
+    files:
+    - services/sprint_manager/agent_cli.py
+    evidence:
+    - 'services/sprint_manager/agent_cli.py::agent_model: fan-in 9'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: agent-runs-for-issue
+    label: Agent runs for issue
+    area: apps/dashboard
+    status: candidate
+    entry_points:
+    - apps/dashboard/db.py::agent_runs_for_issue
+    files:
+    - apps/dashboard/db.py
+    evidence:
+    - 'apps/dashboard/db.py::agent_runs_for_issue: fan-in 3'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: agent-skills
+    label: Agent skills
+    area: features
+    status: candidate
+    evidence:
+    - 'docs/features/agent-skills.md: topic document'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: analytics-tab
+    label: Analytics tab
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Analytics tab'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: api
+    label: API Reference
+    area: features
+    status: candidate
+    evidence:
+    - 'docs/features/api.md: topic document'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: api-readme
+    label: API
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''API'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: approve-issue
+    label: Approve issue
+    area: apps/dashboard
+    status: candidate
+    entry_points:
+    - apps/dashboard/github_client.py::approve_issue
+    files:
+    - apps/dashboard/github_client.py
+    evidence:
+    - 'apps/dashboard/github_client.py::approve_issue: fan-in 4'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: assign-sprint-by-label
+    label: Assign sprint by label
+    area: apps/dashboard
+    status: candidate
+    entry_points:
+    - apps/dashboard/github_client.py::assign_sprint_by_label
+    files:
+    - apps/dashboard/github_client.py
+    evidence:
+    - 'apps/dashboard/github_client.py::assign_sprint_by_label: fan-in 3'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: backfill-sprint
+    label: Backfill sprint
+    area: scripts/archive
+    status: candidate
+    files:
+    - scripts/archive/backfill_sprint_project.py
+    - scripts/archive/backfill_sprint_summary_label.py
+    evidence:
+    - 'module cluster backfill_sprint_*: scripts/archive/backfill_sprint_project.py,
+      scripts/archive/backfill_sprint_summary_label.py'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: boundaries
+    label: Architecture Boundary Contract
+    area: architecture
+    status: candidate
+    evidence:
+    - 'docs/architecture/boundaries.md: topic document'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: broadcast
+    label: Broadcast
+    area: apps/dashboard/routers
+    status: candidate
+    entry_points:
+    - apps/dashboard/routers/logs_service.py::broadcast
+    files:
+    - apps/dashboard/routers/logs_service.py
+    evidence:
+    - 'apps/dashboard/routers/logs_service.py::broadcast: fan-in 4'
+    - 'docs/architecture/1_state-and-source-of-truth.md: mentions broadcast'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: build-effective-response
+    label: Build effective response
+    area: services/sprint_manager
+    status: candidate
+    entry_points:
+    - services/sprint_manager/settings_schema.py::build_effective_response
+    files:
+    - services/sprint_manager/settings_schema.py
+    evidence:
+    - 'services/sprint_manager/settings_schema.py::build_effective_response: fan-in
+      7'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: calibration-cache
+    label: Calibration cache
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Calibration cache'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: canonical-lifecycle
+    label: Canonical lifecycle
+    area: apps/dashboard
+    status: candidate
+    entry_points:
+    - apps/dashboard/db.py::canonical_lifecycle
+    files:
+    - apps/dashboard/db.py
+    evidence:
+    - 'apps/dashboard/db.py::canonical_lifecycle: fan-in 10'
+    - 'docs/features/sprint-manager.md: mentions canonical_lifecycle'
+    - 'docs/architecture/sprint-lifecycle.md: mentions canonical_lifecycle'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: check-deploy-readiness
+    label: Check deploy readiness
+    area: services/sprint_manager
+    status: candidate
+    entry_points:
+    - services/sprint_manager/deploy_actions.py::check_deploy_readiness
+    files:
+    - services/sprint_manager/deploy_actions.py
+    evidence:
+    - 'services/sprint_manager/deploy_actions.py::check_deploy_readiness: fan-in 3'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: check-no
+    label: Check no
+    area: scripts
+    status: candidate
+    files:
+    - scripts/check_no_live_http_in_tests.py
+    - scripts/check_no_source_text_asserts_in_tests.py
+    evidence:
+    - 'module cluster check_no_*: scripts/check_no_live_http_in_tests.py, scripts/check_no_source_text_asserts_in_tests.py'
+    - 'docs/features/sprint-manager.md: mentions check_no'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: check-restart-readiness
+    label: Check restart readiness
+    area: services/sprint_manager
+    status: candidate
+    entry_points:
+    - services/sprint_manager/deploy_actions.py::check_restart_readiness
+    files:
+    - services/sprint_manager/deploy_actions.py
+    evidence:
+    - 'services/sprint_manager/deploy_actions.py::check_restart_readiness: fan-in 3'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: check-start-readiness
+    label: Check start readiness
+    area: services/sprint_manager
+    status: candidate
+    entry_points:
+    - services/sprint_manager/deploy_actions.py::check_start_readiness
+    files:
+    - services/sprint_manager/deploy_actions.py
+    evidence:
+    - 'services/sprint_manager/deploy_actions.py::check_start_readiness: fan-in 3'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: check-stop-readiness
+    label: Check stop readiness
+    area: services/sprint_manager
+    status: candidate
+    entry_points:
+    - services/sprint_manager/deploy_actions.py::check_stop_readiness
+    files:
+    - services/sprint_manager/deploy_actions.py
+    evidence:
+    - 'services/sprint_manager/deploy_actions.py::check_stop_readiness: fan-in 3'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: classify-issue
+    label: Classify issue
+    area: apps/dashboard
+    status: candidate
+    entry_points:
+    - apps/dashboard/github_client.py::classify_issue
+    files:
+    - apps/dashboard/github_client.py
+    evidence:
+    - 'apps/dashboard/github_client.py::classify_issue: fan-in 7'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: claude-bin
+    label: Claude bin
+    area: services/sprint_manager
+    status: candidate
+    entry_points:
+    - services/sprint_manager/agent_cli.py::claude_bin
+    files:
+    - services/sprint_manager/agent_cli.py
+    evidence:
+    - 'services/sprint_manager/agent_cli.py::claude_bin: fan-in 10'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: close-issue
+    label: Close issue
+    area: apps/dashboard
+    status: candidate
+    entry_points:
+    - apps/dashboard/github_client.py::close_issue
+    files:
+    - apps/dashboard/github_client.py
+    evidence:
+    - 'apps/dashboard/github_client.py::close_issue: fan-in 3'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: code-state
+    label: Code State
+    area: architecture
+    status: candidate
+    evidence:
+    - 'docs/architecture/code-state.md: topic document'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: coder-backends
+    label: Coder backends (Claude Code vs Cline)
+    area: features
+    status: candidate
+    evidence:
+    - 'docs/features/coder-backends.md: topic document'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: collection-failed
+    label: Collection failed
+    area: services/sprint_manager
+    status: candidate
+    entry_points:
+    - services/sprint_manager/merge_baseline.py::collection_failed
+    files:
+    - services/sprint_manager/merge_baseline.py
+    evidence:
+    - 'services/sprint_manager/merge_baseline.py::collection_failed: fan-in 3'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: concurrent-multi-coder-dispatch
+    label: Concurrent multi-coder dispatch
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Concurrent multi-coder dispatch'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: cost-tab
+    label: Cost tab
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Cost tab'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: cross-run-log-search
+    label: Cross-run log search
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Cross-run log search'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: daily-brief
+    label: Daily Brief
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Daily Brief'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: dashboard
+    label: Dashboard
+    area: features
+    status: candidate
+    evidence:
+    - 'docs/features/dashboard.md: topic document'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: dashboard-readme
+    label: Dashboard
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Dashboard'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: definition-of-ready
+    label: Definition of Ready
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Definition of Ready'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: deploy-tab
+    label: Deploy tab
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Deploy tab'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: design-principles
+    label: Design principles
+    area: product
+    status: candidate
+    evidence:
+    - 'PRODUCT.md: section heading ''Design principles'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: dev-report
+    label: Dev report
+    area: /api/dev-report
+    status: candidate
+    entry_points:
+    - apps/dashboard/routers/dev_report.py::get_dev_report
+    files:
+    - apps/dashboard/routers/dev_report.py
+    - apps/dashboard/routers/dev_report_service.py
+    evidence:
+    - 'module cluster dev_report_*: apps/dashboard/routers/dev_report.py, apps/dashboard/routers/dev_report_service.py'
+    - 'docs/features/api.md: mentions dev_report'
+    - 'apps/dashboard/routers/dev_report_service.py::_bkk_today: fan-in 1'
+    - 'apps/dashboard/routers/dev_report_service.py::assemble_and_store: fan-in 1'
+    - 'apps/dashboard/routers/dev_report_service.py::get_dev_report_artifact: fan-in
+      1'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: discover-commander-dir
+    label: Discover commander dir
+    area: services/sprint_manager
+    status: candidate
+    entry_points:
+    - services/sprint_manager/commander_paths.py::discover_commander_dir
+    files:
+    - services/sprint_manager/commander_paths.py
+    evidence:
+    - 'services/sprint_manager/commander_paths.py::discover_commander_dir: fan-in 4'
+    - 'docs/architecture/8_database-and-local-env.md: mentions discover_commander_dir'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: editable-env-paths
+    label: Editable env paths
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Editable env paths'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: enrich-local-working-dirs
+    label: Enrich local working dirs
+    area: services/sprint_manager
+    status: candidate
+    entry_points:
+    - services/sprint_manager/deploy_config_schema.py::enrich_local_working_dirs
+    files:
+    - services/sprint_manager/deploy_config_schema.py
+    evidence:
+    - 'services/sprint_manager/deploy_config_schema.py::enrich_local_working_dirs: fan-in
+      3'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: enrichment-from-db-row
+    label: Enrichment from db row
+    area: apps/dashboard/routers
+    status: candidate
+    entry_points:
+    - apps/dashboard/routers/sprint_artifact_service.py::enrichment_from_db_row
+    files:
+    - apps/dashboard/routers/sprint_artifact_service.py
+    evidence:
+    - 'apps/dashboard/routers/sprint_artifact_service.py::enrichment_from_db_row: fan-in
+      3'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: env-var-editor
+    label: Env-var editor
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Env-var editor'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: estimation-lifecycle
+    label: Estimation Lifecycle
+    area: features
+    status: candidate
+    evidence:
+    - 'docs/features/estimation-lifecycle.md: topic document'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: explicit-non-goals
+    label: Explicit non-goals
+    area: product
+    status: candidate
+    evidence:
+    - 'PRODUCT.md: section heading ''Explicit non-goals'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: finish-progress
+    label: Finish progress
+    area: /api/projects
+    status: candidate
+    entry_points:
+    - apps/dashboard/routers/finish_progress.py::finish_sprint_stream
+    - apps/dashboard/routers/finish_progress.py::finish_sprint_stream_flat
+    - apps/dashboard/routers/finish_progress.py::start_finish_sprint_bg
+    - apps/dashboard/routers/finish_progress.py::start_finish_sprint_bg_flat
+    files:
+    - apps/dashboard/routers/finish_progress.py
+    - apps/dashboard/routers/finish_progress_service.py
+    evidence:
+    - 'module cluster finish_progress_*: apps/dashboard/routers/finish_progress.py,
+      apps/dashboard/routers/finish_progress_service.py'
+    - 'docs/architecture/open-questions-2026-07-02.md: mentions finish_progress'
+    - 'apps/dashboard/routers/finish_progress_service.py::_server: fan-in 1'
+    - 'apps/dashboard/routers/finish_progress_service.py::get_snapshot: fan-in 1'
+    - 'apps/dashboard/routers/finish_progress_service.py::is_running: fan-in 1'
+    - 'apps/dashboard/routers/finish_progress_service.py::job_key: fan-in 1'
+    - 'apps/dashboard/routers/finish_progress_service.py::subscribe: fan-in 1'
+    - 'apps/dashboard/routers/finish_progress_service.py::unsubscribe: fan-in 1'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: frontend-map
+    label: Frontend Map
+    area: architecture
+    status: candidate
+    evidence:
+    - 'docs/architecture/frontend-map.md: topic document'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: get-conn
+    label: Get conn
+    area: apps/dashboard
+    status: candidate
+    entry_points:
+    - apps/dashboard/db.py::get_conn
+    files:
+    - apps/dashboard/db.py
+    evidence:
+    - 'apps/dashboard/db.py::get_conn: fan-in 12'
+    - 'docs/architecture/8_database-and-local-env.md: mentions get_conn'
+    - 'docs/architecture/open-questions-2026-07-02.md: mentions get_conn'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: get-issue
+    label: Get issue
+    area: apps/dashboard
+    status: candidate
+    entry_points:
+    - apps/dashboard/github_client.py::get_issue
+    files:
+    - apps/dashboard/github_client.py
+    evidence:
+    - 'apps/dashboard/github_client.py::get_issue: fan-in 6'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: get-mirrored-issues
+    label: Get mirrored issues
+    area: apps/dashboard
+    status: candidate
+    entry_points:
+    - apps/dashboard/db.py::get_mirrored_issues
+    files:
+    - apps/dashboard/db.py
+    evidence:
+    - 'apps/dashboard/db.py::get_mirrored_issues: fan-in 10'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: get-repo-for-operation
+    label: Get repo for operation
+    area: apps/dashboard
+    status: candidate
+    entry_points:
+    - apps/dashboard/github_client.py::get_repo_for_operation
+    files:
+    - apps/dashboard/github_client.py
+    evidence:
+    - 'apps/dashboard/github_client.py::get_repo_for_operation: fan-in 10'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: get-setting
+    label: Get setting
+    area: services/sprint_manager
+    status: candidate
+    entry_points:
+    - services/sprint_manager/settings_repo.py::get_setting
+    files:
+    - services/sprint_manager/settings_repo.py
+    evidence:
+    - 'services/sprint_manager/settings_repo.py::get_setting: fan-in 11'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: get-setting-scoped
+    label: Get setting scoped
+    area: services/sprint_manager
+    status: candidate
+    entry_points:
+    - services/sprint_manager/settings_repo.py::get_setting_scoped
+    files:
+    - services/sprint_manager/settings_repo.py
+    evidence:
+    - 'services/sprint_manager/settings_repo.py::get_setting_scoped: fan-in 6'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: get-sprint
+    label: Get sprint
+    area: apps/dashboard
+    status: candidate
+    entry_points:
+    - apps/dashboard/db.py::get_sprint
+    files:
+    - apps/dashboard/db.py
+    evidence:
+    - 'apps/dashboard/db.py::get_sprint: fan-in 9'
+    - 'docs/architecture/sprint-lifecycle.md: mentions get_sprint'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: global-settings-screen
+    label: Global Settings screen
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Global Settings screen'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: hung-agent-redispatch
+    label: Hung agent redispatch
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Hung agent redispatch'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: impeccable-design-wiring
+    label: Impeccable design wiring
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Impeccable design wiring'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: invalidate
+    label: Invalidate
+    area: apps/dashboard
+    status: candidate
+    entry_points:
+    - apps/dashboard/github_client.py::invalidate
+    files:
+    - apps/dashboard/github_client.py
+    evidence:
+    - 'apps/dashboard/github_client.py::invalidate: fan-in 6'
+    - 'docs/architecture/1_state-and-source-of-truth.md: mentions invalidate'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: invalidate-board
+    label: Invalidate board
+    area: apps/dashboard/routers
+    status: candidate
+    entry_points:
+    - apps/dashboard/routers/board_cache.py::invalidate_board
+    files:
+    - apps/dashboard/routers/board_cache.py
+    evidence:
+    - 'apps/dashboard/routers/board_cache.py::invalidate_board: fan-in 10'
+    - 'docs/architecture/1_state-and-source-of-truth.md: mentions invalidate_board'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: letter-from-minutes
+    label: Letter from minutes
+    area: services/sprint_manager
+    status: candidate
+    entry_points:
+    - services/sprint_manager/sizing.py::letter_from_minutes
+    files:
+    - services/sprint_manager/sizing.py
+    evidence:
+    - 'services/sprint_manager/sizing.py::letter_from_minutes: fan-in 3'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: list-all-open-issues
+    label: List all open issues
+    area: apps/dashboard
+    status: candidate
+    entry_points:
+    - apps/dashboard/github_client.py::list_all_open_issues
+    files:
+    - apps/dashboard/github_client.py
+    evidence:
+    - 'apps/dashboard/github_client.py::list_all_open_issues: fan-in 3'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: list-dispatch-runs
+    label: List dispatch runs
+    area: services/sprint_manager
+    status: candidate
+    entry_points:
+    - services/sprint_manager/dispatch_runner.py::list_dispatch_runs
+    files:
+    - services/sprint_manager/dispatch_runner.py
+    evidence:
+    - 'services/sprint_manager/dispatch_runner.py::list_dispatch_runs: fan-in 4'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: list-merged-sprint-branches
+    label: List merged sprint branches
+    area: apps/dashboard
+    status: candidate
+    entry_points:
+    - apps/dashboard/github_client.py::list_merged_sprint_branches
+    files:
+    - apps/dashboard/github_client.py
+    evidence:
+    - 'apps/dashboard/github_client.py::list_merged_sprint_branches: fan-in 3'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: list-open-issues-with-body
+    label: List open issues with body
+    area: apps/dashboard
+    status: candidate
+    entry_points:
+    - apps/dashboard/github_client.py::list_open_issues_with_body
+    files:
+    - apps/dashboard/github_client.py
+    evidence:
+    - 'apps/dashboard/github_client.py::list_open_issues_with_body: fan-in 13'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: list-sprints
+    label: List sprints
+    area: apps/dashboard
+    status: candidate
+    entry_points:
+    - apps/dashboard/github_client.py::list_sprints
+    files:
+    - apps/dashboard/github_client.py
+    evidence:
+    - 'apps/dashboard/github_client.py::list_sprints: fan-in 5'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: list-sprints-lifecycle
+    label: List sprints lifecycle
+    area: apps/dashboard
+    status: candidate
+    entry_points:
+    - apps/dashboard/db.py::list_sprints_lifecycle
+    files:
+    - apps/dashboard/db.py
+    evidence:
+    - 'apps/dashboard/db.py::list_sprints_lifecycle: fan-in 8'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: list-summary-issues
+    label: List summary issues
+    area: apps/dashboard
+    status: candidate
+    entry_points:
+    - apps/dashboard/github_client.py::list_summary_issues
+    files:
+    - apps/dashboard/github_client.py
+    evidence:
+    - 'apps/dashboard/github_client.py::list_summary_issues: fan-in 3'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: live-browser-uat
+    label: Live Browser UAT
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Live Browser UAT'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: load-state-file
+    label: Load state file
+    area: apps/dashboard/routers
+    status: candidate
+    entry_points:
+    - apps/dashboard/routers/sprint_artifact_service.py::load_state_file
+    files:
+    - apps/dashboard/routers/sprint_artifact_service.py
+    evidence:
+    - 'apps/dashboard/routers/sprint_artifact_service.py::load_state_file: fan-in 4'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: log-search
+    label: Log search
+    area: /search
+    status: candidate
+    entry_points:
+    - apps/dashboard/routers/log_search.py::get_logs_search
+    - apps/dashboard/routers/log_search.py::get_logs_ticket_stats
+    files:
+    - apps/dashboard/routers/log_search.py
+    - apps/dashboard/routers/log_search_service.py
+    evidence:
+    - 'module cluster log_search_*: apps/dashboard/routers/log_search.py, apps/dashboard/routers/log_search_service.py'
+    - 'docs/architecture/2_app-dashboard-architecture.md: mentions log_search'
+    - 'docs/architecture/boundaries.md: mentions log_search'
+    - 'apps/dashboard/routers/log_search_service.py::search_logs: fan-in 1'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: logs-tab-ticket-strip
+    label: Logs-tab ticket strip
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Logs-tab ticket strip'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: merge-seed
+    label: Merge seed
+    area: services/sprint_manager
+    status: candidate
+    entry_points:
+    - services/sprint_manager/deploy_config_schema.py::merge_seed
+    files:
+    - services/sprint_manager/deploy_config_schema.py
+    evidence:
+    - 'services/sprint_manager/deploy_config_schema.py::merge_seed: fan-in 3'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: mint-run-id
+    label: Mint run id
+    area: services
+    status: candidate
+    entry_points:
+    - services/run_id.py::mint_run_id
+    files:
+    - services/run_id.py
+    evidence:
+    - 'services/run_id.py::mint_run_id: fan-in 4'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: minutes-from-letter
+    label: Minutes from letter
+    area: services/sprint_manager
+    status: candidate
+    entry_points:
+    - services/sprint_manager/sizing.py::minutes_from_letter
+    files:
+    - services/sprint_manager/sizing.py
+    evidence:
+    - 'services/sprint_manager/sizing.py::minutes_from_letter: fan-in 4'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: model-routing
+    label: Model routing
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Model routing'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: neon-db
+    label: Neon DB
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Neon DB'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: nightly-hermes-dev-report-exporter
+    label: Nightly Hermes dev-report exporter
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Nightly Hermes dev-report exporter'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: open-questions-2026-07-02
+    label: Open Flow Questions
+    area: architecture
+    status: candidate
+    evidence:
+    - 'docs/architecture/open-questions-2026-07-02.md: topic document'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: parse-failed-test-ids
+    label: Parse failed test ids
+    area: services/sprint_manager
+    status: candidate
+    entry_points:
+    - services/sprint_manager/merge_baseline.py::parse_failed_test_ids
+    files:
+    - services/sprint_manager/merge_baseline.py
+    evidence:
+    - 'services/sprint_manager/merge_baseline.py::parse_failed_test_ids: fan-in 3'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: per-area-agents-md
+    label: Per-area AGENTS.md
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Per-area AGENTS.md'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: pipeline-mode
+    label: Pipeline mode
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Pipeline mode'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: project-events-log
+    label: Project events log
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Project events log'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: project-settings-tab
+    label: Project Settings tab
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Project Settings tab'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: record-event
+    label: Record event
+    area: apps/dashboard
+    status: candidate
+    entry_points:
+    - apps/dashboard/db.py::record_event
+    files:
+    - apps/dashboard/db.py
+    evidence:
+    - 'apps/dashboard/db.py::record_event: fan-in 4'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: related-docs
+    label: Related docs
+    area: product
+    status: candidate
+    evidence:
+    - 'PRODUCT.md: section heading ''Related docs'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: repair-sprint
+    label: Repair sprint
+    area: scripts
+    status: candidate
+    files:
+    - scripts/repair_sprint_inbox_from_github.py
+    - scripts/repair_sprint_lineage.py
+    evidence:
+    - 'module cluster repair_sprint_*: scripts/repair_sprint_inbox_from_github.py, scripts/repair_sprint_lineage.py'
+    - 'docs/architecture/sprint-lifecycle.md: mentions repair_sprint'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: repo
+    label: Repo
+    area: apps/dashboard
+    status: candidate
+    entry_points:
+    - apps/dashboard/github_client.py::repo
+    files:
+    - apps/dashboard/github_client.py
+    evidence:
+    - 'apps/dashboard/github_client.py::repo: fan-in 13'
+    - 'docs/features/api.md: mentions repo'
+    - 'docs/features/coder-backends.md: mentions repo'
+    - 'docs/features/dashboard.md: mentions repo'
+    - 'docs/features/sprint-manager.md: mentions repo'
+    - 'docs/architecture/12_security-and-secrets.md: mentions repo'
+    - 'docs/architecture/14_roadmap-and-sequencing.md: mentions repo'
+    - 'docs/architecture/1_state-and-source-of-truth.md: mentions repo'
+    - 'docs/architecture/2_app-dashboard-architecture.md: mentions repo'
+    - 'docs/architecture/5_concurrency-and-locking.md: mentions repo'
+    - 'docs/architecture/boundaries.md: mentions repo'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: resolve-project-path
+    label: Resolve project path
+    area: apps/dashboard
+    status: candidate
+    entry_points:
+    - apps/dashboard/project_resolver.py::resolve_project_path
+    files:
+    - apps/dashboard/project_resolver.py
+    evidence:
+    - 'apps/dashboard/project_resolver.py::resolve_project_path: fan-in 16'
+    - 'docs/features/api.md: mentions resolve_project_path'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: resolve-state-path
+    label: Resolve state path
+    area: apps/dashboard/routers
+    status: candidate
+    entry_points:
+    - apps/dashboard/routers/sprint_artifact_service.py::resolve_state_path
+    files:
+    - apps/dashboard/routers/sprint_artifact_service.py
+    evidence:
+    - 'apps/dashboard/routers/sprint_artifact_service.py::resolve_state_path: fan-in
+      4'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-api-alerts
+    label: /api/alerts routes
+    area: /api/alerts
+    status: candidate
+    entry_points:
+    - GET /api/alerts
+    - POST /api/alerts
+    files:
+    - apps/dashboard/routers/system_misc.py
+    evidence:
+    - 2 routes under /api/alerts in apps/dashboard/routers/system_misc.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-api-backup
+    label: /api/backup routes
+    area: /api/backup
+    status: candidate
+    entry_points:
+    - GET /api/backup/local-status
+    - GET /api/backup/status
+    files:
+    - apps/dashboard/routers/backup.py
+    evidence:
+    - 2 routes under /api/backup in apps/dashboard/routers/backup.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-api-brain
+    label: /api/brain routes
+    area: /api/brain
+    status: candidate
+    entry_points:
+    - GET /api/brain/panels
+    - GET /api/brain/search
+    files:
+    - apps/dashboard/routers/brain.py
+    evidence:
+    - 2 routes under /api/brain in apps/dashboard/routers/brain.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-api-debug
+    label: /api/debug routes
+    area: /api/debug
+    status: candidate
+    entry_points:
+    - GET /api/debug/api-volume
+    - GET /api/debug/sprint-collisions
+    - GET /api/debug/token-usage/by-agent-model
+    files:
+    - apps/dashboard/routers/api_volume.py
+    - apps/dashboard/routers/sprint_collisions.py
+    - apps/dashboard/routers/token_usage_debug.py
+    evidence:
+    - 3 routes under /api/debug in apps/dashboard/routers/api_volume.py, apps/dashboard/routers/sprint_collisions.py,
+      apps/dashboard/routers/token_usage_debug.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-api-events
+    label: /api/events routes
+    area: /api/events
+    status: candidate
+    entry_points:
+    - DELETE /api/events/test
+    - GET /api/events
+    files:
+    - apps/dashboard/routers/activity.py
+    - apps/dashboard/routers/logs.py
+    evidence:
+    - 2 routes under /api/events in apps/dashboard/routers/activity.py, apps/dashboard/routers/logs.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-api-gh-auth
+    label: /api/gh-auth routes
+    area: /api/gh-auth
+    status: candidate
+    entry_points:
+    - GET /api/gh-auth/login/status
+    - POST /api/gh-auth/login/cancel
+    - POST /api/gh-auth/login/input
+    - POST /api/gh-auth/login/start
+    - POST /api/gh-auth/login/token
+    files:
+    - apps/dashboard/routers/system.py
+    evidence:
+    - 5 routes under /api/gh-auth in apps/dashboard/routers/system.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-api-github
+    label: /api/github routes
+    area: /api/github
+    status: candidate
+    entry_points:
+    - GET /api/github/labels
+    - POST /api/github/labels
+    files:
+    - apps/dashboard/routers/system.py
+    evidence:
+    - 2 routes under /api/github in apps/dashboard/routers/system.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-api-issues
+    label: /api/issues routes
+    area: /api/issues
+    status: candidate
+    entry_points:
+    - GET /api/issues
+    - GET /api/issues/{issue_id}/test-report
+    - POST /api/issues/{issue_id}/approve
+    - POST /api/issues/{issue_id}/close
+    - POST /api/issues/{issue_id}/estimate
+    - POST /api/issues/{issue_id}/reject
+    - POST /api/issues/{issue_id}/sprint-label
+    files:
+    - apps/dashboard/routers/issues.py
+    - apps/dashboard/routers/system_misc.py
+    evidence:
+    - 7 routes under /api/issues in apps/dashboard/routers/issues.py, apps/dashboard/routers/system_misc.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-api-logs
+    label: /api/logs routes
+    area: /api/logs
+    status: candidate
+    entry_points:
+    - GET /api/logs/runs
+    - POST /api/logs/sync-github
+    files:
+    - apps/dashboard/routers/sprint_live.py
+    evidence:
+    - 2 routes under /api/logs in apps/dashboard/routers/sprint_live.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-api-maintenance
+    label: /api/maintenance routes
+    area: /api/maintenance
+    status: candidate
+    entry_points:
+    - GET /api/maintenance/sprints/export
+    - POST /api/maintenance/calibration/rebuild
+    - POST /api/maintenance/sprints/cleanup
+    - POST /api/maintenance/sprints/import
+    - POST /api/maintenance/tests/cleanup
+    files:
+    - apps/dashboard/routers/analytics.py
+    - apps/dashboard/routers/maintenance.py
+    - apps/dashboard/routers/system_misc.py
+    evidence:
+    - 5 routes under /api/maintenance in apps/dashboard/routers/analytics.py, apps/dashboard/routers/maintenance.py,
+      apps/dashboard/routers/system_misc.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-api-mis-sizing
+    label: /api/mis-sizing routes
+    area: /api/mis-sizing
+    status: candidate
+    entry_points:
+    - GET /api/mis-sizing/config
+    - GET /api/mis-sizing/history
+    - POST /api/mis-sizing/config
+    - POST /api/mis-sizing/rebuild
+    files:
+    - apps/dashboard/routers/mis_sizing.py
+    evidence:
+    - 4 routes under /api/mis-sizing in apps/dashboard/routers/mis_sizing.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-api-projects
+    label: /api/projects routes
+    area: /api/projects
+    status: candidate
+    entry_points:
+    - DELETE /api/projects/{owner}/{repo_name}
+    - DELETE /api/projects/{slug}/settings
+    - GET /api/projects
+    - GET /api/projects/notes
+    - GET /api/projects/{owner}/{repo_name}/sprints/{label}/bulk-complete-preview
+    - GET /api/projects/{owner}/{repo_name}/sprints/{label}/finish-preview
+    - GET /api/projects/{owner}/{repo_name}/sprints/{label}/finish-stream
+    - GET /api/projects/{project}/running-sprint
+    - GET /api/projects/{slug}/analytics/calibration
+    - GET /api/projects/{slug}/analytics/cost
+    - GET /api/projects/{slug}/analytics/metrics
+    - GET /api/projects/{slug}/brief
+    - GET /api/projects/{slug}/deploy-config
+    - GET /api/projects/{slug}/docs
+    - GET /api/projects/{slug}/docs/scaffold/check
+    - GET /api/projects/{slug}/docs/{path:path}
+    - GET /api/projects/{slug}/environments
+    - GET /api/projects/{slug}/environments/{env}/console-stream
+    - GET /api/projects/{slug}/environments/{env}/deploy-status
+    - GET /api/projects/{slug}/environments/{env}/env-vars
+    - GET /api/projects/{slug}/environments/{env}/run-state
+    - GET /api/projects/{slug}/events
+    - GET /api/projects/{slug}/settings
+    - POST /api/projects
+    - POST /api/projects/init
+    - POST /api/projects/notes
+    - POST /api/projects/{owner}/{repo_name}/approve-batch
+    - POST /api/projects/{owner}/{repo_name}/backlog/cleanup-preview
+    - POST /api/projects/{owner}/{repo_name}/backlog/triage
+    - POST /api/projects/{owner}/{repo_name}/backlog/triage-apply
+    - POST /api/projects/{owner}/{repo_name}/sprint-branch-merge
+    - POST /api/projects/{owner}/{repo_name}/sprints/{label}/bulk-complete
+    - POST /api/projects/{owner}/{repo_name}/sprints/{label}/complete-step
+    - POST /api/projects/{owner}/{repo_name}/sprints/{label}/finish
+    - POST /api/projects/{owner}/{repo_name}/sprints/{label}/finish-bg
+    - POST /api/projects/{slug}/docs/scaffold/apply
+    - POST /api/projects/{slug}/environments/{env}/copy-prd-bg
+    - POST /api/projects/{slug}/environments/{env}/deploy
+    - POST /api/projects/{slug}/environments/{env}/deploy-bg
+    - POST /api/projects/{slug}/environments/{env}/deploy-config/validate
+    - POST /api/projects/{slug}/environments/{env}/restart
+    - POST /api/projects/{slug}/environments/{env}/restart-bg
+    - POST /api/projects/{slug}/environments/{env}/start
+    - POST /api/projects/{slug}/environments/{env}/start-bg
+    - POST /api/projects/{slug}/environments/{env}/stop
+    - POST /api/projects/{slug}/environments/{env}/stop-bg
+    - PUT /api/projects/{slug}/deploy-config
+    - PUT /api/projects/{slug}/environments
+    - PUT /api/projects/{slug}/environments/{env}/env-vars
+    - PUT /api/projects/{slug}/settings
+    files:
+    - apps/dashboard/routers/activity.py
+    - apps/dashboard/routers/analytics.py
+    - apps/dashboard/routers/brief.py
+    - apps/dashboard/routers/calibration.py
+    - apps/dashboard/routers/docs.py
+    - apps/dashboard/routers/environments.py
+    - apps/dashboard/routers/finish_progress.py
+    - apps/dashboard/routers/metrics.py
+    - apps/dashboard/routers/projects.py
+    - apps/dashboard/routers/settings.py
+    - apps/dashboard/routers/sprint_finish.py
+    - apps/dashboard/routers/tickets.py
+    evidence:
+    - 50 routes under /api/projects in apps/dashboard/routers/activity.py, apps/dashboard/routers/analytics.py,
+      apps/dashboard/routers/brief.py, apps/dashboard/routers/calibration.py, apps/dashboard/routers/docs.py,
+      apps/dashboard/routers/environments.py, apps/dashboard/routers/finish_progress.py,
+      apps/dashboard/routers/metrics.py, apps/dashboard/routers/projects.py, apps/dashboard/routers/settings.py,
+      apps/dashboard/routers/sprint_finish.py, apps/dashboard/routers/tickets.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-api-settings
+    label: /api/settings routes
+    area: /api/settings
+    status: candidate
+    entry_points:
+    - GET /api/settings
+    - GET /api/settings/sync/status
+    - POST /api/settings/sync/commit
+    - POST /api/settings/sync/diff
+    - PUT /api/settings
+    files:
+    - apps/dashboard/routers/settings.py
+    - apps/dashboard/routers/settings_sync.py
+    evidence:
+    - 5 routes under /api/settings in apps/dashboard/routers/settings.py, apps/dashboard/routers/settings_sync.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-api-sprint-planning
+    label: /api/sprint-planning routes
+    area: /api/sprint-planning
+    status: candidate
+    entry_points:
+    - GET /api/sprint-planning/issues
+    - POST /api/sprint-planning/assign
+    files:
+    - apps/dashboard/routers/sprint_planning.py
+    evidence:
+    - 2 routes under /api/sprint-planning in apps/dashboard/routers/sprint_planning.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-api-sprint-status
+    label: /api/sprint-status routes
+    area: /api/sprint-status
+    status: candidate
+    entry_points:
+    - GET /api/sprint-status
+    - POST /api/sprint-status
+    files:
+    - apps/dashboard/routers/sprint_summaries.py
+    evidence:
+    - 2 routes under /api/sprint-status in apps/dashboard/routers/sprint_summaries.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-api-sprints
+    label: /api/sprints routes
+    area: /api/sprints
+    status: candidate
+    entry_points:
+    - DELETE /api/sprints/{sprint_label}
+    - GET /api/sprints
+    - GET /api/sprints/dispatch/{run_id}
+    - GET /api/sprints/goal
+    - GET /api/sprints/history
+    - GET /api/sprints/order
+    - GET /api/sprints/overnight/{overnight_id}
+    - GET /api/sprints/pending-signoff
+    - GET /api/sprints/running-all
+    - GET /api/sprints/summaries
+    - GET /api/sprints/timeline
+    - GET /api/sprints/{label}/reconcile-preview
+    - GET /api/sprints/{label}/run-stats
+    - GET /api/sprints/{sprint_label}/bulk-complete-preview
+    - GET /api/sprints/{sprint_label}/dag-order-preview
+    - GET /api/sprints/{sprint_label}/estimate
+    - GET /api/sprints/{sprint_label}/estimate-summary
+    - GET /api/sprints/{sprint_label}/estimate-vs-actual
+    - GET /api/sprints/{sprint_label}/finish-card
+    - GET /api/sprints/{sprint_label}/finish-preview
+    - GET /api/sprints/{sprint_label}/finish-stream
+    - GET /api/sprints/{sprint_label}/issue/{issue_num}/log
+    - GET /api/sprints/{sprint_label}/live
+    - GET /api/sprints/{sprint_label}/live/stream
+    - GET /api/sprints/{sprint_label}/mis-sizing-flags
+    - GET /api/sprints/{sprint_label}/outcome
+    - GET /api/sprints/{sprint_label}/preflight
+    - GET /api/sprints/{sprint_label}/preview-dag
+    - GET /api/sprints/{sprint_label}/state
+    - GET /api/sprints/{sprint_label}/state-full
+    - GET /api/sprints/{sprint_label}/state-timing
+    - GET /api/sprints/{sprint_label}/timeline
+    - GET /api/sprints/{sprint_label}/uat-preview
+    - POST /api/sprints/batch-labels
+    - POST /api/sprints/cleanup-empty
+    - POST /api/sprints/create
+    - POST /api/sprints/delete-empty
+    - POST /api/sprints/dispatch/{run_id}/stop
+    - POST /api/sprints/goal
+    - POST /api/sprints/order
+    - POST /api/sprints/overnight/{overnight_id}/stop
+    - POST /api/sprints/plan-next
+    - POST /api/sprints/{label}/clear-stale-labels
+    - POST /api/sprints/{label}/reconcile
+    - POST /api/sprints/{label}/split-xl/{issue}/apply
+    - POST /api/sprints/{label}/split-xl/{issue}/preview
+    - POST /api/sprints/{sprint_label}/approve
+    - POST /api/sprints/{sprint_label}/bulk-complete
+    - POST /api/sprints/{sprint_label}/complete-after-dispatch
+    - POST /api/sprints/{sprint_label}/complete-step
+    - POST /api/sprints/{sprint_label}/dispatch
+    - POST /api/sprints/{sprint_label}/estimate
+    - POST /api/sprints/{sprint_label}/finish
+    - POST /api/sprints/{sprint_label}/finish-bg
+    - POST /api/sprints/{sprint_label}/mis-sizing-flags/generate
+    - POST /api/sprints/{sprint_label}/mis-sizing-flags/{issue_id}/action
+    - POST /api/sprints/{sprint_label}/overnight
+    - POST /api/sprints/{sprint_label}/plan
+    - POST /api/sprints/{sprint_label}/preflight-fix
+    - POST /api/sprints/{sprint_label}/reject
+    - POST /api/sprints/{sprint_label}/rename
+    - POST /api/sprints/{sprint_label}/rerun
+    - POST /api/sprints/{sprint_label}/tickets/reorder
+    - POST /api/sprints/{sprint_label}/uat-signoff
+    - POST /api/sprints/{sprint_label}/xl-suggestions/{issue_number}/dismiss
+    files:
+    - apps/dashboard/routers/estimate_jobs.py
+    - apps/dashboard/routers/estimates.py
+    - apps/dashboard/routers/finish_card.py
+    - apps/dashboard/routers/finish_progress.py
+    - apps/dashboard/routers/mis_sizing.py
+    - apps/dashboard/routers/signoff.py
+    - apps/dashboard/routers/sprint_crud.py
+    - apps/dashboard/routers/sprint_finish.py
+    - apps/dashboard/routers/sprint_history.py
+    - apps/dashboard/routers/sprint_labels.py
+    - apps/dashboard/routers/sprint_live.py
+    - apps/dashboard/routers/sprint_preflight.py
+    - apps/dashboard/routers/sprint_summaries.py
+    - apps/dashboard/routers/sprints.py
+    - apps/dashboard/routers/timeline.py
+    - apps/dashboard/routers/xl_suggestions.py
+    evidence:
+    - 65 routes under /api/sprints in apps/dashboard/routers/estimate_jobs.py, apps/dashboard/routers/estimates.py,
+      apps/dashboard/routers/finish_card.py, apps/dashboard/routers/finish_progress.py,
+      apps/dashboard/routers/mis_sizing.py, apps/dashboard/routers/signoff.py, apps/dashboard/routers/sprint_crud.py,
+      apps/dashboard/routers/sprint_finish.py, apps/dashboard/routers/sprint_history.py,
+      apps/dashboard/routers/sprint_labels.py, apps/dashboard/routers/sprint_live.py,
+      apps/dashboard/routers/sprint_preflight.py, apps/dashboard/routers/sprint_summaries.py,
+      apps/dashboard/routers/sprints.py, apps/dashboard/routers/timeline.py, apps/dashboard/routers/xl_suggestions.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-api-status
+    label: /api/status routes
+    area: /api/status
+    status: candidate
+    entry_points:
+    - GET /api/status
+    - GET /api/status/health
+    - GET /api/status/queue
+    - GET /api/status/sprints
+    files:
+    - apps/dashboard/routers/status.py
+    evidence:
+    - 4 routes under /api/status in apps/dashboard/routers/status.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-api-tickets
+    label: /api/tickets routes
+    area: /api/tickets
+    status: candidate
+    entry_points:
+    - DELETE /api/tickets/bulk/{job_id}
+    - GET /api/tickets/bulk/{job_id}
+    - GET /api/tickets/bulk/{job_id}/stream
+    - POST /api/tickets/bulk
+    - POST /api/tickets/bulk/{job_id}/estimate-draft
+    - POST /api/tickets/bulk/{job_id}/post-selected
+    - POST /api/tickets/bulk/{job_id}/redraft
+    - POST /api/tickets/bulk/{job_id}/retry
+    - POST /api/tickets/bulk/{job_id}/retry-all
+    - POST /api/tickets/bulk/{job_id}/retry-with-body
+    - POST /api/tickets/bulk/{job_id}/retry-with-image
+    - POST /api/tickets/bulk/{job_id}/size-remedy-comment
+    - POST /api/tickets/bulk/{job_id}/size-remedy-images
+    - POST /api/tickets/bulk/{job_id}/skip
+    - POST /api/tickets/bulk/{job_id}/stop
+    - POST /api/tickets/create
+    - POST /api/tickets/draft
+    - POST /api/tickets/{issue_id}/approve
+    files:
+    - apps/dashboard/routers/bulk_tickets.py
+    - apps/dashboard/routers/tickets.py
+    evidence:
+    - 18 routes under /api/tickets in apps/dashboard/routers/bulk_tickets.py, apps/dashboard/routers/tickets.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-project-slug
+    label: /project/{slug} routes
+    area: /project/{slug}
+    status: candidate
+    entry_points:
+    - GET /project/{slug}
+    - GET /project/{slug}/analytics
+    - GET /project/{slug}/logs
+    - GET /project/{slug}/metrics
+    - GET /project/{slug}/status
+    - GET /project/{slug}/{tab}
+    files:
+    - apps/dashboard/routers/pages.py
+    evidence:
+    - 6 routes under /project/{slug} in apps/dashboard/routers/pages.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: routes-runs-sprint
+    label: /runs/{sprint} routes
+    area: /runs/{sprint}
+    status: candidate
+    entry_points:
+    - GET /runs/{sprint}/{issue}/{agent}/log
+    - GET /runs/{sprint}/{issue}/{agent}/log/tail
+    files:
+    - apps/dashboard/routers/runs.py
+    evidence:
+    - 2 routes under /runs/{sprint} in apps/dashboard/routers/runs.py
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: run-data-apis
+    label: Run data APIs
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Run data APIs'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: run-pytest
+    label: Run pytest
+    area: services/sprint_manager
+    status: candidate
+    entry_points:
+    - services/sprint_manager/pytest_runner.py::run_pytest
+    files:
+    - services/sprint_manager/pytest_runner.py
+    evidence:
+    - 'services/sprint_manager/pytest_runner.py::run_pytest: fan-in 4'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: seed-for
+    label: Seed for
+    area: services/sprint_manager
+    status: candidate
+    entry_points:
+    - services/sprint_manager/deploy_config_schema.py::seed_for
+    files:
+    - services/sprint_manager/deploy_config_schema.py
+    evidence:
+    - 'services/sprint_manager/deploy_config_schema.py::seed_for: fan-in 3'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: settings
+    label: Settings
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Settings'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: settings-sync
+    label: Settings sync
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Settings sync'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: setup-logging
+    label: Setup logging
+    area: services
+    status: candidate
+    entry_points:
+    - services/logging.py::setup_logging
+    files:
+    - services/logging.py
+    evidence:
+    - 'services/logging.py::setup_logging: fan-in 3'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: sprint-estimator
+    label: Sprint Estimator
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Sprint Estimator'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: sprint-file-archive
+    label: Sprint file archive
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Sprint file archive'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: sprint-history
+    label: Sprint history
+    area: /api/sprints
+    status: candidate
+    entry_points:
+    - apps/dashboard/routers/sprint_history.py::cleanup_stale_branches
+    - apps/dashboard/routers/sprint_history.py::clear_stale_labels
+    - apps/dashboard/routers/sprint_history.py::get_run_stats
+    - apps/dashboard/routers/sprint_history.py::get_sprint_history
+    - apps/dashboard/routers/sprint_history.py::get_sprint_reconcile_preview
+    - apps/dashboard/routers/sprint_history.py::post_sprint_reconcile
+    - apps/dashboard/routers/sprint_history.py::scan_stale_branches
+    - apps/dashboard/routers/sprint_history.py::split_xl_apply
+    - apps/dashboard/routers/sprint_history.py::split_xl_preview
+    files:
+    - apps/dashboard/routers/sprint_history.py
+    - apps/dashboard/routers/sprint_history_service.py
+    evidence:
+    - 'module cluster sprint_history_*: apps/dashboard/routers/sprint_history.py, apps/dashboard/routers/sprint_history_service.py'
+    - 'docs/architecture/1_state-and-source-of-truth.md: mentions sprint_history'
+    - 'docs/architecture/2_app-dashboard-architecture.md: mentions sprint_history'
+    - 'docs/architecture/3_sprint-flow.md: mentions sprint_history'
+    - 'docs/architecture/code-state.md: mentions sprint_history'
+    - 'docs/architecture/open-questions-2026-07-02.md: mentions sprint_history'
+    - 'docs/architecture/sprint-lifecycle.md: mentions sprint_history'
+    - 'apps/dashboard/routers/sprint_history_service.py::_issues_from_agent_runs: fan-in
+      2'
+    - 'apps/dashboard/routers/sprint_history_service.py::get_sprint_history: fan-in
+      2'
+    - 'apps/dashboard/routers/sprint_history_service.py::_discover_file_labels: fan-in
+      1'
+    - 'apps/dashboard/routers/sprint_history_service.py::record_deleted_sprint: fan-in
+      1'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: sprint-lifecycle
+    label: Sprint Lifecycle
+    area: architecture
+    status: candidate
+    evidence:
+    - 'docs/architecture/sprint-lifecycle.md: topic document'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: sprint-manager
+    label: Sprint Manager
+    area: features
+    status: candidate
+    evidence:
+    - 'docs/features/sprint-manager.md: topic document'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: sprint-manager-readme
+    label: Sprint Manager
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Sprint Manager'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: sprint-signoff-disabled
+    label: Sprint signoff disabled
+    area: apps/dashboard
+    status: candidate
+    entry_points:
+    - apps/dashboard/config.py::sprint_signoff_disabled
+    files:
+    - apps/dashboard/config.py
+    evidence:
+    - 'apps/dashboard/config.py::sprint_signoff_disabled: fan-in 4'
+    - 'docs/architecture/open-questions-2026-07-02.md: mentions sprint_signoff_disabled'
+    - 'docs/architecture/sprint-lifecycle.md: mentions sprint_signoff_disabled'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: sprint-workspace
+    label: Sprint Workspace
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Sprint Workspace'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: structured-logging
+    label: Structured Logging
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Structured Logging'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: transition-sprint-state
+    label: Transition sprint state
+    area: apps/dashboard
+    status: candidate
+    entry_points:
+    - apps/dashboard/db.py::transition_sprint_state
+    files:
+    - apps/dashboard/db.py
+    evidence:
+    - 'apps/dashboard/db.py::transition_sprint_state: fan-in 4'
+    - 'docs/architecture/1_state-and-source-of-truth.md: mentions transition_sprint_state'
+    - 'docs/architecture/3_sprint-flow.md: mentions transition_sprint_state'
+    - 'docs/architecture/open-questions-2026-07-02.md: mentions transition_sprint_state'
+    - 'docs/architecture/sprint-lifecycle.md: mentions transition_sprint_state'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: unified-structured-logging
+    label: Unified structured logging
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Unified structured logging'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: update-labels
+    label: Update labels
+    area: apps/dashboard
+    status: candidate
+    entry_points:
+    - apps/dashboard/github_client.py::update_labels
+    files:
+    - apps/dashboard/github_client.py
+    evidence:
+    - 'apps/dashboard/github_client.py::update_labels: fan-in 5'
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: what-it-does
+    label: What it does
+    area: product
+    status: candidate
+    evidence:
+    - 'PRODUCT.md: section heading ''What it does'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: who-it-is-for
+    label: Who it is for
+    area: product
+    status: candidate
+    evidence:
+    - 'PRODUCT.md: section heading ''Who it is for'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: worktree-freshness
+    label: Worktree freshness
+    area: readme
+    status: candidate
+    evidence:
+    - 'README.md: feature table entry ''Worktree freshness'''
+    created: '2026-12-03'
+    updated: '2026-12-03'
+  - id: xl-suggestions
+    label: Xl suggestions
+    area: /api/sprints
+    status: candidate
+    entry_points:
+    - apps/dashboard/routers/xl_suggestions.py::dismiss_xl_suggestion
+    files:
+    - apps/dashboard/routers/xl_suggestions.py
+    - apps/dashboard/routers/xl_suggestions_service.py
+    evidence:
+    - 'module cluster xl_suggestions_*: apps/dashboard/routers/xl_suggestions.py, apps/dashboard/routers/xl_suggestions_service.py'
+    - 'apps/dashboard/routers/xl_suggestions_service.py::load_xl_dismissed: fan-in 2'
+    - 'apps/dashboard/routers/xl_suggestions_service.py::compute_minutes_saved: fan-in
+      1'
+    - 'apps/dashboard/routers/xl_suggestions_service.py::is_xl_suggestion: fan-in 1'
+    - 'apps/dashboard/routers/xl_suggestions_service.py::save_xl_dismissed: fan-in 1'
+    created: '2026-12-03'
+    updated: '2026-12-03'
