@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Perf-coach findings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500&amp;family=Instrument+Serif&amp;display=swap">
+<style>
+body{margin:0;background:#f5f5f5}
+a{color:#2e5aa8}a:hover{color:#1f3f78}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #f5f5f5; font-family: Geist, system-ui, sans-serif; color: #2d3142; display: flex; flex-direction: column">
+  <dc-import name="TopBar" active="Findings" project="Perf-coach" hint-size="100%,72px"></dc-import>
+
+  <main style="box-sizing: border-box; width: 100%; max-width: 1280px; margin: 0 auto; padding: 32px 40px 24px; display: flex; flex-direction: column; gap: 20px">
+    <section style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+      <div>
+        <h1 style="margin: 0; font: 400 44px/1.1 'Instrument Serif', serif">Findings</h1>
+        <p style="margin: 6px 0 0; font-size: 16px; color: #4f5d75">Things that look wrong. Confirm the real ones, dismiss the rest; dismissed ones never come back.</p>
+      </div>
+      <div style="display: flex; gap: 12px">
+        <div style="background: #ffffff; border: 1px solid #d9dce3; border-radius: 10px; padding: 10px 16px; min-width: 96px"><div style="font: 400 30px/1 'Instrument Serif', serif">[N]</div><div style="font-size: 13px; color: #4f5d75">to triage</div></div>
+        <div style="background: #ffffff; border: 1px solid #d9dce3; border-radius: 10px; padding: 10px 16px; min-width: 96px"><div style="font: 400 30px/1 'Instrument Serif', serif">[N]</div><div style="font-size: 13px; color: #4f5d75">confirmed</div></div>
+      </div>
+    </section>
+
+    <section aria-label="Filters" style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+      <button type="button" style="min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #2d3142; background: #2d3142; color: #ffffff; font: 500 14px Geist, sans-serif">To triage</button>
+      <button type="button" style="min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #c9cdd6; background: #ffffff; color: #2d3142; font: 500 14px Geist, sans-serif">Confirmed</button>
+      <button type="button" style="min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #c9cdd6; background: #ffffff; color: #2d3142; font: 500 14px Geist, sans-serif">Dismissed</button>
+      <span style="width: 1px; height: 28px; background: #d9dce3; margin: 0 6px"></span>
+      <button type="button" style="min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #c9cdd6; background: #ffffff; color: #2d3142; font: 500 14px Geist, sans-serif">Possible bug</button>
+      <button type="button" style="min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #c9cdd6; background: #ffffff; color: #2d3142; font: 500 14px Geist, sans-serif">Doc out of date</button>
+      <button type="button" style="min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #c9cdd6; background: #ffffff; color: #2d3142; font: 500 14px Geist, sans-serif">Code contradicts doc</button>
+      <label style="margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 14px">Feature
+        <select style="min-height: 40px; padding: 0 10px; border: 1px solid #c9cdd6; border-radius: 8px; background: #ffffff; font: 14px Geist, sans-serif; color: #2d3142"><option>All features</option><option>Sync and reconcile</option><option>Race finish estimate</option></select>
+      </label>
+    </section>
+
+    <section aria-label="Findings list" style="background: #ffffff; border: 1px solid #d9dce3; border-radius: 12px; overflow-x: auto">
+      <div style="min-width: 900px">
+        <div style="display: grid; grid-template-columns: 150px minmax(0, 1fr) 190px 110px 220px; gap: 16px; padding: 12px 20px; border-bottom: 1px solid #d9dce3; font: 500 12px 'Geist Mono', monospace; color: #4f5d75; text-transform: uppercase; letter-spacing: 0.04em">
+          <span>Kind</span><span>Finding</span><span>Feature</span><span>Since</span><span>Action</span>
+        </div>
+
+        <div style="border-bottom: 1px solid #eceef2; background: #fbfbfc">
+          <div style="display: grid; grid-template-columns: 150px minmax(0, 1fr) 190px 110px 220px; gap: 16px; padding: 16px 20px; align-items: start">
+            <span style="justify-self: start; padding: 4px 10px; border-radius: 999px; background: #eef1f7; color: #2e5aa8; font-size: 13px; font-weight: 500">Doc out of date</span>
+            <span><b>README.md is 12 commits behind the code</b><br><span style="font-size: 13px; color: #4f5d75">Last edited 24 Nov. Sync, laps and PWA work landed after it.</span></span>
+            <a href="Trace.dc.html" style="font-size: 14px">Sync and reconcile</a>
+            <span style="font: 13px 'Geist Mono', monospace; color: #4f5d75">24 Nov</span>
+            <span style="display: flex; gap: 8px">
+              <button type="button" style="min-height: 40px; padding: 0 12px; border-radius: 8px; border: 1px solid #2d3142; background: #2d3142; color: #ffffff; font: 500 14px Geist, sans-serif">Confirm</button>
+              <button type="button" style="min-height: 40px; padding: 0 12px; border-radius: 8px; border: 1px solid #c9cdd6; background: #ffffff; color: #2d3142; font: 500 14px Geist, sans-serif">Dismiss</button>
+            </span>
+          </div>
+          <div style="margin: 0 20px 16px 186px; padding: 14px 16px; border: 1px solid #eceef2; border-radius: 10px; background: #ffffff; display: flex; flex-direction: column; gap: 10px">
+            <div style="font-size: 13px; font-weight: 600">Biggest changes since the doc was edited</div>
+            <div style="display: flex; flex-direction: column; gap: 6px; font-size: 14px">
+              <span><a href="#" style="font-family: 'Geist Mono', monospace">37dc766</a> 30 Nov · v3 refine against mocks (#2022–#2037)</span>
+              <span><a href="#" style="font-family: 'Geist Mono', monospace">e85e247</a> 29 Nov · Race-first season, load plan, v3 surfaces</span>
+              <span><a href="#" style="font-family: 'Geist Mono', monospace">85d61fa</a> 26 Nov · Strava 1 km laps on Stryd-less runs</span>
+            </div>
+            <div style="display: flex; flex-wrap: wrap; gap: 16px; font-size: 14px"><a href="#">Show 9 more</a><a href="#">Open README.md</a><a href="#">Compare doc vs code</a></div>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 150px minmax(0, 1fr) 190px 110px 220px; gap: 16px; padding: 16px 20px; align-items: start; border-bottom: 1px solid #eceef2">
+          <span style="justify-self: start; padding: 4px 10px; border-radius: 999px; background: #eef1f7; color: #2e5aa8; font-size: 13px; font-weight: 500">Doc out of date</span>
+          <span><b>docs/architecture/code-state.md is 105 commits behind</b><br><span style="font-size: 13px; color: #4f5d75">Last edited 7 Aug. Probably rewrite or delete it. <a href="#">Show commits</a></span></span>
+          <a href="#" style="font-size: 14px">Whole project</a>
+          <span style="font: 13px 'Geist Mono', monospace; color: #4f5d75">7 Aug</span>
+          <span style="display: flex; gap: 8px">
+            <button type="button" style="min-height: 40px; padding: 0 12px; border-radius: 8px; border: 1px solid #2d3142; background: #2d3142; color: #ffffff; font: 500 14px Geist, sans-serif">Confirm</button>
+            <button type="button" style="min-height: 40px; padding: 0 12px; border-radius: 8px; border: 1px solid #c9cdd6; background: #ffffff; color: #2d3142; font: 500 14px Geist, sans-serif">Dismiss</button>
+          </span>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 150px minmax(0, 1fr) 190px 110px 220px; gap: 16px; padding: 16px 20px; align-items: start; border-bottom: 1px solid #eceef2">
+          <span style="justify-self: start; padding: 4px 10px; border-radius: 999px; background: #fbeee8; color: #a63a19; font-size: 13px; font-weight: 500">Possible bug</span>
+          <span><b>The data_version check never runs</b><br><span style="font-size: 13px; color: #4f5d75">race_finish_estimate.py:317 compares a value that is never set. <a href="#">Open line</a> · <a href="#">Verify snippet</a></span></span>
+          <a href="#" style="font-size: 14px">Race finish estimate</a>
+          <span style="font: 13px 'Geist Mono', monospace; color: #4f5d75">23 Nov</span>
+          <span style="display: flex; gap: 8px">
+            <button type="button" style="min-height: 40px; padding: 0 12px; border-radius: 8px; border: 1px solid #2d3142; background: #2d3142; color: #ffffff; font: 500 14px Geist, sans-serif">Confirm</button>
+            <button type="button" style="min-height: 40px; padding: 0 12px; border-radius: 8px; border: 1px solid #c9cdd6; background: #ffffff; color: #2d3142; font: 500 14px Geist, sans-serif">Dismiss</button>
+          </span>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 150px minmax(0, 1fr) 190px 110px 220px; gap: 16px; padding: 16px 20px; align-items: start; border-bottom: 1px solid #eceef2">
+          <span style="justify-self: start; padding: 4px 10px; border-radius: 999px; background: #f3eefa; color: #6a3fa0; font-size: 13px; font-weight: 500">Code contradicts doc</span>
+          <span><b>Docstring and code disagree on which estimate wins</b><br><span style="font-size: 13px; color: #4f5d75">The docstring says calibration overrides Riegel; the code picks the newer value. <a href="#">See both</a></span></span>
+          <a href="#" style="font-size: 14px">Race finish estimate</a>
+          <span style="font: 13px 'Geist Mono', monospace; color: #4f5d75">23 Nov</span>
+          <span style="display: flex; gap: 8px">
+            <button type="button" style="min-height: 40px; padding: 0 12px; border-radius: 8px; border: 1px solid #2d3142; background: #2d3142; color: #ffffff; font: 500 14px Geist, sans-serif">Confirm</button>
+            <button type="button" style="min-height: 40px; padding: 0 12px; border-radius: 8px; border: 1px solid #c9cdd6; background: #ffffff; color: #2d3142; font: 500 14px Geist, sans-serif">Dismiss</button>
+          </span>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 150px minmax(0, 1fr) 190px 110px 220px; gap: 16px; padding: 16px 20px; align-items: start">
+          <span style="justify-self: start; padding: 4px 10px; border-radius: 999px; background: #eef1f7; color: #2e5aa8; font-size: 13px; font-weight: 500">Doc out of date</span>
+          <span><b>docs/calculations/projection.md describes the old projection</b><br><span style="font-size: 13px; color: #4f5d75">Projection GET stopped writing race_predictions in #1937. <a href="#">Show commits</a></span></span>
+          <a href="#" style="font-size: 14px">Race finish estimate</a>
+          <span style="font: 13px 'Geist Mono', monospace; color: #4f5d75">23 Nov</span>
+          <span style="display: flex; gap: 8px">
+            <button type="button" style="min-height: 40px; padding: 0 12px; border-radius: 8px; border: 1px solid #2d3142; background: #2d3142; color: #ffffff; font: 500 14px Geist, sans-serif">Confirm</button>
+            <button type="button" style="min-height: 40px; padding: 0 12px; border-radius: 8px; border: 1px solid #c9cdd6; background: #ffffff; color: #2d3142; font: 500 14px Geist, sans-serif">Dismiss</button>
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <section style="display: flex; flex-wrap: wrap; gap: 16px; font-size: 14px; color: #4f5d75">
+      <span>Showing 5 of [N].</span>
+      <span>Confirmed findings can be sent to Commander as a fix sprint.</span>
+      <a href="#" style="margin-left: auto">Export confirmed as bulk-create file →</a>
+    </section>
+
+    <footer style="display: flex; justify-content: flex-end; font: 12px 'Geist Mono', monospace; color: #4f5d75">develop · 4af9811951e6 · built 2026-12-07 12:29</footer>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1160}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

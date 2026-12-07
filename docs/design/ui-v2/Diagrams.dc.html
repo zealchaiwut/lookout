@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Perf-coach diagrams</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500&amp;family=Instrument+Serif&amp;display=swap">
+<style>
+body{margin:0;background:#f5f5f5}
+a{color:#2e5aa8}a:hover{color:#1f3f78}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #f5f5f5; font-family: Geist, system-ui, sans-serif; color: #2d3142; display: flex; flex-direction: column">
+  <dc-import name="TopBar" active="Diagrams" project="Perf-coach" hint-size="100%,72px"></dc-import>
+
+  <main style="box-sizing: border-box; width: 100%; max-width: 1280px; margin: 0 auto; padding: 32px 40px 24px; display: flex; flex-direction: column; gap: 28px">
+    <section style="display: flex; flex-direction: column; gap: 8px">
+      <h1 style="margin: 0; font: 400 44px/1.1 'Instrument Serif', serif">Diagrams</h1>
+      <p style="margin: 0; font-size: 16px; color: #4f5d75; max-width: 720px">Every screen and confirmed feature gets one. Pick a card to open it full size; each box in a diagram links to its code.</p>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px">
+        <button type="button" style="min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #2d3142; background: #2d3142; color: #ffffff; font: 500 14px Geist, sans-serif">All · 9</button>
+        <button type="button" style="min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #c9cdd6; background: #ffffff; color: #2d3142; font: 500 14px Geist, sans-serif">System · 1</button>
+        <button type="button" style="min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #c9cdd6; background: #ffffff; color: #2d3142; font: 500 14px Geist, sans-serif">Screens · 3</button>
+        <button type="button" style="min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #c9cdd6; background: #ffffff; color: #2d3142; font: 500 14px Geist, sans-serif">Features · 5</button>
+      </div>
+    </section>
+
+    <section aria-labelledby="screens" style="display: flex; flex-direction: column; gap: 12px">
+      <h2 id="screens" style="margin: 0; font-size: 20px">Training screen</h2>
+      <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px">
+        <a href="#" style="display: flex; flex-direction: column; background: #ffffff; border: 1px solid #d9dce3; border-radius: 12px; overflow: hidden; text-decoration: none; color: #2d3142">
+          <div aria-hidden="true" style="height: 150px; background: #fafafa; border-bottom: 1px solid #eceef2; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0 16px">
+            <span style="width: 56px; height: 34px; border: 1px solid #4f5d75; border-radius: 6px; background: #ffffff"></span><span style="width: 16px; height: 1px; background: #4f5d75"></span>
+            <span style="width: 56px; height: 34px; border: 1px solid #4f5d75; border-radius: 6px; background: #ffffff"></span><span style="width: 16px; height: 1px; background: #4f5d75"></span>
+            <span style="width: 56px; height: 34px; border: 2px solid #bf4520; border-radius: 6px; background: #ffffff"></span><span style="width: 16px; height: 1px; background: #4f5d75"></span>
+            <span style="width: 56px; height: 34px; border: 1px solid #4f5d75; border-radius: 6px; background: #eef1f7"></span>
+          </div>
+          <div style="padding: 14px 16px"><b>Log</b><br><span style="font-size: 13px; color: #4f5d75">training-log.js, training.js → 6 APIs → 4 tables</span></div>
+        </a>
+        <a href="#" style="display: flex; flex-direction: column; background: #ffffff; border: 1px solid #d9dce3; border-radius: 12px; overflow: hidden; text-decoration: none; color: #2d3142">
+          <div aria-hidden="true" style="height: 150px; background: #fafafa; border-bottom: 1px solid #eceef2; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0 16px">
+            <span style="width: 56px; height: 34px; border: 1px solid #4f5d75; border-radius: 6px; background: #ffffff"></span><span style="width: 16px; height: 1px; background: #4f5d75"></span>
+            <span style="width: 56px; height: 34px; border: 2px solid #bf4520; border-radius: 6px; background: #ffffff"></span><span style="width: 16px; height: 1px; background: #4f5d75"></span>
+            <span style="width: 56px; height: 34px; border: 1px solid #4f5d75; border-radius: 6px; background: #ffffff"></span><span style="width: 16px; height: 1px; background: #4f5d75"></span>
+            <span style="width: 56px; height: 34px; border: 1px solid #4f5d75; border-radius: 6px; background: #eef1f7"></span>
+          </div>
+          <div style="padding: 14px 16px"><b>Plan</b><br><span style="font-size: 13px; color: #4f5d75">training-plan.js → /api/plan/revamp-week → plans</span></div>
+        </a>
+        <div style="display: flex; flex-direction: column; background: #ffffff; border: 1px dashed #bf4520; border-radius: 12px; overflow: hidden">
+          <div style="height: 150px; background: #fdf6f3; border-bottom: 1px solid #f3dcd2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 0 24px; text-align: center">
+            <span style="font-size: 14px; line-height: 1.45">Not built yet: training-performance.js calls an API the code index could not resolve.</span>
+            <button type="button" style="min-height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid #bf4520; background: #ffffff; color: #bf4520; font: 600 14px Geist, sans-serif">Build diagram</button>
+          </div>
+          <div style="padding: 14px 16px"><b>Performance</b><br><span style="font-size: 13px; color: #4f5d75">training-performance.js · <a href="#">see why in run log</a></span></div>
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="sys" style="display: flex; flex-direction: column; gap: 12px">
+      <h2 id="sys" style="margin: 0; font-size: 20px">System and features</h2>
+      <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px">
+        <a href="#" style="background: #ffffff; border: 1.5px solid #2d3142; border-radius: 12px; padding: 16px; text-decoration: none; color: #2d3142; display: flex; flex-direction: column; gap: 6px"><span style="font: 500 11px 'Geist Mono', monospace; color: #4f5d75; text-transform: uppercase">System</span><b>How Perf-coach runs</b><span style="font-size: 13px; color: #4f5d75">Browser, Render, Neon, Mac mini</span></a>
+        <a href="Trace.dc.html" style="background: #ffffff; border: 1px solid #d9dce3; border-radius: 12px; padding: 16px; text-decoration: none; color: #2d3142; display: flex; flex-direction: column; gap: 6px"><span style="font: 500 11px 'Geist Mono', monospace; color: #4f5d75; text-transform: uppercase">Feature</span><b>Sync and reconcile</b><span style="font-size: 13px; color: #4f5d75">11 nodes · overview + detail</span></a>
+        <a href="#" style="background: #ffffff; border: 1px solid #d9dce3; border-radius: 12px; padding: 16px; text-decoration: none; color: #2d3142; display: flex; flex-direction: column; gap: 6px"><span style="font: 500 11px 'Geist Mono', monospace; color: #4f5d75; text-transform: uppercase">Feature</span><b>Training load</b><span style="font-size: 13px; color: #4f5d75">7 nodes</span></a>
+        <a href="#" style="background: #ffffff; border: 1px solid #d9dce3; border-radius: 12px; padding: 16px; text-decoration: none; color: #2d3142; display: flex; flex-direction: column; gap: 6px"><span style="font: 500 11px 'Geist Mono', monospace; color: #4f5d75; text-transform: uppercase">Feature</span><b>Race finish estimate</b><span style="font-size: 13px; color: #4f5d75">9 nodes</span></a>
+        <a href="#" style="background: #ffffff; border: 1px solid #d9dce3; border-radius: 12px; padding: 16px; text-decoration: none; color: #2d3142; display: flex; flex-direction: column; gap: 6px"><span style="font: 500 11px 'Geist Mono', monospace; color: #4f5d75; text-transform: uppercase">Feature</span><b>Plan matching</b><span style="font-size: 13px; color: #4f5d75">6 nodes</span></a>
+        <a href="#" style="background: #ffffff; border: 1px solid #d9dce3; border-radius: 12px; padding: 16px; text-decoration: none; color: #2d3142; display: flex; flex-direction: column; gap: 6px"><span style="font: 500 11px 'Geist Mono', monospace; color: #4f5d75; text-transform: uppercase">Feature</span><b>Coach week import</b><span style="font-size: 13px; color: #4f5d75">5 nodes</span></a>
+      </div>
+      <p style="margin: 4px 0 0; font-size: 14px; color: #4f5d75">Node counts above are placeholders until the next build. 151 suggested features get diagrams once you confirm them.</p>
+    </section>
+
+    <section aria-labelledby="missing" style="background: #ffffff; border: 1px solid #d9dce3; border-radius: 12px; padding: 20px; display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap">
+      <div style="flex: 1 1 420px">
+        <h2 id="missing" style="margin: 0 0 6px; font-size: 18px">Opening a diagram that doesn't exist</h2>
+        <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #4f5d75">Instead of a "not found" page, a diagram link always lands here with that card highlighted, the reason it is missing, and a Build button that runs only that stage.</p>
+      </div>
+      <code style="flex: 0 1 auto; font: 13px 'Geist Mono', monospace; background: #f5f5f5; border: 1px solid #eceef2; border-radius: 8px; padding: 10px 12px">python screen_diagrams.py perf-coach --view Performance</code>
+    </section>
+
+    <footer style="display: flex; justify-content: flex-end; font: 12px 'Geist Mono', monospace; color: #4f5d75">develop · 4af9811951e6 · built 2026-12-07 12:29</footer>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1160}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

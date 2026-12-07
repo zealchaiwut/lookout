@@ -1,0 +1,50 @@
+# Lookout UI v2 — design spec
+
+Source of truth: the canvas *Lookout UI review v2* (https://claude.ai/artifact/RRVtVJGVT2qHuHtnC47WF3). The `.dc.html` files in this folder are exported boards from that canvas. Read them as HTML mockups: the markup, inline styles, copy and the small logic class at the bottom of each file show the layout and behaviour. Do not ship them as is; rebuild each page in the site generator.
+
+## Tokens
+
+| Token | Value | Use |
+|---|---|---|
+| paper | #f5f5f5 | page background |
+| surface | #ffffff | cards, panels, top bar |
+| ink | #2d3142 | text, primary buttons, active nav |
+| muted | #4f5d75 | secondary text, mono labels |
+| line | #d9dce3 | card borders; #eceef2 for row dividers; #c9cdd6 for inputs and chips |
+| accent | #bf4520 | project switcher, focal node, attention (max 2 accent elements per view) |
+| accent tint | #fbeee8 / #fdf6f3 | switcher background, missing or warning boxes |
+| link | #2e5aa8 | links |
+| ok | #e6f2ea on #1f6b3d | Verified, Confirmed badges |
+| kind colors | doc #eef1f7/#2e5aa8, bug #fbeee8/#a63a19, contradiction #f3eefa/#6a3fa0 | finding kinds |
+
+Fonts: Instrument Serif (page titles, big numbers), Geist (UI text), Geist Mono (labels, code, ids, stamp). Radius 8 to 12. Touch targets at least 44 px for primary controls, 40 px for chips. Text contrast at least 4.5:1.
+
+## Shell (TopBar.dc.html)
+
+- Left: lookout wordmark, then the project switcher: accent-bordered pill with a dot, project name and a caret; opens a menu of all targets and keeps the current page type.
+- Nav, in order: Overview, Features, Screens, Wiki, Diagrams, Map, Trace, Findings. Active item is ink background with white text.
+- Right: search field (placeholder Search features, APIs, files, findings; Cmd+K focuses it), then a Resync button that opens the Resync panel.
+- Footer on every page, bottom right, mono 12 px: branch · short sha · built date time.
+- Sidebar (on pages that have one): features grouped by area, switch By area / By screen / By code. By code keeps the old vault/route tree. A dashed accent box links to the review queue while suggestions are pending.
+
+## Pages
+
+| Board | Page | Key behaviour |
+|---|---|---|
+| Main | Project home (Overview), the default page of a project | Title, one-paragraph description from PRODUCT.md (fallback README), runtime chips from targets.yaml runtimes, last change. Start here: up to 4 numbered actions with live counts, first one accent. How it runs strip. Main features cards with Wiki · Diagram · Trace links. Recent changes. Data sources: one line per source with green dot or accent square, cause and fix in plain words; sections with nothing to show are hidden and listed in one muted line. |
+| Features | Feature review | List of suggestions for one area at a time with status badge; detail panel: summary, Confirm, Merge into select, Rename, Dismiss; evidence (entry point, files, found by), merge hint box, screenshot of the screen it appears on. Progress bar reviewed of total. Filters by status, Has a screen, Likely duplicates. Keys: C confirm, M merge, R rename, D dismiss, J/K next/previous. Actions save without a page reload and move to the next item. |
+| Screens | UAT screenshots | Source, last capture, count, sign-in state chips. Desktop / Phone switch. Filters All, Changed since last capture, Not captured. Grid of screenshot cards with links to Before / after, Diagram, features. Not captured cards say why and how to fix. Before / after section with changed area outlined and the commits in between. How capture works box with the uat config block. |
+| Wiki | Feature wiki | Left: features in the area and On this page links. Header: kind label, title, one-sentence summary, chips, Map · Diagram · Trace links, screenshot of where it shows. How it's calculated: numbered step cards with code link and Verified or Docs disagree badge (accent border). Settings table. History and decisions by sprint, with replaces links and struck-through superseded entries. Open question box with Answer and record decision. |
+| Diagrams | Diagram index | Filter chips All / System / Screens / Features with counts. Screen cards with a thumbnail; a diagram that is not built shows the reason and a Build diagram button. System and feature cards. A link to a missing diagram lands here with that card highlighted, never a 404. |
+| Map | One feature at a time | Feature picker with filter on the left. Diagram in runtime columns (bands per runtime from targets.yaml), one focal node, cards are links. View switch Whole feature / Focus on selected. Below: selected box panel (Open code, Wiki, Trace from here) and Also part of chips. |
+| Trace | Symptom to code | Symptom search field and matching feature chips. Diagram: screen → API → service → called functions → table, laid out left to right, fan-out drawn as one-to-many lines; every box links. Side panel for the selected box: description, runs on, file, called by, calls, writes, Open code on GitHub, wiki, related settings, findings and history. Open as text list fallback. |
+| Findings | Triage list | Counts to triage and confirmed. Filters by status, kind (Possible bug, Doc out of date, Code contradicts doc) and feature. Table rows: kind badge, plain-language title and one-line detail, feature, since, Confirm / Dismiss. Expanded row: 3 biggest commits, Show N more, open file, compare. Export confirmed as bulk-create file. |
+| Resync | Resync panel | Slide-over panel. Scope: this project or all, with time estimates. Options: Capture screens from UAT (with sign-in state, Log in to UAT button), Desktop and phone sizes, Run LLM steps. Start button. Step list with live state (number, running dot in accent, check when done) and notes such as 14 of 22 shots. Failures do not stop the run and are explained on the project home. |
+| Shot | Screenshot frame | Reusable frame: browser bar with the URL, image, caption chip bottom left (viewport · date). |
+
+## Rules kept from v1
+
+- One script, assets/lookout.js, loaded with defer. JavaScript is now allowed for interaction (panels, filters, keyboard shortcuts, saving without reload), but every page must still show its content with JavaScript off.
+- POST endpoints are localhost only and keep the origin check.
+- Human-owned files (features.yaml, decisions.md, findings review file) change only through explicit actions.
+- Placeholders in the boards such as [N], [UAT url] or [value] are not copy: show real values or hide the element.

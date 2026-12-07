@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Race finish estimate wiki</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500&amp;family=Instrument+Serif&amp;display=swap">
+<style>
+body{margin:0;background:#f5f5f5}
+a{color:#2e5aa8}a:hover{color:#1f3f78}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #f5f5f5; font-family: Geist, system-ui, sans-serif; color: #2d3142; display: flex; flex-direction: column">
+  <dc-import name="TopBar" active="Wiki" project="Perf-coach" hint-size="100%,72px"></dc-import>
+
+  <div style="box-sizing: border-box; width: 100%; max-width: 1440px; margin: 0 auto; padding: 28px 40px 24px; display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start">
+    <nav aria-label="On this page" style="flex: 1 1 200px; max-width: 220px; display: flex; flex-direction: column; gap: 4px; font-size: 14px">
+      <div style="font: 500 12px 'Geist Mono', monospace; color: #4f5d75; text-transform: uppercase; margin-bottom: 6px">Racing</div>
+      <a href="#" style="padding: 8px 12px; border-radius: 6px; background: #2d3142; color: #ffffff; text-decoration: none; font-weight: 500">Race finish estimate</a>
+      <a href="#" style="padding: 8px 12px; color: #2d3142; text-decoration: none">Race calibration</a>
+      <div style="font: 500 12px 'Geist Mono', monospace; color: #4f5d75; text-transform: uppercase; margin: 16px 0 6px">On this page</div>
+      <a href="#calc" style="padding: 6px 12px; color: #2d3142; text-decoration: none">How it's calculated</a>
+      <a href="#settings" style="padding: 6px 12px; color: #2d3142; text-decoration: none">Settings</a>
+      <a href="#api" style="padding: 6px 12px; color: #2d3142; text-decoration: none">API and data</a>
+      <a href="#history" style="padding: 6px 12px; color: #2d3142; text-decoration: none">History and decisions</a>
+      <a href="#questions" style="padding: 6px 12px; color: #2d3142; text-decoration: none">Open questions · 1</a>
+      <a href="#issues" style="padding: 6px 12px; color: #2d3142; text-decoration: none">Known issues · 3</a>
+    </nav>
+
+    <main style="flex: 999 1 600px; min-width: 0; display: flex; flex-direction: column; gap: 28px">
+      <section style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+        <div style="flex: 1 1 360px; display: flex; flex-direction: column; gap: 10px">
+          <div style="font: 500 12px 'Geist Mono', monospace; color: #4f5d75; text-transform: uppercase">Feature · confirmed · Racing</div>
+          <h1 style="margin: 0; font: 400 48px/1.05 'Instrument Serif', serif">Race finish estimate</h1>
+          <p style="margin: 0; font-size: 18px; line-height: 1.5">Predicts your finish time for a target race from your recent best efforts, scaled to the race distance and adjusted by your calibration run.</p>
+          <div style="display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px">
+            <span style="padding: 5px 10px; border-radius: 999px; background: #ffffff; border: 1px solid #c9cdd6">Render · Python</span>
+            <span style="padding: 5px 10px; border-radius: 999px; background: #ffffff; border: 1px solid #c9cdd6">No LLM</span>
+            <span style="padding: 5px 10px; border-radius: 999px; background: #ffffff; border: 1px solid #c9cdd6">Used by 6 callers</span>
+          </div>
+          <div style="display: flex; gap: 16px; font-size: 14px"><a href="Map.dc.html">Map</a><a href="Diagrams.dc.html">Diagram</a><a href="Trace.dc.html">Trace</a></div>
+        </div>
+        <div style="flex: 0 1 380px; min-width: 280px">
+          <dc-import name="Shot" kind="cards" url="uat.perf-coach/training/performance" caption="Where it shows · Performance · 7 Dec" h="{{ 220 }}" hint-size="100%,220px"></dc-import>
+        </div>
+      </section>
+
+      <section id="calc" aria-labelledby="calc-h" style="display: flex; flex-direction: column; gap: 12px">
+        <h2 id="calc-h" style="margin: 0; font-size: 22px">How it's calculated</h2>
+        <p style="margin: 0; font-size: 14px; color: #4f5d75">Each step was checked against the code. A step that couldn't be checked becomes an open question.</p>
+        <ol style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px">
+          <li style="display: flex; gap: 16px; background: #ffffff; border: 1px solid #d9dce3; border-radius: 10px; padding: 16px">
+            <span style="font: 400 30px/1 'Instrument Serif', serif; color: #4f5d75; width: 24px; flex: none">1</span>
+            <span style="flex: 1; display: flex; flex-direction: column; gap: 6px"><b>Pick the best recent effort</b><span style="font-size: 14px; line-height: 1.5">Looks back over recent runs and takes the strongest effort near race pace.</span><span style="font-size: 13px"><a href="#" style="font-family: 'Geist Mono', monospace">race_finish_estimate.py:24</a></span></span>
+            <span style="align-self: flex-start; padding: 4px 10px; border-radius: 999px; background: #e6f2ea; color: #1f6b3d; font-size: 12px; font-weight: 500">Verified</span>
+          </li>
+          <li style="display: flex; gap: 16px; background: #ffffff; border: 1px solid #d9dce3; border-radius: 10px; padding: 16px">
+            <span style="font: 400 30px/1 'Instrument Serif', serif; color: #4f5d75; width: 24px; flex: none">2</span>
+            <span style="flex: 1; display: flex; flex-direction: column; gap: 6px"><b>Scale it to the race distance</b><span style="font-size: 14px; line-height: 1.5">Riegel formula: race time = effort time × (race distance ÷ effort distance) ^ exponent.</span><span style="font-size: 13px"><a href="#" style="font-family: 'Geist Mono', monospace">riegel.py</a></span></span>
+            <span style="align-self: flex-start; padding: 4px 10px; border-radius: 999px; background: #e6f2ea; color: #1f6b3d; font-size: 12px; font-weight: 500">Verified</span>
+          </li>
+          <li style="display: flex; gap: 16px; background: #ffffff; border: 1px solid #d9dce3; border-radius: 10px; padding: 16px">
+            <span style="font: 400 30px/1 'Instrument Serif', serif; color: #4f5d75; width: 24px; flex: none">3</span>
+            <span style="flex: 1; display: flex; flex-direction: column; gap: 6px"><b>Adjust with the calibration run</b><span style="font-size: 14px; line-height: 1.5">If you ran a calibration sprint, its result corrects the scaled time.</span><span style="font-size: 13px"><a href="#" style="font-family: 'Geist Mono', monospace">race_calibration.py</a></span></span>
+            <span style="align-self: flex-start; padding: 4px 10px; border-radius: 999px; background: #e6f2ea; color: #1f6b3d; font-size: 12px; font-weight: 500">Verified</span>
+          </li>
+          <li style="display: flex; gap: 16px; background: #ffffff; border: 1.5px solid #bf4520; border-radius: 10px; padding: 16px">
+            <span style="font: 400 30px/1 'Instrument Serif', serif; color: #bf4520; width: 24px; flex: none">4</span>
+            <span style="flex: 1; display: flex; flex-direction: column; gap: 6px"><b>Choose which estimate wins</b><span style="font-size: 14px; line-height: 1.5">The code keeps the newer of the two estimates. The docstring says calibration always wins.</span><span style="font-size: 13px"><a href="#" style="font-family: 'Geist Mono', monospace">race_finish_estimate.py:25</a> · <a href="Findings.dc.html">See finding</a></span></span>
+            <span style="align-self: flex-start; padding: 4px 10px; border-radius: 999px; background: #fbeee8; color: #a63a19; font-size: 12px; font-weight: 500">Docs disagree</span>
+          </li>
+        </ol>
+      </section>
+
+      <section id="settings" aria-labelledby="set-h" style="display: flex; flex-direction: column; gap: 12px">
+        <h2 id="set-h" style="margin: 0; font-size: 22px">Settings</h2>
+        <div style="background: #ffffff; border: 1px solid #d9dce3; border-radius: 10px; overflow-x: auto">
+          <table style="width: 100%; border-collapse: collapse; font-size: 14px">
+            <thead><tr style="text-align: left; font: 500 12px 'Geist Mono', monospace; color: #4f5d75; text-transform: uppercase"><th style="padding: 12px 16px; border-bottom: 1px solid #d9dce3">Name</th><th style="padding: 12px 16px; border-bottom: 1px solid #d9dce3">Value</th><th style="padding: 12px 16px; border-bottom: 1px solid #d9dce3">What it changes</th><th style="padding: 12px 16px; border-bottom: 1px solid #d9dce3">Where</th></tr></thead>
+            <tbody>
+              <tr><td style="padding: 12px 16px; border-bottom: 1px solid #eceef2; font-family: 'Geist Mono', monospace">RIEGEL_EXPONENT</td><td style="padding: 12px 16px; border-bottom: 1px solid #eceef2">[value]</td><td style="padding: 12px 16px; border-bottom: 1px solid #eceef2">How much slower you get as the distance grows</td><td style="padding: 12px 16px; border-bottom: 1px solid #eceef2"><a href="#">riegel.py</a></td></tr>
+              <tr><td style="padding: 12px 16px; font-family: 'Geist Mono', monospace">lookback window</td><td style="padding: 12px 16px">[value]</td><td style="padding: 12px 16px">How far back step 1 searches for efforts</td><td style="padding: 12px 16px"><a href="#">race_finish_estimate.py</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="history" aria-labelledby="hist-h" style="display: flex; flex-direction: column; gap: 12px">
+        <h2 id="hist-h" style="margin: 0; font-size: 22px">History and decisions</h2>
+        <div style="display: flex; flex-direction: column; gap: 0; background: #ffffff; border: 1px solid #d9dce3; border-radius: 10px; padding: 8px 20px">
+          <div style="display: flex; flex-wrap: wrap; gap: 16px; padding: 14px 0; border-bottom: 1px solid #eceef2"><span style="width: 92px; flex: none; font: 500 13px 'Geist Mono', monospace">sprint-155</span><span style="flex: 1 1 300px; font-size: 14px; line-height: 1.5"><b>Race-first season</b> builds the plan back from the A race. <a href="#">#1985</a></span></div>
+          <div style="display: flex; flex-wrap: wrap; gap: 16px; padding: 14px 0; border-bottom: 1px solid #eceef2"><span style="width: 92px; flex: none; font: 500 13px 'Geist Mono', monospace">sprint-149</span><span style="flex: 1 1 300px; font-size: 14px; line-height: 1.5">Estimate card moved to Performance. <a href="#">#1948</a></span></div>
+          <div style="display: flex; flex-wrap: wrap; gap: 16px; padding: 14px 0; border-bottom: 1px solid #eceef2"><span style="width: 92px; flex: none; font: 500 13px 'Geist Mono', monospace">sprint-147</span><span style="flex: 1 1 300px; font-size: 14px; line-height: 1.5"><b>Decision:</b> stop writing race_predictions on the projection GET. <a href="#">#1937</a> · <span style="padding: 2px 8px; border-radius: 999px; background: #eef1f7; color: #2e5aa8; font-size: 12px">replaces #1879</span></span></div>
+          <div style="display: flex; flex-wrap: wrap; gap: 16px; padding: 14px 0; color: #4f5d75"><span style="width: 92px; flex: none; font: 500 13px 'Geist Mono', monospace">sprint-144</span><span style="flex: 1 1 300px; font-size: 14px; line-height: 1.5"><s>Projection GET writes race_predictions.</s> <a href="#">#1879</a></span></div>
+        </div>
+      </section>
+
+      <section id="questions" aria-labelledby="q-h" style="background: #ffffff; border: 1px dashed #bf4520; border-radius: 10px; padding: 16px 20px; display: flex; flex-direction: column; gap: 8px">
+        <h2 id="q-h" style="margin: 0; font-size: 18px">Open question</h2>
+        <p style="margin: 0; font-size: 14px; line-height: 1.5">Should calibration always win (as the docstring says) or the newer estimate (as the code does)?</p>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px"><button type="button" style="min-height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid #2d3142; background: #2d3142; color: #ffffff; font: 500 14px Geist, sans-serif">Answer and record decision</button><a href="Findings.dc.html" style="display: flex; align-items: center; font-size: 14px">Open the finding</a></div>
+      </section>
+
+      <footer style="display: flex; justify-content: flex-end; font: 12px 'Geist Mono', monospace; color: #4f5d75">develop · 4af9811951e6 · built 2026-12-07 12:29</footer>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1760}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Perf-coach map</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500&amp;family=Instrument+Serif&amp;display=swap">
+<style>
+body{margin:0;background:#f5f5f5}
+a{color:#2e5aa8}a:hover{color:#1f3f78}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #f5f5f5; font-family: Geist, system-ui, sans-serif; color: #2d3142; display: flex; flex-direction: column">
+  <dc-import name="TopBar" active="Map" project="Perf-coach" hint-size="100%,72px"></dc-import>
+
+  <div style="box-sizing: border-box; width: 100%; max-width: 1440px; margin: 0 auto; padding: 28px 40px 24px; display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+    <nav aria-label="Pick a feature" style="flex: 1 1 200px; max-width: 220px; display: flex; flex-direction: column; gap: 4px; font-size: 14px">
+      <label style="display: flex; align-items: center; min-height: 40px; padding: 0 10px; border: 1px solid #c9cdd6; border-radius: 8px; background: #ffffff; margin-bottom: 10px"><input type="search" placeholder="Filter features" aria-label="Filter features" style="border: 0; outline: none; background: transparent; font: 14px Geist, sans-serif; width: 100%"></label>
+      <div style="font: 500 12px 'Geist Mono', monospace; color: #4f5d75; text-transform: uppercase; margin: 6px 0">Activity sync</div>
+      <a href="Trace.dc.html" style="padding: 8px 12px; color: #2d3142; text-decoration: none">Sync and reconcile</a>
+      <div style="font: 500 12px 'Geist Mono', monospace; color: #4f5d75; text-transform: uppercase; margin: 10px 0 6px">Training</div>
+      <a href="#" style="padding: 8px 12px; color: #2d3142; text-decoration: none">Training load</a>
+      <a href="#" style="padding: 8px 12px; color: #2d3142; text-decoration: none">Plan matching</a>
+      <a href="#" style="padding: 8px 12px; color: #2d3142; text-decoration: none">Coach week import</a>
+      <div style="font: 500 12px 'Geist Mono', monospace; color: #4f5d75; text-transform: uppercase; margin: 10px 0 6px">Racing</div>
+      <a href="#" style="padding: 8px 12px; border-radius: 6px; background: #2d3142; color: #ffffff; text-decoration: none; font-weight: 500">Race finish estimate</a>
+    </nav>
+
+    <main style="flex: 999 1 700px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+      <section style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px">
+        <div>
+          <div style="font: 500 12px 'Geist Mono', monospace; color: #4f5d75; text-transform: uppercase">Map · Racing</div>
+          <h1 style="margin: 4px 0 0; font: 400 40px/1.1 'Instrument Serif', serif">Race finish estimate</h1>
+        </div>
+        <div role="group" aria-label="View" style="display: flex; gap: 4px; background: #e8eaef; border-radius: 8px; padding: 3px">
+          <button type="button" onClick="{{showAll}}" style="{{allStyle}}">Whole feature</button>
+          <button type="button" onClick="{{showFocus}}" style="{{focusStyle}}">Focus on selected</button>
+        </div>
+      </section>
+
+      <section aria-label="Feature diagram" style="background: #ffffff; border: 1px solid #d9dce3; border-radius: 12px; padding: 16px; overflow-x: auto">
+<div style="position: relative; width: 1080px; height: 440px"><div style="position: absolute; left: 0px; top: 0px; width: 216px; height: 440px; background: #f3f4f7; border-radius: 10px"></div>
+<div style="position: absolute; left: 232px; top: 0px; width: 616px; height: 440px; background: #f3f4f7; border-radius: 10px"></div>
+<div style="position: absolute; left: 864px; top: 0px; width: 216px; height: 440px; background: #f3f4f7; border-radius: 10px"></div>
+<svg role="img" aria-label="From Performance page to GET /api/performance" width="55" height="8" viewBox="0 0 55 8" preserveAspectRatio="none" style="position: absolute; left: 192px; top: 116px; width: 55px; height: 8px; overflow: visible; fill: none; stroke: #5a6580; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-1" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#5a6580" stroke="none" style="stroke: none; fill: #5a6580; fill: context-stroke"/></marker></defs><path d="M 0 4 L 51 4" marker-end="url(#dc-arrow-head-filled-1)"></path></svg>
+<svg role="img" aria-label="From GET /api/performance to estimate_race_finish" width="47" height="8" viewBox="0 0 47 8" preserveAspectRatio="none" style="position: absolute; left: 416px; top: 116px; width: 47px; height: 8px; overflow: visible; fill: none; stroke: #5a6580; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-2" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#5a6580" stroke="none" style="stroke: none; fill: #5a6580; fill: context-stroke"/></marker></defs><path d="M 0 4 L 43 4" marker-end="url(#dc-arrow-head-filled-2)"></path></svg>
+<svg role="img" aria-label="From estimate_race_finish to the workouts table, reads" width="255" height="8" viewBox="0 0 255 8" preserveAspectRatio="none" style="position: absolute; left: 632px; top: 116px; width: 255px; height: 8px; overflow: visible; fill: none; stroke: #5a6580; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-3" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#5a6580" stroke="none" style="stroke: none; fill: #5a6580; fill: context-stroke"/></marker></defs><path d="M 0 4 L 251 4" marker-end="url(#dc-arrow-head-filled-3)"></path></svg>
+<svg aria-hidden="true" width="8" height="80" viewBox="0 0 8 80" preserveAspectRatio="none" style="position: absolute; left: 544px; top: 152px; width: 8px; height: 80px; overflow: visible; fill: none; stroke: #5a6580; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M 4 0 L 4 80"></path></svg>
+<svg aria-hidden="true" width="424" height="8" viewBox="0 0 424 8" preserveAspectRatio="none" style="position: absolute; left: 328px; top: 228px; width: 424px; height: 8px; overflow: visible; fill: none; stroke: #5a6580; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M 0 4 L 424 4"></path></svg>
+<svg role="img" aria-label="From estimate_race_finish to riegel.py" width="8" height="79" viewBox="0 0 8 79" preserveAspectRatio="none" style="position: absolute; left: 324px; top: 232px; width: 8px; height: 79px; overflow: visible; fill: none; stroke: #5a6580; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-6" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#5a6580" stroke="none" style="stroke: none; fill: #5a6580; fill: context-stroke"/></marker></defs><path d="M 4 0 L 4 75" marker-end="url(#dc-arrow-head-filled-6)"></path></svg>
+<svg role="img" aria-label="From estimate_race_finish to race_calibration.py" width="8" height="79" viewBox="0 0 8 79" preserveAspectRatio="none" style="position: absolute; left: 536px; top: 232px; width: 8px; height: 79px; overflow: visible; fill: none; stroke: #5a6580; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-7" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#5a6580" stroke="none" style="stroke: none; fill: #5a6580; fill: context-stroke"/></marker></defs><path d="M 4 0 L 4 75" marker-end="url(#dc-arrow-head-filled-7)"></path></svg>
+<svg role="img" aria-label="From estimate_race_finish to race_finish_estimator.py" width="8" height="79" viewBox="0 0 8 79" preserveAspectRatio="none" style="position: absolute; left: 748px; top: 232px; width: 8px; height: 79px; overflow: visible; fill: none; stroke: #5a6580; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-8" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#5a6580" stroke="none" style="stroke: none; fill: #5a6580; fill: context-stroke"/></marker></defs><path d="M 4 0 L 4 75" marker-end="url(#dc-arrow-head-filled-8)"></path></svg>
+<div style="position: absolute; left: 12px; top: 12px; font: 500 11px 'Geist Mono', monospace; color: #4f5d75; text-transform: uppercase; letter-spacing: 0.06em">Browser</div>
+<div style="position: absolute; left: 244px; top: 12px; font: 500 11px 'Geist Mono', monospace; color: #4f5d75; text-transform: uppercase; letter-spacing: 0.06em">Render · web</div>
+<div style="position: absolute; left: 876px; top: 12px; font: 500 11px 'Geist Mono', monospace; color: #4f5d75; text-transform: uppercase; letter-spacing: 0.06em">Neon · Postgres</div>
+<div style="position: absolute; left: 24px; top: 88px; width: 168px; height: 64px; box-sizing: border-box; padding: 8px 12px; display: flex; align-items: center; background: #ffffff; border: 1px solid #c9cdd6; border-radius: 8px; font-size: 13px; line-height: 17px"><span><span style="font: 500 10px 'Geist Mono', monospace; color: #4f5d75; text-transform: uppercase">Screen</span><br><a href="#" style="font-family: 'Geist Mono', monospace; color: #2d3142; font-weight: 600">Performance</a></span></div>
+<div style="position: absolute; left: 248px; top: 88px; width: 168px; height: 64px; box-sizing: border-box; padding: 8px 12px; display: flex; align-items: center; background: #ffffff; border: 1px solid #c9cdd6; border-radius: 8px; font-size: 13px; line-height: 17px"><span><span style="font: 500 10px 'Geist Mono', monospace; color: #4f5d75; text-transform: uppercase">API</span><br><a href="#" style="font-family: 'Geist Mono', monospace; color: #2d3142; font-weight: 600">GET /api/performance</a></span></div>
+<div style="position: absolute; left: 464px; top: 88px; width: 168px; height: 64px; box-sizing: border-box; padding: 8px 12px; display: flex; align-items: center; background: #ffffff; border: 2px solid #bf4520; border-radius: 8px; font-size: 13px; line-height: 17px"><span><span style="font: 500 10px 'Geist Mono', monospace; color: #4f5d75; text-transform: uppercase">Service</span><br><a href="#" style="font-family: 'Geist Mono', monospace; color: #2d3142; font-weight: 600">estimate_race_finish</a></span></div>
+<div style="position: absolute; left: 888px; top: 88px; width: 168px; height: 64px; box-sizing: border-box; padding: 8px 12px; display: flex; align-items: center; background: #eef1f7; border: 1px solid #c9cdd6; border-radius: 8px; font-size: 13px; line-height: 17px"><span><span style="font: 500 10px 'Geist Mono', monospace; color: #4f5d75; text-transform: uppercase">Table</span><br><a href="#" style="font-family: 'Geist Mono', monospace; color: #2d3142; font-weight: 600">workouts</a></span></div>
+<div style="position: absolute; left: 248px; top: 312px; width: 160px; height: 64px; box-sizing: border-box; padding: 8px 12px; display: flex; align-items: center; background: #ffffff; border: 1px solid #c9cdd6; border-radius: 8px; font-size: 13px; line-height: 17px"><span><span style="font: 500 10px 'Geist Mono', monospace; color: #4f5d75; text-transform: uppercase">Module</span><br><a href="#" style="font-family: 'Geist Mono', monospace; color: #2d3142; font-weight: 600">riegel.py</a></span></div>
+<div style="position: absolute; left: 460px; top: 312px; width: 160px; height: 64px; box-sizing: border-box; padding: 8px 12px; display: flex; align-items: center; background: #ffffff; border: 1px solid #c9cdd6; border-radius: 8px; font-size: 13px; line-height: 17px"><span><span style="font: 500 10px 'Geist Mono', monospace; color: #4f5d75; text-transform: uppercase">Module</span><br><a href="#" style="font-family: 'Geist Mono', monospace; color: #2d3142; font-weight: 600">race_calibration.py</a></span></div>
+<div style="position: absolute; left: 672px; top: 312px; width: 160px; height: 64px; box-sizing: border-box; padding: 8px 12px; display: flex; align-items: center; background: #ffffff; border: 1px solid #c9cdd6; border-radius: 8px; font-size: 13px; line-height: 17px"><span><span style="font: 500 10px 'Geist Mono', monospace; color: #4f5d75; text-transform: uppercase">Module</span><br><a href="#" style="font-family: 'Geist Mono', monospace; color: #2d3142; font-weight: 600">race_finish_estimator.py</a></span></div>
+<div style="position: absolute; left: 24px; top: 404px; font-size: 12px; color: #4f5d75">Mac mini worker: not used by this feature</div></div>
+
+      </section>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px">
+        <section aria-label="Selected box" style="background: #ffffff; border: 1px solid #d9dce3; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 10px; font-size: 14px">
+          <div style="font: 500 11px 'Geist Mono', monospace; color: #4f5d75; text-transform: uppercase">Selected · service</div>
+          <b style="font: 600 17px 'Geist Mono', monospace">estimate_race_finish</b>
+          <span style="line-height: 1.5">Entry point of the estimate. Called from 6 places; the Performance screen is the main one.</span>
+          <span style="display: flex; flex-wrap: wrap; gap: 14px"><a href="#">Open code</a><a href="Wiki.dc.html">Wiki</a><a href="Trace.dc.html">Trace from here</a></span>
+        </section>
+        <section aria-label="Also part of" style="background: #ffffff; border: 1px solid #d9dce3; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 10px; font-size: 14px">
+          <b>Also part of</b>
+          <span style="color: #4f5d75">Boxes here that other features use too.</span>
+          <span style="display: flex; flex-wrap: wrap; gap: 8px">
+            <a href="#" style="padding: 6px 12px; border-radius: 999px; border: 1px solid #c9cdd6; color: #2d3142; text-decoration: none">workouts → Sync and reconcile</a>
+            <a href="#" style="padding: 6px 12px; border-radius: 999px; border: 1px solid #c9cdd6; color: #2d3142; text-decoration: none">workouts → Training load</a>
+          </span>
+        </section>
+      </div>
+
+      <footer style="display: flex; justify-content: flex-end; font: 12px 'Geist Mono', monospace; color: #4f5d75">develop · 4af9811951e6 · built 2026-12-07 12:29</footer>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { focus: false }; }
+  renderVals() {
+    const on = 'min-height: 38px; padding: 0 14px; border: 0; border-radius: 6px; background: #ffffff; color: #2d3142; font: 600 14px Geist, sans-serif; cursor: pointer';
+    const off = 'min-height: 38px; padding: 0 14px; border: 0; border-radius: 6px; background: transparent; color: #4f5d75; font: 500 14px Geist, sans-serif; cursor: pointer';
+    return {
+      showAll: () => this.setState({ focus: false }),
+      showFocus: () => this.setState({ focus: true }),
+      allStyle: this.state.focus ? off : on,
+      focusStyle: this.state.focus ? on : off
+    };
+  }
+}
+</script>
+</body>
+</html>

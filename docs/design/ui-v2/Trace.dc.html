@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Perf-coach trace</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500&amp;family=Instrument+Serif&amp;display=swap">
+<style>
+body{margin:0;background:#f5f5f5}
+a{color:#2e5aa8}a:hover{color:#1f3f78}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #f5f5f5; font-family: Geist, system-ui, sans-serif; color: #2d3142; display: flex; flex-direction: column">
+  <dc-import name="TopBar" active="Trace" project="Perf-coach" hint-size="100%,72px"></dc-import>
+
+  <main style="box-sizing: border-box; width: 100%; max-width: 1440px; margin: 0 auto; padding: 28px 40px 24px; display: flex; flex-direction: column; gap: 20px">
+    <section style="display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px">
+        <h1 style="margin: 0; font: 400 44px/1.1 'Instrument Serif', serif">Trace</h1>
+        <span style="font-size: 15px; color: #4f5d75">Start from what you saw on screen; follow it back to the code and the data.</span>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+        <label style="flex: 1 1 420px; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 14px; border: 1.5px solid #2d3142; border-radius: 10px; background: #ffffff">
+          <span style="font-size: 14px; color: #4f5d75">Symptom</span>
+          <input type="search" value="duplicate activity after sync" aria-label="Symptom" style="flex: 1; border: 0; background: transparent; font: 16px Geist, sans-serif; color: #2d3142; outline: none; min-width: 0">
+        </label>
+        <span style="font-size: 14px; color: #4f5d75">Matches:</span>
+        <a href="#" style="display: flex; align-items: center; min-height: 40px; padding: 0 12px; border-radius: 999px; background: #2d3142; color: #ffffff; font-size: 14px; text-decoration: none">Sync and reconcile</a>
+        <a href="#" style="display: flex; align-items: center; min-height: 40px; padding: 0 12px; border-radius: 999px; border: 1px solid #c9cdd6; background: #ffffff; color: #2d3142; font-size: 14px; text-decoration: none">Training load</a>
+      </div>
+    </section>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+      <section aria-label="Trace diagram" style="flex: 999 1 640px; min-width: 0; background: #ffffff; border: 1px solid #d9dce3; border-radius: 12px; padding: 16px">
+        <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; padding: 0 8px 12px; border-bottom: 1px solid #eceef2; margin-bottom: 8px; font-size: 13px; color: #4f5d75">
+          <b style="color: #2d3142; font-size: 15px">Sync and reconcile</b>
+          <span>Overview · 13 nodes</span>
+          <span style="margin-left: auto">Click any box to open it</span>
+          <a href="#">Open as text list</a>
+        </div>
+        <div style="overflow-x: auto">
+<div style="position: relative; width: 1000px; height: 744px"><svg role="img" aria-label="From Training Log sync button to POST /api/strava/sync" width="71" height="8" viewBox="0 0 71 8" preserveAspectRatio="none" style="position: absolute; left: 184px; top: 296px; width: 71px; height: 8px; overflow: visible; fill: none; stroke: #5a6580; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-1" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#5a6580" stroke="none" style="stroke: none; fill: #5a6580; fill: context-stroke"/></marker></defs><path d="M 0 4 L 67 4" marker-end="url(#dc-arrow-head-filled-1)"></path></svg>
+<svg role="img" aria-label="From POST /api/strava/sync to reconcile_workouts" width="63" height="8" viewBox="0 0 63 8" preserveAspectRatio="none" style="position: absolute; left: 452px; top: 296px; width: 63px; height: 8px; overflow: visible; fill: none; stroke: #5a6580; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-2" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#5a6580" stroke="none" style="stroke: none; fill: #5a6580; fill: context-stroke"/></marker></defs><path d="M 0 4 L 59 4" marker-end="url(#dc-arrow-head-filled-2)"></path></svg>
+<svg aria-hidden="true" width="32" height="8" viewBox="0 0 32 8" preserveAspectRatio="none" style="position: absolute; left: 712px; top: 296px; width: 32px; height: 8px; overflow: visible; fill: none; stroke: #5a6580; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M 0 4 L 32 4"></path></svg>
+<svg aria-hidden="true" width="8" height="504" viewBox="0 0 8 504" preserveAspectRatio="none" style="position: absolute; left: 740px; top: 48px; width: 8px; height: 504px; overflow: visible; fill: none; stroke: #5a6580; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M 4 0 L 4 504"></path></svg>
+<svg role="img" aria-label="From reconcile_workouts to compute_run_metrics" width="31" height="8" viewBox="0 0 31 8" preserveAspectRatio="none" style="position: absolute; left: 744px; top: 44px; width: 31px; height: 8px; overflow: visible; fill: none; stroke: #5a6580; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-5" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#5a6580" stroke="none" style="stroke: none; fill: #5a6580; fill: context-stroke"/></marker></defs><path d="M 0 4 L 27 4" marker-end="url(#dc-arrow-head-filled-5)"></path></svg>
+<svg role="img" aria-label="From reconcile_workouts to _update_duration_curves" width="31" height="8" viewBox="0 0 31 8" preserveAspectRatio="none" style="position: absolute; left: 744px; top: 116px; width: 31px; height: 8px; overflow: visible; fill: none; stroke: #5a6580; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-6" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#5a6580" stroke="none" style="stroke: none; fill: #5a6580; fill: context-stroke"/></marker></defs><path d="M 0 4 L 27 4" marker-end="url(#dc-arrow-head-filled-6)"></path></svg>
+<svg role="img" aria-label="From reconcile_workouts to _ingest_streams" width="31" height="8" viewBox="0 0 31 8" preserveAspectRatio="none" style="position: absolute; left: 744px; top: 188px; width: 31px; height: 8px; overflow: visible; fill: none; stroke: #5a6580; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-7" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#5a6580" stroke="none" style="stroke: none; fill: #5a6580; fill: context-stroke"/></marker></defs><path d="M 0 4 L 27 4" marker-end="url(#dc-arrow-head-filled-7)"></path></svg>
+<svg role="img" aria-label="From reconcile_workouts to compute_best_values" width="31" height="8" viewBox="0 0 31 8" preserveAspectRatio="none" style="position: absolute; left: 744px; top: 260px; width: 31px; height: 8px; overflow: visible; fill: none; stroke: #5a6580; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-8" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#5a6580" stroke="none" style="stroke: none; fill: #5a6580; fill: context-stroke"/></marker></defs><path d="M 0 4 L 27 4" marker-end="url(#dc-arrow-head-filled-8)"></path></svg>
+<svg role="img" aria-label="From reconcile_workouts to _make_proxy" width="31" height="8" viewBox="0 0 31 8" preserveAspectRatio="none" style="position: absolute; left: 744px; top: 332px; width: 31px; height: 8px; overflow: visible; fill: none; stroke: #5a6580; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-9" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#5a6580" stroke="none" style="stroke: none; fill: #5a6580; fill: context-stroke"/></marker></defs><path d="M 0 4 L 27 4" marker-end="url(#dc-arrow-head-filled-9)"></path></svg>
+<svg role="img" aria-label="From reconcile_workouts to _apply_best" width="31" height="8" viewBox="0 0 31 8" preserveAspectRatio="none" style="position: absolute; left: 744px; top: 404px; width: 31px; height: 8px; overflow: visible; fill: none; stroke: #5a6580; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-10" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#5a6580" stroke="none" style="stroke: none; fill: #5a6580; fill: context-stroke"/></marker></defs><path d="M 0 4 L 27 4" marker-end="url(#dc-arrow-head-filled-10)"></path></svg>
+<svg role="img" aria-label="From reconcile_workouts to _apply_stryd_metrics" width="31" height="8" viewBox="0 0 31 8" preserveAspectRatio="none" style="position: absolute; left: 744px; top: 476px; width: 31px; height: 8px; overflow: visible; fill: none; stroke: #5a6580; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-11" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#5a6580" stroke="none" style="stroke: none; fill: #5a6580; fill: context-stroke"/></marker></defs><path d="M 0 4 L 27 4" marker-end="url(#dc-arrow-head-filled-11)"></path></svg>
+<svg role="img" aria-label="From reconcile_workouts to _sync_splits" width="31" height="8" viewBox="0 0 31 8" preserveAspectRatio="none" style="position: absolute; left: 744px; top: 548px; width: 31px; height: 8px; overflow: visible; fill: none; stroke: #5a6580; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-12" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#5a6580" stroke="none" style="stroke: none; fill: #5a6580; fill: context-stroke"/></marker></defs><path d="M 0 4 L 27 4" marker-end="url(#dc-arrow-head-filled-12)"></path></svg>
+<svg role="img" aria-label="From POST /api/strava/reconcile to reconcile_strava_to_workouts" width="63" height="8" viewBox="0 0 63 8" preserveAspectRatio="none" style="position: absolute; left: 452px; top: 680px; width: 63px; height: 8px; overflow: visible; fill: none; stroke: #5a6580; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-13" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#5a6580" stroke="none" style="stroke: none; fill: #5a6580; fill: context-stroke"/></marker></defs><path d="M 0 4 L 59 4" marker-end="url(#dc-arrow-head-filled-13)"></path></svg>
+<svg role="img" aria-label="From reconcile_strava_to_workouts to the workouts table" width="63" height="8" viewBox="0 0 63 8" preserveAspectRatio="none" style="position: absolute; left: 712px; top: 680px; width: 63px; height: 8px; overflow: visible; fill: none; stroke: #5a6580; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-14" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#5a6580" stroke="none" style="stroke: none; fill: #5a6580; fill: context-stroke"/></marker></defs><path d="M 0 4 L 59 4" marker-end="url(#dc-arrow-head-filled-14)"></path></svg>
+<div style="position: absolute; left: 24px; top: 256px; width: 160px; height: 88px; box-sizing: border-box; padding: 8px 12px; display: flex; align-items: center; background: #ffffff; border: 1px solid #c9cdd6; border-radius: 8px; font-size: 13px; line-height: 17px"><span><span style="font: 500 10px 'Geist Mono', monospace; color: #4f5d75; text-transform: uppercase">Screen · browser</span><br><a href="#" style="color: #2d3142; font-weight: 600">Training › Log<br>Sync button</a></span></div>
+<div style="position: absolute; left: 256px; top: 264px; width: 196px; height: 72px; box-sizing: border-box; padding: 8px 12px; display: flex; align-items: center; background: #ffffff; border: 1px solid #c9cdd6; border-radius: 8px; font-size: 13px; line-height: 17px"><span><span style="font: 500 10px 'Geist Mono', monospace; color: #4f5d75; text-transform: uppercase">API · Render</span><br><a href="#" style="font-family: 'Geist Mono', monospace; color: #2d3142; font-weight: 600">POST /api/strava/sync</a></span></div>
+<div style="position: absolute; left: 516px; top: 264px; width: 196px; height: 72px; box-sizing: border-box; padding: 8px 12px; display: flex; align-items: center; background: #ffffff; border: 2px solid #bf4520; border-radius: 8px; font-size: 13px; line-height: 17px"><span><span style="font: 500 10px 'Geist Mono', monospace; color: #4f5d75; text-transform: uppercase">Service · Render</span><br><a href="#" style="font-family: 'Geist Mono', monospace; color: #2d3142; font-weight: 600">reconcile_workouts</a></span></div>
+<div style="position: absolute; left: 776px; top: 24px; width: 200px; height: 48px; box-sizing: border-box; padding: 8px 12px; display: flex; align-items: center; background: #ffffff; border: 1px solid #c9cdd6; border-radius: 8px; font-size: 13px; line-height: 17px"><a href="#" style="font-family: 'Geist Mono', monospace; color: #2d3142">compute_run_metrics</a></div>
+<div style="position: absolute; left: 776px; top: 96px; width: 200px; height: 48px; box-sizing: border-box; padding: 8px 12px; display: flex; align-items: center; background: #ffffff; border: 1px solid #c9cdd6; border-radius: 8px; font-size: 13px; line-height: 17px"><a href="#" style="font-family: 'Geist Mono', monospace; color: #2d3142">_update_duration_curves</a></div>
+<div style="position: absolute; left: 776px; top: 168px; width: 200px; height: 48px; box-sizing: border-box; padding: 8px 12px; display: flex; align-items: center; background: #ffffff; border: 1px solid #c9cdd6; border-radius: 8px; font-size: 13px; line-height: 17px"><a href="#" style="font-family: 'Geist Mono', monospace; color: #2d3142">_ingest_streams</a></div>
+<div style="position: absolute; left: 776px; top: 240px; width: 200px; height: 48px; box-sizing: border-box; padding: 8px 12px; display: flex; align-items: center; background: #ffffff; border: 1px solid #c9cdd6; border-radius: 8px; font-size: 13px; line-height: 17px"><a href="#" style="font-family: 'Geist Mono', monospace; color: #2d3142">compute_best_values</a></div>
+<div style="position: absolute; left: 776px; top: 312px; width: 200px; height: 48px; box-sizing: border-box; padding: 8px 12px; display: flex; align-items: center; background: #ffffff; border: 1px solid #c9cdd6; border-radius: 8px; font-size: 13px; line-height: 17px"><a href="#" style="font-family: 'Geist Mono', monospace; color: #2d3142">_make_proxy</a></div>
+<div style="position: absolute; left: 776px; top: 384px; width: 200px; height: 48px; box-sizing: border-box; padding: 8px 12px; display: flex; align-items: center; background: #ffffff; border: 1px solid #c9cdd6; border-radius: 8px; font-size: 13px; line-height: 17px"><a href="#" style="font-family: 'Geist Mono', monospace; color: #2d3142">_apply_best</a></div>
+<div style="position: absolute; left: 776px; top: 456px; width: 200px; height: 48px; box-sizing: border-box; padding: 8px 12px; display: flex; align-items: center; background: #ffffff; border: 1px solid #c9cdd6; border-radius: 8px; font-size: 13px; line-height: 17px"><a href="#" style="font-family: 'Geist Mono', monospace; color: #2d3142">_apply_stryd_metrics</a></div>
+<div style="position: absolute; left: 776px; top: 528px; width: 200px; height: 48px; box-sizing: border-box; padding: 8px 12px; display: flex; align-items: center; background: #ffffff; border: 1px solid #c9cdd6; border-radius: 8px; font-size: 13px; line-height: 17px"><a href="#" style="font-family: 'Geist Mono', monospace; color: #2d3142">_sync_splits</a></div>
+<div style="position: absolute; left: 256px; top: 648px; width: 196px; height: 72px; box-sizing: border-box; padding: 8px 12px; display: flex; align-items: center; background: #ffffff; border: 1px solid #c9cdd6; border-radius: 8px; font-size: 13px; line-height: 17px"><span><span style="font: 500 10px 'Geist Mono', monospace; color: #4f5d75; text-transform: uppercase">API · Render</span><br><a href="#" style="font-family: 'Geist Mono', monospace; color: #2d3142; font-weight: 600">POST /api/strava/reconcile</a></span></div>
+<div style="position: absolute; left: 516px; top: 648px; width: 196px; height: 72px; box-sizing: border-box; padding: 8px 12px; display: flex; align-items: center; background: #ffffff; border: 1px solid #c9cdd6; border-radius: 8px; font-size: 13px; line-height: 17px"><span><span style="font: 500 10px 'Geist Mono', monospace; color: #4f5d75; text-transform: uppercase">Service · Render</span><br><a href="#" style="font-family: 'Geist Mono', monospace; color: #2d3142; font-weight: 600">reconcile_strava_to_workouts</a></span></div>
+<div style="position: absolute; left: 776px; top: 648px; width: 200px; height: 72px; box-sizing: border-box; padding: 8px 12px; display: flex; align-items: center; background: #eef1f7; border: 1px solid #c9cdd6; border-radius: 8px; font-size: 13px; line-height: 17px"><span><span style="font: 500 10px 'Geist Mono', monospace; color: #4f5d75; text-transform: uppercase">Table · Neon</span><br><a href="#" style="font-family: 'Geist Mono', monospace; color: #2d3142; font-weight: 600">workouts</a></span></div>
+<div style="position: absolute; left: 256px; top: 612px; font: 500 12px 'Geist Mono', monospace; color: #4f5d75">Second entry point</div></div>
+
+        </div>
+      </section>
+
+      <aside aria-label="Selected node" style="flex: 1 1 280px; max-width: 300px; background: #ffffff; border: 1px solid #d9dce3; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+        <div style="font: 500 11px 'Geist Mono', monospace; color: #4f5d75; text-transform: uppercase">Selected · service</div>
+        <div style="font: 600 18px 'Geist Mono', monospace; word-break: break-all">reconcile_workouts</div>
+        <div style="font-size: 14px; line-height: 1.5">Merges new Strava and Stryd activities into one workout per run, then recomputes metrics, best values and splits.</div>
+        <div style="display: flex; flex-direction: column; gap: 6px; font-size: 14px">
+          <span><span style="color: #4f5d75">Runs on</span> Render (web)</span>
+          <span><span style="color: #4f5d75">File</span> <a href="#" style="font-family: 'Geist Mono', monospace">backend/services/reconcile.py</a></span>
+          <span><span style="color: #4f5d75">Called by</span> <a href="#" style="font-family: 'Geist Mono', monospace">POST /api/strava/sync</a></span>
+          <span><span style="color: #4f5d75">Calls</span> 8 functions</span>
+          <span><span style="color: #4f5d75">Writes</span> <a href="#">workouts</a></span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <a href="#" style="display: flex; align-items: center; justify-content: center; min-height: 44px; border-radius: 8px; background: #2d3142; color: #ffffff; text-decoration: none; font-weight: 500">Open code on GitHub</a>
+          <a href="#" style="display: flex; align-items: center; justify-content: center; min-height: 44px; border-radius: 8px; border: 1px solid #c9cdd6; color: #2d3142; text-decoration: none; font-weight: 500">Wiki: Sync and reconcile</a>
+        </div>
+        <div style="padding-top: 12px; border-top: 1px solid #eceef2; font-size: 14px; display: flex; flex-direction: column; gap: 6px">
+          <b style="font-size: 13px">Related</b>
+          <span>Tolerance for duplicates: <span style="font-family: 'Geist Mono', monospace">_TOLERANCE = 5 min</span></span>
+          <a href="Findings.dc.html">1 finding: README.md is out of date</a>
+          <a href="#">History: 6 sprints touched this</a>
+        </div>
+      </aside>
+    </div>
+
+    <footer style="display: flex; justify-content: flex-end; font: 12px 'Geist Mono', monospace; color: #4f5d75">develop · 4af9811951e6 · built 2026-12-07 12:29</footer>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1140}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
