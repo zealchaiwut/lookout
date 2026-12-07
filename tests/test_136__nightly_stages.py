@@ -47,12 +47,13 @@ def test_136__llm_stage_only_with_budget(vault, monkeypatch):
 
 def test_136__real_default_run_makes_no_llm_calls(vault, monkeypatch):
     import llm
-    def boom(*a, **k):
-        raise AssertionError("LLM called")
-    monkeypatch.setattr(llm, "ask", boom)
+    asked = []
+    monkeypatch.setattr(llm, "ask", lambda *a, **k: asked.append(a) or "")
     res = ns.run_stages("t", vault, REPO_ROOT / "targets.yaml")
+    assert asked == []
     assert set(res) == set(ns.DETERMINISTIC_STAGES) | set(ns.LLM_STAGES)
-    assert all(r["status"] != ns.ERROR or "LLM" not in r["detail"] for r in res.values())
+    assert not any(r["status"] == ns.ERROR and "LLM" in r["detail"] for r in res.values())
+    assert res["catalog_naming"]["status"] == ns.SKIPPED
 
 
 def test_136__failing_stage_does_not_stop_others(vault, monkeypatch):

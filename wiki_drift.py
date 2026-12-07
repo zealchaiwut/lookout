@@ -133,8 +133,16 @@ def parse(text):
 
 
 def candidates(graph, files, repo):
+    return raise_candidates(graph, files, repo)[0]
+
+
+def raise_candidates(graph, files, repo):
+    """Return (candidates, failed). `failed` is True when the LLM call produced no
+    reply at all (llm.ask returned the empty fallback), as opposed to a reply with
+    no verified candidates."""
     repo = Path(repo)
     reply = llm.ask(build_prompt(graph, files, repo), fallback="", purpose="wiki-drift")
+    failed = not (reply or "").strip()
     out, cache = [], {}
     for c in parse(reply):
         dl = locate(repo, c.get("doc_file"), c.get("doc_quote"), c.get("doc_line"), cache)
@@ -143,10 +151,10 @@ def candidates(graph, files, repo):
             out.append({"claim": str(c["claim"]),
                         "doc_file": c["doc_file"], "doc_line": dl, "doc_quote": _norm(c["doc_quote"]),
                         "code_file": c["code_file"], "code_line": cl, "code_quote": _norm(c["code_quote"])})
-    return out
+    return out, failed
 
 
-def render(stale, cands):
+def render(stale, cands, failed=False):
     L = [DEBUG, "", "### Stale docs", ""]
     if stale:
         for s in stale:
@@ -162,7 +170,9 @@ def render(stale, cands):
         L += [f'- Candidate: {c["claim"]}',
               f'  - doc: "{c["doc_quote"]}" — {c["doc_file"]}:{c["doc_line"]}',
               f'  - code: "{c["code_quote"]}" — {c["code_file"]}:{c["code_line"]}']
-    if not cands:
+    if failed:
+        L.append("LLM call failed: no candidate check was performed (this is not a clean result).")
+    elif not cands:
         L.append("None raised.")
     return "\n".join(L) + "\n"
 
@@ -182,8 +192,8 @@ def generate(target, feature_id, vault, repo, index=None):
     cat = vault / "projects" / target / "features.yaml"
     features = feature_catalog.parse_catalog(cat) if cat.exists() else []
     stale = stale_docs(repo, mapped_docs(features, feature_id, files, roots, repo), files)
-    cands = candidates(graph, files, repo) if llm.enabled() else []
-    wiki.write_text(wiki_narrative._strip_debug(wiki.read_text()) + "\n" + render(stale, cands))
+    cands, failed = raise_candidates(graph, files, repo) if llm.enabled() else ([], False)
+    wiki.write_text(wiki_narrative._strip_debug(wiki.read_text()) + "\n" + render(stale, cands, failed))
     return wiki
 
 
