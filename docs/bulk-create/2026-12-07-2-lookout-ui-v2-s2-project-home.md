@@ -2,7 +2,7 @@
 
 - Date: 2026-12-07
 - Sprint label: sprint-27
-- Default labels: lookout, ui-v2, home (plus `backlog`; the `uat` tag is omitted because it collides with the `UAT` state label)
+- Default labels: lookout, ui-v2, home (plus `backlog`)
 - Sprint goal: Opening a project explains what it does, how it runs, what changed and what to do next.
 - Depends on: S1.
 - Status: queued (created; dispatch after dependencies merge)

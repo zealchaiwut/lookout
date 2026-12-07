@@ -2,7 +2,7 @@
 
 - Date: 2026-12-07
 - Sprint label: sprint-31
-- Default labels: lookout, ui-v2, wiki (plus `backlog`; the `uat` tag is omitted because it collides with the `UAT` state label)
+- Default labels: lookout, ui-v2, wiki (plus `backlog`)
 - Sprint goal: Each feature wiki page reads as a short explainer: what it does, how it is calculated, settings, history and open questions.
 - Depends on: S1.
 - Status: queued (created; dispatch after dependencies merge)

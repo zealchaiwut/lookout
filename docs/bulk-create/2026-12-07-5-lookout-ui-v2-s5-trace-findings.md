@@ -2,7 +2,7 @@
 
 - Date: 2026-12-07
 - Sprint label: sprint-30
-- Default labels: lookout, ui-v2, trace, findings (plus `backlog`; the `uat` tag is omitted because it collides with the `UAT` state label)
+- Default labels: lookout, ui-v2, trace, findings (plus `backlog`)
 - Sprint goal: Trace is a clickable diagram from a symptom to the code; Findings is a triage list you can act on.
 - Depends on: S1.
 - Status: queued (created; dispatch after dependencies merge)

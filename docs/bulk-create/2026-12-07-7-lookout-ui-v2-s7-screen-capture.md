@@ -2,7 +2,7 @@
 
 - Date: 2026-12-07
 - Sprint label: sprint-32
-- Default labels: lookout, ui-v2, capture (plus `backlog`; the `uat` tag is omitted because it collides with the `UAT` state label)
+- Default labels: lookout, ui-v2, capture (plus `backlog`)
 - Sprint goal: Resync captures every screen of the running UAT app, logged in, at desktop and phone size, and Lookout shows them everywhere.
 - Depends on: S1 (and perf-coach capture login sprint, optional).
 - Status: queued (created; dispatch after dependencies merge)
