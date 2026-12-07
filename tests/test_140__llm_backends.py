@@ -22,7 +22,8 @@ class Fake:
 @pytest.fixture
 def env(monkeypatch, tmp_path):
     monkeypatch.setenv("LOOKOUT_LLM", "1")
-    for k in ("LOOKOUT_LLM_BACKEND", "LOOKOUT_LLM_MODEL", "LOOKOUT_LLM_TIMEOUT"):
+    for k in ("LOOKOUT_LLM_BACKEND", "LOOKOUT_LLM_MODEL", "LOOKOUT_LLM_TIMEOUT",
+              "LOOKOUT_CLAUDE_BIN", "COMMANDER_CLAUDE_BIN"):
         monkeypatch.delenv(k, raising=False)
     cfg = tmp_path / "t.yaml"
     monkeypatch.setenv("LOOKOUT_TARGETS_YAML", str(cfg))

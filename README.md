@@ -110,7 +110,7 @@ GITHUB_TOKEN=...
 NOTION_TOKEN=...
 LOOKOUT_LLM=1        # optional — enables model-backed enrichment
 LOOKOUT_CLAUDE_BIN=claude-ica   # CLI to run (falls back to COMMANDER_CLAUDE_BIN, then `claude`); set on the mini
-LOOKOUT_LLM_MODEL=claude-sonnet-5-5   # must be an ICA-served id when using claude-ica
+LOOKOUT_LLM_MODEL=claude-sonnet-5-5   # ICA-served id; also the default whenever LOOKOUT_CLAUDE_BIN is claude-ica
 ```
 
 No metered Anthropic API key is ever used. Two backends exist: `cli` (default,

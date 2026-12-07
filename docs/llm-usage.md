@@ -103,7 +103,7 @@ python llm.py --status
 | Variable | Default | Meaning |
 |---|---|---|
 | `LOOKOUT_LLM` | unset (off) | `1`/`true`/`yes`/`on` enables model calls |
-| `LOOKOUT_LLM_MODEL` | `haiku` | model passed to `claude --model` |
+| `LOOKOUT_LLM_MODEL` | `haiku` (`claude-sonnet-5-5` when the CLI is `claude-ica`) | model passed to `claude --model` |
 | `LOOKOUT_LLM_TIMEOUT` | `120` | seconds before a call is abandoned |
 
 Haiku is the default deliberately. Every task below is structured, bounded, and
