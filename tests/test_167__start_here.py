@@ -51,3 +51,21 @@ def test_167__real_perf_coach_counts():
         return
     acts = ph.next_actions(v, "perf-coach")
     assert acts[0]["n"] == 151 and "suggested feature" in acts[0]["text"]
+
+
+def test_167__missing_sources_card_iff_non_ok(tmp_path):
+    with_missing = ph.next_actions(_vault(tmp_path / "a", absent=1), "x")
+    assert any("missing source" in a["text"] for a in with_missing)
+    none_missing = ph.next_actions(_vault(tmp_path / "b", absent=0), "x")
+    assert not any("missing source" in a["text"] for a in none_missing)
+
+
+def test_167__real_perf_coach_no_missing_sources_card():
+    v = ROOT / "vault"
+    mans = sorted((v / "projects/perf-coach/raw").glob("*/manifest.json"))
+    if not mans:
+        return
+    srcs = json.loads(mans[-1].read_text()).get("sources", {})
+    bad = [s for s in srcs.values() if s.get("status") != "ok"]
+    acts = ph.next_actions(v, "perf-coach")
+    assert bool(bad) == any("missing source" in a["text"] for a in acts)
