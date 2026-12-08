@@ -5,7 +5,9 @@ Reads vault/projects/<target>/features.yaml and renders: header counts, the
 queue. Review buttons are rendered `disabled`; serve_site.py strips that marker
 when it serves the page, so a static file:// copy is read-only.
 """
+import difflib
 import html
+import json
 import re
 from pathlib import Path
 
@@ -76,22 +78,113 @@ def _summary(f):
     return str(ev)
 
 
-def duplicates(feats: list) -> dict:
-    """id -> id of the feature a candidate likely duplicates (same label, or 2+ shared files)."""
-    out = {}
+def _graph(vault, project, fid):
+    if vault is None:
+        return {}
+    p = Path(vault) / "projects" / project / "features" / f"{fid}.json"
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def _files(vault, project, f) -> set:
+    fs = set(f.get("files") or [])
+    if vault is not None and not fs:
+        p = Path(vault) / "projects" / project / "features" / f"{f['id']}.files.json"
+        try:
+            fs = set(json.loads(p.read_text(encoding="utf-8")))
+        except (OSError, ValueError, TypeError):
+            pass
+    return fs
+
+
+def _symbol(ep: str) -> str:
+    return str(ep).split("::")[-1].strip()
+
+
+def _norm_label(s) -> str:
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", str(s).lower()).split())
+
+
+def hints(feats: list, vault=None, project=None) -> dict:
+    """id -> {"into", "kind", "reason"}: the strongest hint that a candidate is part of another feature.
+
+    Signals, strongest first: shares 2+ files; the candidate's entry point is called by the other
+    feature's graph; a near-duplicate label. Files and graphs come from the feature yaml and, when a
+    vault is given, vault/projects/<project>/features/<id>.{files.json,json}.
+    """
     live = [f for f in feats if not f.get("merged_into")]
+    files = {f["id"]: _files(vault, project, f) for f in live}
+    graphs = {}
+    out = {}
     for f in live:
         if f.get("status") != "candidate":
             continue
-        lab = (f.get("label") or f["id"]).strip().lower()
-        fs = set(f.get("files") or [])
+        best = None  # (rank, strength, into, kind, reason)
+        lab = _norm_label(f.get("label") or f["id"])
+        syms = {_symbol(e) for e in f.get("entry_points") or [] if e}
         for o in live:
             if o["id"] == f["id"] or o.get("status") == "dismissed":
                 continue
-            if (o.get("label") or o["id"]).strip().lower() == lab or len(fs & set(o.get("files") or [])) >= 2:
-                out[f["id"]] = o["id"]
-                break
+            conf = 1 if o.get("status") == "confirmed" else 0
+            shared = sorted(files[f["id"]] & files[o["id"]])
+            if len(shared) >= 2:
+                cand = (3, conf, len(shared), o["id"], "files",
+                        f"shares {len(shared)} files with {o.get('label') or o['id']}: {', '.join(shared[:3])}")
+            else:
+                cand = None
+                if syms and vault is not None:
+                    g = graphs.setdefault(o["id"], _graph(vault, project, o["id"]))
+                    called = {n.get("symbol") for n in g.get("nodes") or []} - \
+                        {_symbol(e) for e in o.get("entry_points") or []}
+                    called |= {e.get("to") for e in g.get("edges") or []}
+                    hit = sorted(x for x in syms & called if x)
+                    if hit:
+                        cand = (2, conf, 1, o["id"], "called",
+                                f"{hit[0]} is called by the entry point of {o.get('label') or o['id']}")
+                if cand is None:
+                    ol = _norm_label(o.get("label") or o["id"])
+                    if ol == lab or (len(lab) > 8 and difflib.SequenceMatcher(None, lab, ol).ratio() >= 0.9):
+                        cand = (1, conf, 1, o["id"], "label",
+                                f"its name is nearly the same as {o.get('label') or o['id']}")
+            if cand and (best is None or cand[:3] > best[:3]):
+                best = cand
+        if best:
+            out[f["id"]] = {"into": best[3], "kind": best[4], "reason": best[5]}
     return out
+
+
+def duplicates(feats: list, vault=None, project=None) -> dict:
+    """id -> id of the feature a candidate likely duplicates (one of its hints)."""
+    return {k: v["into"] for k, v in hints(feats, vault, project).items()}
+
+
+def screen_capture(vault, project, screen):
+    """Path (relative to vault) of the latest desktop capture of a screen, or None (S7 writes these)."""
+    root = Path(vault) / "projects" / project / "screens"
+    if not root.is_dir():
+        return None
+    slug = _slug(Path(str(screen)).stem if "/" in str(screen) else screen)
+    for d in sorted((p for p in root.iterdir() if p.is_dir()), reverse=True):
+        for cand in (d / "desktop" / f"{slug}.png", d / f"{slug}.png"):
+            if cand.is_file():
+                return cand.relative_to(vault).as_posix()
+    return None
+
+
+def _where(vault, project, f):
+    screens = f.get("screens") or []
+    if not screens:
+        return ""
+    name = str(screens[0])
+    shot = screen_capture(vault, project, name) if vault is not None else None
+    if shot:
+        body = (f'<img class="shot" src="../{ESC(shot)}" alt="Screenshot of the {ESC(name)} screen" loading="lazy">'
+                f'<span class="shot-cap">{ESC(name)}</span>')
+    else:
+        body = f'<div class="screen-card"><b>{ESC(name)}</b><span>screen</span></div>'
+    return f'<div class="where"><h4>Where you see it</h4>{body}</div>'
 
 
 def _slug(s):
@@ -105,9 +198,9 @@ def _form(project, fid, action, label, extra="", primary=False):
             f'<button type="submit"{cls}{DISABLED}>{label}</button></form>')
 
 
-def _actions(project, f, confirmed_ids):
+def _actions(project, f, confirmed_ids, pre=None):
     fid = f["id"]
-    opts = "".join(f'<option value="{ESC(o)}">{ESC(o)}</option>' for o in confirmed_ids if o != fid)
+    opts = "".join(f'<option value="{ESC(o)}"{" selected" if o == pre else ""}>{ESC(o)}</option>' for o in confirmed_ids if o != fid)
     merge = (_form(project, fid, "merge", "Merge into",
                    f'<select name="into" aria-label="Merge {ESC(fid)} into"{DISABLED}>{opts}</select>')
              if opts else "")
@@ -118,7 +211,7 @@ def _actions(project, f, confirmed_ids):
             f'{_form(project, fid, "dismiss", "Dismiss")}</div>')
 
 
-def _detail(project, f, by_rel, atlas_map=None, confirmed_ids=None, dup_of=None):
+def _detail(project, f, by_rel, atlas_map=None, confirmed_ids=None, hint=None, where=""):
     fid = f["id"]
     base = f"projects/{project}"
     wiki = by_rel.get(f"{base}/atlas/{fid}.md")
@@ -154,13 +247,15 @@ def _detail(project, f, by_rel, atlas_map=None, confirmed_ids=None, dup_of=None)
     area = f.get("area") or "Uncategorized"
     summ = _summary(f)
     eps = f.get("entry_points") or []
-    dup = (f'<p class="dup"><b>Looks like part of {ESC(dup_of)}.</b></p>' if dup_of else "")
-    actions = _actions(project, f, confirmed_ids or []) if status == "candidate" else ""
+    dup = (f'<div class="hint" data-hint="{ESC(hint["kind"])}"><b>Looks like part of {ESC(hint["into"])}.</b> '
+           f'<span class="why">{ESC(hint["reason"])}</span></div>' if hint else "")
+    actions = (_actions(project, f, confirmed_ids or [], hint["into"] if hint else None)
+               if status == "candidate" else "")
     return (
         f'<article class="detail" id="d-{ESC(project)}-{ESC(fid)}" data-id="{ESC(fid)}" data-status="{ESC(status)}">'
         f'<div class="kind">{ESC(kind)} · {ESC(area)}</div>'
         f'<h3>{ESC(f.get("label") or fid)} <span class="status {ESC(status)}">{ESC(status)}</span></h3>'
-        + (f'<p class="summary">{ESC(summ)}</p>' if summ else "") + actions + dup +
+        + (f'<p class="summary">{ESC(summ)}</p>' if summ else "") + dup + actions + where +
         '<div class="evidence"><h4>Evidence</h4>'
         f'<h5>Entry point</h5>{ul(eps[:1] if eps else [])}'
         f'<h5>Files</h5>{ul(f.get("files") or [])}'
@@ -208,23 +303,24 @@ def _tree(project, feats):
     return '<nav class="feature-tree" aria-label="Features">' + "".join(out) + "</nav>"
 
 
-def page_counts(allf: list) -> dict:
+def page_counts(allf: list, vault=None, project=None) -> dict:
     live = [f for f in allf if not f.get("merged_into")]
     dismissed = [f for f in allf if f.get("status") == "dismissed" or f.get("merged_into")]
     confirmed = [f for f in live if f.get("status") == "confirmed"]
     pending = [f for f in live if f.get("status") == "candidate"]
-    dup = duplicates(allf)
+    dup = duplicates(allf, vault, project)
     return {"total": len(allf), "pending": len(pending), "confirmed": len(confirmed),
             "dismissed": len(dismissed), "reviewed": len(confirmed) + len(dismissed),
             "screen": sum(1 for f in live if f.get("screens")),
             "dups": sum(1 for f in pending if f["id"] in dup)}
 
 
-def _project_section(project, feats, by_rel, amap):
+def _project_section(project, feats, by_rel, amap, vault=None):
     allf = feats
     live = [f for f in allf if not f.get("merged_into")]
-    c = page_counts(allf)
-    dup = duplicates(allf)
+    c = page_counts(allf, vault, project)
+    hnt = hints(allf, vault, project)
+    dup = {k: v["into"] for k, v in hnt.items()}
     confirmed_ids = [f["id"] for f in live if f.get("status") == "confirmed"]
     dflt = default_area(live)
     areas = sorted({f.get("area") or "Uncategorized" for f in live})
@@ -259,7 +355,7 @@ def _project_section(project, feats, by_rel, amap):
             f'{len(fs)} suggestions</span><a class="next-area" data-next="{ESC(nxt)}" '
             f'href="#area-{ESC(project)}-{_slug(nxt)}">Next area →</a></div><ul class="fp-rows">{rows}</ul></div>')
     details = "".join(
-        _detail(project, f, by_rel, amap, confirmed_ids, dup.get(f["id"])).replace(
+        _detail(project, f, by_rel, amap, confirmed_ids, hnt.get(f["id"]), _where(vault, project, f)).replace(
             'class="detail"', 'class="detail sel"' if f["id"] == sel_id else 'class="detail"', 1)
         for f in live)
     cs = counts(allf)
@@ -294,7 +390,7 @@ def render_body(vault: Path, projects: list, notes: list) -> str:
         unm_html = ("<h3>Unmapped atlas notes <span class=\"count\">%d</span></h3><ul class=\"unmapped\">" % len(unm)
                     + "".join(f'<li><code>{ESC(u["note"])}</code> {ESC(u.get("title") or "")}</li>'
                               for u in unm) + "</ul>") if unm else ""
-        sections.append(_project_section(project, feats, by_rel, amap) + unm_html + "</section>")
+        sections.append(_project_section(project, feats, by_rel, amap, vault) + unm_html + "</section>")
     if not sections:
         sections.append("<p>No feature catalog yet. Run <code>python3 catalog_seed.py &lt;target&gt;</code>.</p>")
     return (f"<h1>Features</h1><p class=\"fp-counts\">{total['features']} features · "
@@ -344,6 +440,13 @@ CSS = """\
 .badge { flex: none; padding: .15rem .6rem; border-radius: 999px; font-size: .8rem; border: 1px solid var(--border); }
 .badge.confirmed { color: #1f6b3d; } .badge.candidate { color: #a63a19; }
 .detail .kind { font-family: var(--mono, monospace); font-size: .8rem; text-transform: uppercase; color: var(--text-muted, #666); }
+.hint { border: 1px solid var(--accent); border-radius: 6px; padding: .5rem .8rem; margin: .5rem 0; }
+.hint .why { color: var(--text-muted, #666); }
+.where { margin: .6rem 0; }
+.where .shot { max-width: 100%; border: 1px solid var(--border); border-radius: 6px; }
+.where .shot-cap { display: block; font-size: .8rem; color: var(--text-muted, #666); }
+.screen-card { display: inline-flex; flex-direction: column; border: 1px dashed var(--border); border-radius: 6px; padding: .6rem 1rem; }
+.screen-card span { font-size: .8rem; color: var(--text-muted, #666); }
 .rv button.primary { background: var(--text); color: var(--bg); }
 .detail[data-status]:not([data-status="candidate"]) .rq-actions { display: none; }
 .rv-toast { position: fixed; bottom: 1rem; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg);
