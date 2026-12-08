@@ -1,0 +1,6 @@
+# sprint-29 changelog
+
+- #173: `diagrams_index.py` — Diagrams index page (`site/<project>/diagrams/index.html`): filter chips (All, System, Screens, Features, with counts), one section per screen with a card per sub-view, and a System and features grid. Every section is visible with JS off; the chips in `lookout.js` only hide cards.
+- #174: Missing diagram state — a diagram not yet built shows as a card instead of a 404 (`/<project>/diagrams/<file>` redirects to the index anchor). `POST /build/diagram/<project>/<screen|feature>/<id>` (localhost only, `serve_site.py`) builds one diagram and the index, then redirects back to its card. `render_site.write_diagrams` gained an `only=(kind, id)` option.
+- #175: `system_diagram.py` — per-project System diagram: one zone per runtime from `targets.yaml`, boxes from the code index (screens, API, tables, worker jobs, external LLM), rendered and linted by `diagram_render`. Linked from the project home and the Diagrams index. CLI: `python3 system_diagram.py <target> [--vault D] [--targets-yaml F] [--out DIR]`.
+- #176: Map page rebuilt in `map_view.py` — feature picker, runtime columns (browser, web, worker, database, external), plain-words box kinds (Screen, API, Service, Module, Function, Table, Job, External) and a selection panel; interactions in `lookout.js`/`lookout.css`.
