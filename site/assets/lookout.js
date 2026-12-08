@@ -129,9 +129,14 @@
     fig.addEventListener("dblclick", function () { on = false; focus(""); });
   });
 
-  // Trace view: filter the index as you type. Without JS the full list shows.
+  // Trace view: filter the index as you type; ?q= prefills and opens the best match.
+  // Without JS the form submits to the same page and the server answers.
   doc.querySelectorAll("input[data-trace-search]").forEach(function (box) {
     var items = doc.querySelectorAll(".trace-index li");
+    var best = doc.querySelector("[data-trace-results][data-best]");
+    var m = /[?&]q=([^&]*)/.exec(location.search);
+    if (m && !box.value) { try { box.value = decodeURIComponent(m[1].replace(/\+/g, " ")); } catch (e) {} }
+    if (best && !location.hash) location.hash = "trace-" + best.getAttribute("data-best");
     box.addEventListener("input", function () {
       var qs = box.value.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
       items.forEach(function (li) {
