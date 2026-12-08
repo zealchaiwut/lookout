@@ -144,3 +144,14 @@
 .mp-chips { gap: 8px; }
 .mp-chip { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--rule-solid); color: var(--ink); text-decoration: none; }
 .mp-muted { color: var(--muted); }
+
+/* Trace side panel (#178) */
+.trace-diagram .node-link { cursor: pointer; }
+.trace-diagram .node.sel rect { stroke: var(--accent); stroke-width: 2.5; }
+.tp { background: var(--paper); border: 1px solid var(--rule-solid); border-radius: 12px; padding: 20px; font-size: 14px; margin: 12px 0; }
+.tp-panel[hidden] { display: none; }
+.tp-kicker { font: 500 12px var(--mono); text-transform: uppercase; letter-spacing: .06em; }
+.tp b { font: 600 17px var(--font-label); }
+.tp dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; }
+.tp dt { color: var(--text-muted); }
+.tp-links { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }

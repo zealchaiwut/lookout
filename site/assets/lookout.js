@@ -424,3 +424,33 @@ document.querySelectorAll('section.fp').forEach(function(sec){
   });
   fromHash();
 })();
+
+// Trace side panel (#178): clicking a box swaps the panel; without JS the link navigates
+// and the panel shows the focal node.
+(function () {
+  "use strict";
+  document.querySelectorAll(".trace-feature").forEach(function (sec) {
+    var panels = sec.querySelectorAll("[data-panel-node]");
+    if (!panels.length) return;
+    function show(id) {
+      var hit = false;
+      panels.forEach(function (p) {
+        var on = p.getAttribute("data-panel-node") === id;
+        p.hidden = !on; hit = hit || on;
+      });
+      sec.querySelectorAll(".node").forEach(function (n) {
+        n.classList.toggle("sel", n.getAttribute("data-id") === id);
+      });
+      return hit;
+    }
+    sec.querySelectorAll(".node-link").forEach(function (a) {
+      a.addEventListener("click", function (e) {
+        var g = a.querySelector(".node");
+        if (g && show(g.getAttribute("data-id"))) e.preventDefault();
+      });
+    });
+    sec.querySelectorAll("[data-pick-node]").forEach(function (a) {
+      a.addEventListener("click", function (e) { e.preventDefault(); show(a.getAttribute("data-pick-node")); });
+    });
+  });
+})();
