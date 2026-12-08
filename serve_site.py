@@ -225,7 +225,7 @@ class Handler(SimpleHTTPRequestHandler):
             cur = next((f for f in allf if f["id"] == one("id")), {})
             body = {"ok": True, "id": one("id"), "status": cur.get("status", "candidate"),
                     "label": cur.get("label") or one("id"), "undo": before,
-                    "counts": features_page.page_counts(allf)}
+                    "counts": features_page.page_counts(allf, self.vault_dir, target)}
             self._send(200, json.dumps(body).encode("utf-8"), "application/json")
             return
         self.send_response(303)
