@@ -459,3 +459,77 @@ document.querySelectorAll('section.fp').forEach(function(sec){
     });
   });
 })();
+
+// Findings page (#181): filters, expand, and Confirm/Dismiss without reload.
+// Without JS every row is expanded and the buttons are plain forms.
+(function () {
+  "use strict";
+  var page = document.querySelector("[data-findings-page]");
+  if (!page) return;
+  var rows = [].slice.call(page.querySelectorAll(".finding-row"));
+  var state = {status: "new", kind: "", feature: ""};
+  function apply() {
+    var shown = 0;
+    rows.forEach(function (r) {
+      var ok = r.getAttribute("data-status") === state.status &&
+        (!state.kind || r.getAttribute("data-kind") === state.kind) &&
+        (!state.feature || r.getAttribute("data-feature") === state.feature);
+      r.hidden = !ok; if (ok) shown++;
+    });
+    var s = page.querySelector("[data-showing]");
+    if (s) s.textContent = "Showing " + shown + " of " + rows.length + ".";
+  }
+  function counts() {
+    ["new", "confirmed"].forEach(function (k) {
+      var el = page.querySelector('[data-count="' + k + '"]');
+      if (el) el.textContent = rows.filter(function (r) { return r.getAttribute("data-status") === k; }).length;
+    });
+  }
+  function chip(sel, attr, key, toggle) {
+    page.querySelectorAll(sel).forEach(function (b) {
+      b.addEventListener("click", function () {
+        var v = b.getAttribute(attr);
+        state[key] = toggle && state[key] === v ? "" : v;
+        page.querySelectorAll(sel).forEach(function (o) {
+          o.classList.toggle("filter-chip--active", state[key] === o.getAttribute(attr));
+        });
+        apply();
+      });
+    });
+  }
+  chip("[data-filter-status]", "data-filter-status", "status", false);
+  chip("[data-filter-kind]", "data-filter-kind", "kind", true);
+  var sel = page.querySelector("[data-filter-feature]");
+  if (sel) sel.addEventListener("change", function () { state.feature = sel.value; apply(); });
+  rows.forEach(function (r) {
+    r.classList.add("is-collapsed");
+    r.querySelector("[data-finding-toggle]").addEventListener("click", function (e) {
+      if (e.target.closest("form,a")) return;
+      r.classList.toggle("is-collapsed");
+    });
+    r.querySelectorAll("form[data-finding-action]").forEach(function (f) {
+      // Post into a hidden frame: the JSON reply updates the row, the page never reloads.
+      var fr = page.querySelector("iframe[name=finding-sink]");
+      if (!fr) {
+        fr = doc.createElement("iframe"); fr.name = "finding-sink"; fr.hidden = true;
+        fr.title = "Saving"; page.appendChild(fr);
+      }
+      f.target = "finding-sink";
+      f.addEventListener("submit", function () {
+        var redirect = f.querySelector("input[name=redirect]");
+        if (redirect) redirect.disabled = true;  // ask for JSON, not the 303 back to the page
+        fr.onload = function () {
+          var j = null;
+          try { j = JSON.parse(fr.contentDocument.body.textContent); } catch (err) { j = null; }
+          if (redirect) redirect.disabled = false;
+          if (!j || !j.ok) { window.alert("Could not save. Is the site served with serve_site.py?"); return; }
+          r.setAttribute("data-status", j.status);
+          var bd = r.querySelector("[data-status-badge]");
+          bd.textContent = j.status; bd.className = "badge badge-" + j.status;
+          counts(); apply();
+        };
+      });
+    });
+  });
+  apply();
+})();
