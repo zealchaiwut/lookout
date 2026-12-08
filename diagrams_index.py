@@ -29,7 +29,10 @@ button.chip { background: transparent; font: inherit; cursor: pointer; color: va
 .dx-card .dx-body { padding: .8rem 1rem; display: flex; flex-direction: column; gap: .25rem; }
 .dx-card .dx-kind { font-size: .7rem; text-transform: uppercase; color: var(--muted, #666); }
 .dx-card .dx-sum { font-size: .85rem; color: var(--muted, #666); }
-.dx-card.dx-missing { border-style: dashed; }
+.dx-card.dx-missing { border: 2px dashed var(--accent, #bf4520); }
+.dx-card:target { outline: 3px solid var(--accent, #bf4520); outline-offset: 2px; }
+.dx-card .dx-reason { font-size: .85rem; color: var(--text); }
+.dx-card form { margin: .4rem 0 0; }
 .dx-thumb svg { max-width: 100%; height: 90px; }
 """
 
@@ -64,14 +67,32 @@ def thumbnail(graph: dict) -> str:
     return "".join(out)
 
 
-def _card(kind, title, summary, href, graph=None, missing=False):
+def _card(kind, title, summary, href, graph=None, missing=False, cid=None, build=None):
     thumb = thumbnail(graph) if graph and not missing else ""
+    form = ""
+    if missing and build:  # enabled only under serve_site (data-needs-server is stripped there)
+        form = (f'<form method="post" action="{ESC(build)}"><button type="submit" class="chip" '
+                f'disabled data-needs-server="1">Build diagram</button></form>')
+    sumcls = "dx-reason" if missing else "dx-sum"
     inner = (f'<div class="dx-thumb" aria-hidden="true">{thumb}</div>'
              f'<div class="dx-body"><span class="dx-kind">{ESC(kind)}</span><b>{ESC(title)}</b>'
-             f'<span class="dx-sum">{ESC(summary)}</span></div>')
+             f'<span class="{sumcls}">{ESC(summary)}</span>{form}</div>')
+    idattr = f' id="{ESC(cid)}"' if cid else ""
     if missing or not href:
-        return f'<div class="dx-card dx-missing" data-kind="{kind.lower()}">{inner}</div>'
-    return f'<a class="dx-card" data-kind="{kind.lower()}" href="{ESC(href)}">{inner}</a>'
+        return f'<div class="dx-card dx-missing"{idattr} data-kind="{kind.lower()}">{inner}</div>'
+    return f'<a class="dx-card"{idattr} data-kind="{kind.lower()}" href="{ESC(href)}">{inner}</a>'
+
+
+def _reason(s, scripts):
+    """Plain-words reason a screen view has no diagram, naming the unresolved call."""
+    names = set(scripts)
+    bad = [c for c in s.get("api_calls") or []
+           if Path(c.get("file", "")).name in names and not c.get("route")]
+    if bad:
+        c = bad[0]
+        return (f"{Path(c['file']).name} calls {c.get('method', '')} {c.get('path', '')}".replace("  ", " ")
+                + ", which the code index could not resolve to a backend route.")
+    return f"{', '.join(scripts)} makes no API calls the code index could resolve."
 
 
 def _plural(n, word):
@@ -99,6 +120,21 @@ def _load(vault, project, targets_yaml):
     return idx, cfg, ty
 
 
+def valid_ids(vault, project, targets_yaml=None):
+    """Page filenames the index would link or build for this project (missing ones included)."""
+    out = set()
+    idx, cfg, _ = _load(Path(vault), project, targets_yaml)
+    for s in idx.get("screens") or []:
+        if not any(c.get("route") for c in s.get("api_calls") or []):
+            continue
+        for view in sd._view_map(s, (cfg.get("screen_views") or {}).get(str(s["screen"]))):
+            out.add(f"screen-{_slug(s['screen'])}-{_slug(view)}.html")
+    for f in fp.visible(fp.load(Path(vault), project)):
+        if f.get("status") == "confirmed":
+            out.add(f"feature-{_slug(f['id'])}.html")
+    return out
+
+
 def has_content(vault, project) -> bool:
     return bool(fp.visible(fp.load(vault, project))) or bool(
         (_index_screens(vault, project)))
@@ -113,8 +149,11 @@ def _index_screens(vault, project):
         return []
 
 
-def build(vault, project, targets_yaml=None):
-    """-> (index_body_html, {filename: (title, body_html)})."""
+def build(vault, project, targets_yaml=None, only=None):
+    """-> (index_body_html, {filename: (title, body_html)}).
+
+    only = (kind, id) builds just that diagram's page (the index is always rebuilt)."""
+    want = f"{only[0]}-{only[1]}.html" if only else None
     import classify_graph
     vault = Path(vault)
     idx, cfg, ty = _load(vault, project, targets_yaml)
@@ -136,10 +175,11 @@ def build(vault, project, targets_yaml=None):
             g = built["views"][view]
             fname = f"screen-{_slug(name)}-{_slug(view)}.html"
             if not any(n["type"] == "api" for n in g["nodes"]):
-                cards.append(_card("Screen", view, ", ".join(scripts) + " — no resolved API yet",
-                                   None, missing=True))
+                cards.append(_card("Screen", view, _reason(s, scripts), None, missing=True,
+                                   cid=fname[:-5], build=f"/build/diagram/{project}/screen/{fname[7:-5]}"))
                 continue
-            pages[fname] = (f"{view} — {name}", sd.render_screen_html(built, runtimes))
+            if want is None or want == fname:
+                pages[fname] = (f"{view} — {name}", sd.render_screen_html(built, runtimes))
             cards.append(_card("Screen", view, _view_summary(g), fname, g))
         title = Path(name).stem.replace("-", " ").title()
         screen_secs.append(f'<section class="dx-section" data-kind="screen" aria-labelledby="dx-{_slug(name)}">'
@@ -169,7 +209,8 @@ def build(vault, project, targets_yaml=None):
         else:
             body = "<p>No diagram has been traced for this feature yet.</p>"
             summ = "Not traced yet"
-        pages[fname] = (label, body)
+        if want is None or want == fname:
+            pages[fname] = (label, body)
         grid.append(_card("Feature", label, summ, fname, g if nodes else None))
 
     n_screens = sum(sec.count('class="dx-card') for sec in screen_secs)
