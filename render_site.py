@@ -2564,7 +2564,7 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
             mdest = out_dir / "map" / "index.html"
             mdest.parent.mkdir(parents=True, exist_ok=True)
             mdest.write_text(_page(
-                "Map — lookout", "map", mv.render_map_html(proj, graphs), "",
+                "Map — lookout", "map", mv.render_map_page(proj, graphs, vault_dir, targets_yaml), "",
                 "../style.css", "../index.html",
                 *_shell("map", "../", config, vault_dir, proj, sections),
             ), encoding="utf-8")
