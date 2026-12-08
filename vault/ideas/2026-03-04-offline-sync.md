@@ -4,7 +4,7 @@ created: 2026-03-04
 status: assessed
 targets: []
 issues: []
-assessed: 2026-12-02
+assessed: 2026-12-08
 ---
 
 Allow Lookout to cache the last snapshot locally and surface it when the
