@@ -69,7 +69,10 @@ def test_ac1_generates_one_page_per_note_plus_landing(built, mini_vault):
     out, count = built
     notes = len(list(mini_vault.rglob("*.md")))
     assert count == notes + 1
-    assert len([p for p in out.rglob("*.html") if p.name != "_styleguide.html"]) == notes + 1
+    # #163: the shell adds resync/explanatory pages (marked data-shell-fallback); they are not notes.
+    pages = [p for p in out.rglob("*.html") if p.name != "_styleguide.html"
+             and "data-shell-fallback" not in p.read_text(encoding="utf-8")]
+    assert len(pages) == notes + 1
 
 
 def test_ac1_landing_page_exists_and_does_not_collide_with_vault_index(built):
