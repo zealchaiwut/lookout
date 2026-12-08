@@ -275,7 +275,7 @@ def _mermaid_to_svg(nodes: dict, node_order: list, edges: list, svg_id: str) -> 
         mx = (x1 + x2) // 2
         out.append(
             f'<path d="M{x1},{y1} C{mx},{y1} {mx},{y2} {x2},{y2}"'
-            f' style="fill:none;stroke:var(--rule);stroke-width:1.5;"'
+            f' style="fill:none;stroke:var(--border);stroke-width:1.5;"'
             f' marker-end="url(#{marker_id})"/>'
         )
 
@@ -292,11 +292,11 @@ def _mermaid_to_svg(nodes: dict, node_order: list, edges: list, svg_id: str) -> 
             out.append(
                 f'<g>'
                 f'<rect x="{x}" y="{by_y}" width="{nw}" height="{bh}"'
-                f' style="fill:var(--paper);stroke:var(--rule);stroke-width:1;"/>'
+                f' style="fill:var(--surface);stroke:var(--border);stroke-width:1;"/>'
                 f'<ellipse cx="{cx}" cy="{by_y}" rx="{nw // 2}" ry="{EH}"'
-                f' style="fill:var(--paper);stroke:var(--rule);stroke-width:1;"/>'
+                f' style="fill:var(--surface);stroke:var(--border);stroke-width:1;"/>'
                 f'<ellipse cx="{cx}" cy="{y + nh - EH}" rx="{nw // 2}" ry="{EH}"'
-                f' style="fill:none;stroke:var(--rule);stroke-width:1;"/>'
+                f' style="fill:none;stroke:var(--border);stroke-width:1;"/>'
             )
             text_block = _mm_text_tspans(cx, y, nh, text_lines)
             out.append(text_block)
@@ -304,7 +304,7 @@ def _mermaid_to_svg(nodes: dict, node_order: list, edges: list, svg_id: str) -> 
         else:
             out.append(
                 f'<rect x="{x}" y="{y}" width="{nw}" height="{nh}" rx="3"'
-                f' style="fill:var(--paper);stroke:var(--rule);stroke-width:1;"/>'
+                f' style="fill:var(--surface);stroke:var(--border);stroke-width:1;"/>'
             )
             out.append(_mm_text_tspans(cx, y, nh, text_lines))
 
