@@ -142,4 +142,5 @@ def test_116__sidebar_tree_fed_by_catalog(vault, tmp_path):
     out = tmp_path / "o"
     rs.generate_site(vault, out)
     t = (out / "notes/projects/t/situation.html").read_text()
-    assert "Payments" in t and "ft-dot candidate" in t
+    # #164: the sidebar lists confirmed features only; candidates are counted in the pending box
+    assert "Payments" in t and "ft-dot candidate" not in t and "2 suggested features" in t
