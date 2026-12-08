@@ -250,7 +250,7 @@ def _badge(n: dict) -> str:
     return f'<span class="runtime">{escape(n.get("runtime") or "unknown")}</span>'
 
 
-def render_trace_html(project: str, graphs: dict) -> str:
+def render_trace_html(project: str, graphs: dict, vault=None) -> str:
     entries = build_index(graphs)
     out = [f'<section class="trace-view"><h1>Trace — {escape(project)}</h1>',
            '<p class="legend">Search a symptom (feature, node, symbol, file or table words). '
@@ -268,12 +268,23 @@ def render_trace_html(project: str, graphs: dict) -> str:
                    f'<a href="{escape(href)}">{escape(e["label"])}</a></li>')
     out.append("</ul>")
     tables = {}
+    findings, hist = [], {}
+    if vault is not None:
+        try:
+            findings = collect_findings(vault, project, graphs)
+            hist = (json.loads((Path(vault) / "projects" / project / "history.json").read_text())
+                    .get("nodes") or {})
+        except Exception:
+            pass
     for slug, g in sorted(graphs.items()):
         nodes = {n["id"]: n for n in g["nodes"]}
+        g = dict(g, slug=slug)
+        ctx = _ctx(project, vault, g)
+        extra = {"findings": findings, "history": hist.get(slug, {})}
         out.append(f'<section class="trace-feature" id="trace-{escape(slug)}"><h2>{escape(g.get("title") or slug)}</h2>')
         try:
             out.append(f'<figure class="trace-diagram" data-diagram="trace-{escape(slug)}">'
-                       f'{render_trace_svg(g)}</figure>')
+                       f'{render_trace_svg(g, "", ctx)}</figure>' + render_trace_panel(g, "", ctx, extra))
         except Exception as exc:  # the text list below still renders
             print(f"trace_view: diagram skipped for {slug}: {exc}", file=sys.stderr)
         out.append(f'<p><a class="trace-text-link" href="#trace-text-{escape(slug)}">Open as text list</a></p>'
@@ -382,11 +393,102 @@ def build_trace_graph(g: dict, symptom: str = "") -> dict:
             "entry_points": screens or entries, "zone_order": [k for k, _ in STAGES], "nodes": outn, "edges": edges}
 
 
-def render_trace_svg(g: dict, symptom: str = "") -> str:
+def _ctx(project, vault, g) -> dict:
+    """Link and panel context: github repo, snapshot sha, wiki pages, history, findings."""
+    c = {"project": project, "github": "", "sha": g.get("commit_sha") or "HEAD", "vault": vault}
+    try:
+        c["github"] = map_view._runtime_labels(project, None)[2]
+    except Exception:
+        pass
+    return c
+
+
+def _page_href(ctx, slug, tail="") -> str:
+    """Wiki (else atlas) page for a feature, else the project discovery page."""
+    project, vault = ctx["project"], ctx.get("vault")
+    for sub in ("wiki", "atlas"):
+        if vault is not None and (Path(vault) / "projects" / project / sub / f"{slug}.md").is_file():
+            return f"../notes/projects/{project}/{sub}/{slug}.html{tail if sub == 'wiki' else ''}"
+    return ""
+
+
+def _link(ctx, g, n) -> dict:
+    """{href, kind, code, wiki}: where a box goes, plus its code and wiki buttons."""
+    project, slug = ctx["project"], g.get("slug") or ""
+    disc = f"../notes/projects/{project}/discovery.html"
+    code = ""
+    src = next((x for x in g.get("nodes", []) if x["id"] == n["id"]), {})
+    if ctx["github"] and src.get("file"):
+        ln = f'#L{src["line_start"]}' if src.get("line_start") else ""
+        code = f'https://github.com/{ctx["github"]}/blob/{ctx["sha"]}/{src["file"]}{ln}'
+    wiki = _page_href(ctx, slug) or disc
+    if n["runtime"] == "screen":
+        href = _page_href(ctx, slug, "#where-you-see-it") or disc
+    elif n["runtime"] == "table":
+        href = _page_href(ctx, slug, "#schema") or disc + "#module-map"
+    elif n["runtime"] == "route":
+        href = _page_href(ctx, slug, "#api-reference") or disc + "#api-map"
+    else:
+        href = code or wiki
+    return {"href": href or f"#trace-{slug}", "code": code, "wiki": wiki}
+
+
+def _panel_html(tg: dict, g: dict, ctx: dict, extra: dict) -> str:
+    esc = escape
+    nodes = {n["id"]: n for n in tg["nodes"]}
+    title = lambda i: nodes[i]["title"]
+    src = {n["id"]: n for n in g["nodes"]}
+    out = []
+    for n in tg["nodes"]:
+        i = n["id"]
+        callers = [e["from"] for e in tg["edges"] if e["to"] == i and e["label"] != "writes"]
+        callees = [e["to"] for e in tg["edges"] if e["from"] == i and e["label"] != "writes"]
+        writes = [e["to"] for e in tg["edges"] if e["from"] == i and e["label"] == "writes"]
+        writers = [e["from"] for e in tg["edges"] if e["to"] == i and e["label"] == "writes"]
+        orig = src.get(i, {})
+        lst = lambda ids: ", ".join(f'<a href="#" data-pick-node="{esc(x)}">{esc(title(x))}</a>' for x in ids) or "—"
+        kind = {"screen": "Screen", "route": "API route", "service": "Service",
+                "function": "Function", "table": "Table"}.get(n["runtime"], n["runtime"])
+        file = orig.get("file") or ""
+        fnd = [f for f in extra.get("findings", [])
+               if f.get("feature") == g.get("slug") and (not f.get("code_file") or f["code_file"] == file)]
+        hist = len((extra.get("history") or {}).get(i) or [])
+        settings = orig.get("settings") or []
+        links = n["links"]
+        btn = (f'<a class="tp-btn" data-act="code" href="{esc(links["code"])}">Open code on GitHub</a>' if links["code"] else "") + \
+              f'<a class="tp-btn" data-act="wiki" href="{esc(links["wiki"])}">Wiki</a>'
+        rows = [("Runs on", esc(n["badge"])), ("File", f"<code>{esc(file)}</code>" if file else "—"),
+                ("Called by", lst(callers)), ("Calls", lst(callees)),
+                ("Writes" if n["runtime"] != "table" else "Written by", lst(writes or writers)),
+                ("Related settings", ", ".join(esc(x) for x in settings) or "—"),
+                ("Findings", str(len(fnd))), ("History", f"{hist} change(s)")]
+        out.append(f'<div class="tp-panel" data-panel-node="{esc(i)}"{"" if n.get("focal") or (i == tg["_default"]) else " hidden"}>'
+                   f'<div class="tp-kicker">{esc(kind)}</div><b>{esc(n["title"])}</b>'
+                   f'<p>{esc(n["summary"])}</p><dl>'
+                   + "".join(f"<dt>{k}</dt><dd>{v}</dd>" for k, v in rows)
+                   + f'</dl><div class="tp-links">{btn}</div></div>')
+    return f'<aside class="tp" aria-label="Selected box">{"".join(out)}</aside>'
+
+
+def render_trace_svg(g: dict, symptom: str = "", ctx: dict = None) -> str:
     import diagram_render as dr
     tg = build_trace_graph(g, symptom)
+    if ctx:
+        for n in tg["nodes"]:
+            n["links"] = _link(ctx, g, n)
+            n["href"] = n["links"]["href"]
+            n["panel"] = n["id"]
     used = {n["runtime"] for n in tg["nodes"]}
     return dr.render_svg(tg, {k: v for k, v in STAGES if k in used}, tg["title"])
+
+
+def render_trace_panel(g: dict, symptom: str = "", ctx: dict = None, extra: dict = None) -> str:
+    tg = build_trace_graph(g, symptom)
+    for n in tg["nodes"]:
+        n["links"] = _link(ctx, g, n)
+    foc = [n["id"] for n in tg["nodes"] if n.get("focal")]
+    tg["_default"] = foc[0] if foc else tg["nodes"][0]["id"]
+    return _panel_html(tg, g, ctx, extra or {})
 
 
 def main(argv=None) -> int:

@@ -2578,7 +2578,7 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
             graphs = tv.map_view.load_graphs(vault_dir, proj)
             if not graphs:
                 continue
-            for sub, body in (("trace", tv.render_trace_html(proj, graphs)),
+            for sub, body in (("trace", tv.render_trace_html(proj, graphs, vault_dir)),
                               ("findings", tv.render_findings_html(
                                   proj, tv.collect_findings(vault_dir, proj, graphs)))):
                 dest = out_dir / sub / "index.html"
