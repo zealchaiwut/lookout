@@ -9,6 +9,7 @@ sets `merged_into`. Seeding keeps confirmed/dismissed entries verbatim, so both
 survive a reseed.
 """
 import datetime
+import re
 from pathlib import Path
 
 import yaml
@@ -16,7 +17,7 @@ import yaml
 import catalog_seed
 import feature_catalog
 
-ACTIONS = ("confirm", "merge", "rename", "dismiss")
+ACTIONS = ("confirm", "merge", "rename", "dismiss", "undo")
 
 
 class ReviewError(Exception):
@@ -36,7 +37,8 @@ def apply_action(text: str, fid: str, action: str, arg: str = "", today=None) ->
     if hit is None:
         raise ReviewError(f"no feature {fid!r}", 404)
     start, end, d, col = hit
-    d = {k: feature_catalog._norm(v) for k, v in d.items()}
+    if action == "undo":
+        return _restore(lines, start, end, fid, arg)
     arg = (arg or "").strip()
     if action == "confirm":
         d["status"] = "confirmed"
@@ -52,14 +54,70 @@ def apply_action(text: str, fid: str, action: str, arg: str = "", today=None) ->
             raise ReviewError(f"merge target {arg!r} is not another feature id")
         d["status"] = "dismissed"
         d["merged_into"] = arg
-    d["updated"] = today
-    chunk = catalog_seed._dump_entries([d], col)
-    if end < len(lines) or lines[end - 1].endswith("\n"):
-        pass
+    chunk = "".join(lines[start:end])
+    if action == "confirm":
+        chunk = _set(chunk, "status", "confirmed")
+        chunk = _set(chunk, "merged_into", None)
+    elif action == "dismiss":
+        chunk = _set(chunk, "status", "dismissed")
+    elif action == "rename":
+        chunk = _set(chunk, "label", arg)
+    else:
+        chunk = _set(chunk, "status", "dismissed")
+        chunk = _set(chunk, "merged_into", arg)
+    chunk = _set(chunk, "updated", today)
     return "".join(lines[:start]) + chunk + "".join(lines[end:])
 
 
-def review(vault, target: str, fid: str, action: str, arg: str = "", today=None) -> None:
+def _scalar(v) -> str:
+    return yaml.safe_dump(str(v), default_style=None, width=10**6).split("\n...")[0].rstrip("\n")
+
+
+def _set(chunk: str, key: str, value) -> str:
+    """Set (or with None, drop) one top-level scalar key inside a single entry's text,
+    touching only that line so every other byte of the entry is preserved."""
+    ls = chunk.splitlines(keepends=True)
+    pat = re.compile(r"^(\s*(?:- )?)" + re.escape(key) + r":(?:\s|$)")
+    idx = next((i for i, l in enumerate(ls) if pat.match(l)), None)
+    if value is None:
+        if idx is not None:
+            del ls[idx]
+        return "".join(ls)
+    text = _scalar(value) if key != "updated" else f"'{value}'"
+    if idx is not None:
+        m = pat.match(ls[idx])
+        nl = "\n" if ls[idx].endswith("\n") else ""
+        ls[idx] = f"{m.group(1)}{key}: {text}{nl}"
+        return "".join(ls)
+    first = ls[0]
+    indent = " " * (len(first) - len(first.lstrip(" ")) + (2 if first.lstrip().startswith("- ") else 0))
+    if not ls[-1].endswith("\n"):
+        ls[-1] += "\n"
+    ls.append(f"{indent}{key}: {text}\n")
+    return "".join(ls)
+
+
+def entry_chunk(text: str, fid: str) -> str:
+    """The verbatim source lines of one feature entry (used as the undo token)."""
+    lines = text.splitlines(keepends=True)
+    for start, end, d, _ in catalog_seed._item_slices(text):
+        if (d or {}).get("id") == fid:
+            return "".join(lines[start:end])
+    raise ReviewError(f"no feature {fid!r}", 404)
+
+
+def _restore(lines, start, end, fid, chunk) -> str:
+    try:
+        parsed = yaml.safe_load(chunk or "")
+    except yaml.YAMLError:
+        raise ReviewError("undo token is not valid yaml") from None
+    if not (isinstance(parsed, list) and len(parsed) == 1 and isinstance(parsed[0], dict)
+            and parsed[0].get("id") == fid):
+        raise ReviewError("undo token does not match this feature")
+    return "".join(lines[:start]) + chunk + "".join(lines[end:])
+
+
+def review(vault, target: str, fid: str, action: str, arg: str = "", today=None):
     path = Path(vault) / "projects" / target / "features.yaml"
     if not path.is_file():
         raise ReviewError("no features.yaml for target", 404)
@@ -67,3 +125,4 @@ def review(vault, target: str, fid: str, action: str, arg: str = "", today=None)
     new = apply_action(old, fid, action, arg, today)
     yaml.safe_load(new)  # never write something unparsable
     path.write_text(new, encoding="utf-8")
+    return entry_chunk(old, fid) if action != "undo" else None
