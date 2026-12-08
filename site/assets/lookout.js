@@ -170,4 +170,64 @@
     });
     show(ids.indexOf(saved) >= 0 ? saved : ids[0]);
   });
+
+  // Search: header field queries <project>/search-index.json, grouped by kind. Without JS the
+  // form submits to search.html. Cmd/Ctrl+K or "/" focuses the field on every page.
+  (function () {
+    var form = doc.querySelector("form.shell-search");
+    if (!form) return;
+    var input = form.querySelector("input[name=q]");
+    var url = form.getAttribute("data-search-index"), prefix = form.getAttribute("data-prefix") || "";
+    var KINDS = [["features", "Features"], ["apis", "APIs"], ["files", "Files"], ["wiki", "Wiki"], ["findings", "Findings"]];
+    var data = null, loading = false, box = doc.createElement("div"), active = -1, links = [];
+    box.className = "search-results"; box.hidden = true; box.setAttribute("role", "listbox");
+    form.appendChild(box);
+    function load(cb) {
+      if (data) return cb();
+      if (loading || !url) return;
+      loading = true;
+      fetch(url).then(function (r) { return r.json(); })
+        .then(function (d) { data = d; cb(); }).catch(function () { loading = false; });
+    }
+    function setActive(i) {
+      if (!links.length) return;
+      active = (i + links.length) % links.length;
+      links.forEach(function (a, n) { a.classList.toggle("active", n === active); });
+    }
+    function render() {
+      var q = input.value.trim().toLowerCase();
+      box.textContent = ""; links = []; active = -1;
+      if (!q || !data) { box.hidden = true; return; }
+      KINDS.forEach(function (k) {
+        var hits = data.filter(function (e) {
+          return e.k === k[0] && (e.t + " " + e.s).toLowerCase().indexOf(q) !== -1;
+        }).slice(0, 8);
+        if (!hits.length) return;
+        var h = doc.createElement("div"); h.className = "search-kind"; h.textContent = k[1]; box.appendChild(h);
+        hits.forEach(function (e) {
+          var a = doc.createElement(e.h ? "a" : "span");
+          a.className = "search-hit"; a.setAttribute("role", "option");
+          if (e.h) a.href = prefix + e.h;
+          a.textContent = e.t;
+          if (e.s) { var s = doc.createElement("small"); s.textContent = " " + e.s; a.appendChild(s); }
+          box.appendChild(a); links.push(a);
+        });
+      });
+      if (!links.length) { var n = doc.createElement("div"); n.className = "search-kind"; n.textContent = "No matches"; box.appendChild(n); }
+      box.hidden = false;
+    }
+    input.addEventListener("input", function () { load(render); });
+    input.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowDown") { e.preventDefault(); setActive(active + 1); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); setActive(active - 1); }
+      else if (e.key === "Escape") { box.hidden = true; input.blur(); }
+      else if (e.key === "Enter" && active >= 0 && links[active].href) { e.preventDefault(); location.href = links[active].href; }
+    });
+    doc.addEventListener("keydown", function (e) {
+      var t = e.target, typing = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
+      if (((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") || (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey)) {
+        e.preventDefault(); input.focus(); input.select();
+      }
+    });
+  })();
 })();

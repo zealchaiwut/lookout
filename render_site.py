@@ -1431,7 +1431,8 @@ def render_shell_header(page_type: str, prefix: str, config: dict, stamp: dict |
         f'<ul>{projects}</ul></details>'
         f'<nav class="shell-nav" aria-label="Sections">{"".join(items)}</nav>'
         '<div class="shell-tools">'
-        f'<form class="shell-search" role="search" action="{esc(prefix)}search.html" method="get">'
+        f'<form class="shell-search" role="search" action="{esc(prefix)}search.html" method="get" '
+        f'data-search-index="{esc(prefix + project + "/search-index.json") if project else ""}" data-prefix="{esc(prefix)}">'
         f'{_SEARCH_ICON}<input type="search" name="q" placeholder="Search features, APIs, files, findings" '
         'aria-label="Search"></form>'
         f'<a class="shell-resync" href="{esc(prefix)}resync.html" data-resync-toggle>{_RESYNC_ICON}Resync{_CARET}</a>'
@@ -1511,6 +1512,12 @@ html, body { max-width: 100%; overflow-x: hidden; }
 }
 .shell-nav a.active { background: var(--ink); color: var(--on-ink); font-weight: 600; }
 .shell-tools { display: flex; align-items: center; gap: 8px; flex: 0 1 460px; min-width: min(280px, 100%); }
+.shell-search { position: relative; }
+.search-results { position: absolute; top: 100%; left: 0; right: 0; z-index: 30; max-height: 70vh; overflow: auto;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 4px; }
+.search-kind { font-size: 11px; text-transform: uppercase; opacity: .6; padding: 6px 8px 2px; }
+.search-hit { display: block; padding: 4px 8px; border-radius: 4px; text-decoration: none; color: inherit; }
+.search-hit.active, a.search-hit:hover { background: var(--accent-soft); }
 .shell-search {
   flex: 1 1 auto; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px;
   border: 1px solid var(--rule-solid); border-radius: var(--radius); background: var(--paper); color: var(--muted);
@@ -1948,6 +1955,18 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
         "style.css", "index.html",
         *_shell("wiki", "", config, vault_dir, None, sections),
     ), encoding="utf-8")
+
+    indexes = {}
+    try:
+        si = __import__("search_index")
+        for proj in sorted(tree["projects"]):
+            indexes[proj] = si.write_index(vault_dir, out_dir, proj)
+        (out_dir / "search.html").write_text(_page(
+            "Search — lookout", "search", si.render_search_body(indexes), "", "style.css", "index.html",
+            *_shell("wiki", "", config, vault_dir, None, sections),
+        ).replace("<body>", "<body data-shell-fallback>", 1), encoding="utf-8")
+    except Exception as exc:  # a broken index must not cost the site
+        print(f"render_site: search skipped: {exc}", file=sys.stderr)
 
     _write_fallback_pages(out_dir, vault_dir, config, sections)
 
