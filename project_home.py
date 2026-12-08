@@ -319,6 +319,143 @@ def render_main_features(vault_dir: Path, project: str, trace_page: bool = True)
     return f'<section class="ph-features"><h2>Main features</h2><ul class="ph-feat-grid">{lis}</ul></section>'
 
 
+_SRC_ORDER = (
+    ("code_index", "Code index"), ("spec", "Spec pack"), ("commander", "Commander"),
+    ("brief", "Brief"), ("sprints_history", "Sprint history"), ("journal", "Journal"))
+_SRC_FIX = {
+    "commander": ("Commander is not reachable at the configured URL.",
+                  "Start Commander, then Resync."),
+    "brief": ("brief.json was not found.", "Health shows unknown until Hermes writes it."),
+    "sprints_history": ("Sprint history could not be read from Commander.",
+                        "Start Commander, then Resync."),
+    "code_index": ("No code index has been built for this project.", "Run the nightly sweep, then Resync."),
+    "spec": ("No spec pack was collected.", "Run Resync to collect it."),
+    "journal": ("No journal entries were found.", "Add a journal entry that mentions this project."),
+}
+
+
+def _latest_snap(vault_dir: Path, project: str) -> Path | None:
+    raw = vault_dir / "projects" / project / "raw"
+    snaps = sorted((d for d in raw.iterdir() if d.is_dir()), reverse=True) if raw.is_dir() else []
+    return snaps[0] if snaps else None
+
+
+def data_sources(vault_dir: Path, project: str) -> list[dict]:
+    """One entry per expected source: {key, label, ok, cause, fix}."""
+    snap = _latest_snap(vault_dir, project)
+    try:
+        srcs = json.loads(_read(snap / "manifest.json")).get("sources") or {} if snap else {}
+    except ValueError:
+        srcs = {}
+    if not isinstance(srcs, dict):
+        srcs = {}
+    pdir = vault_dir / "projects" / project
+    out = []
+    for key, label in _SRC_ORDER:
+        err = ""
+        if key == "code_index":
+            ok = bool(snap and (snap / "code_index.json").is_file())
+        elif key == "spec":
+            ok = False
+            spec = {}
+            if snap and (snap / "spec.json").is_file():
+                try:
+                    spec = json.loads(_read(snap / "spec.json"))
+                except ValueError:
+                    spec = {}
+            files = spec.get("files") if isinstance(spec, dict) else None
+            ok = bool(files)
+            missing = [k for k, v in (files or {}).items() if not (v or {}).get("present")]
+            if ok and missing:
+                ok = False
+                err = "Spec pack is missing " + ", ".join(missing) + "."
+        elif key == "journal":
+            ok = bool(snap and (snap / "journal_delta.json").is_file()) or \
+                (pdir / "journal").is_dir() or bool(srcs.get("journal", {}).get("status") == "ok")
+        else:
+            v = srcs.get(key)
+            ok = isinstance(v, dict) and v.get("status") == "ok"
+            if isinstance(v, dict) and not ok:
+                err = str(v.get("error") or "")
+            if key == "brief" and not ok and snap and (snap / "brief.json").is_file() and v is None:
+                ok = True
+        cause, fix = _SRC_FIX[key]
+        if key == "spec" and err:
+            cause, fix = err, "Add the missing file, or link to create it."
+        elif key in ("commander", "sprints_history") and err and "timed out" not in err.lower() \
+                and "connection" not in err.lower():
+            cause = f"Commander returned an error: {err[:80]}"
+        out.append({"key": key, "label": label, "ok": ok, "cause": "" if ok else cause,
+                    "fix": "" if ok else fix})
+    return out
+
+
+def _commander_entry(entries: list[dict]) -> None:
+    by = {e["key"]: e for e in entries}
+    h, b = by["sprints_history"], by["brief"]
+    c = by["commander"]
+    c["ok"] = h["ok"]
+    if b["ok"] is False and not h["ok"]:
+        b["cause"], b["fix"] = "Commander is down, so the brief could not be fetched.", "Start Commander, then Resync."
+    if c["ok"]:
+        c["cause"] = c["fix"] = ""
+
+
+def render_data_sources(vault_dir: Path, project: str) -> str:
+    entries = data_sources(vault_dir, project)
+    _commander_entry(entries)
+    esc = html.escape
+    lis = []
+    for e in entries:
+        if e["ok"]:
+            lis.append(f'<li class="ph-src ok"><span class="ph-dot" aria-hidden="true"></span>'
+                       f'<b>{esc(e["label"])}</b> <span class="ph-state">read</span></li>')
+        else:
+            lis.append(f'<li class="ph-src missing"><span class="ph-sq" aria-hidden="true"></span>'
+                       f'<b>{esc(e["label"])}</b> <span class="ph-state">missing</span>'
+                       f'<span class="ph-cause">{esc(e["cause"])} {esc(e["fix"])}</span></li>')
+    return f'<section class="ph-sources"><h2>Data sources</h2><ul class="ph-src-list">{"".join(lis)}</ul></section>'
+
+
+def recent_changes(vault_dir: Path, project: str, limit: int = 5) -> list[dict]:
+    try:
+        data = json.loads(_read(vault_dir / "projects" / project / "history.json"))
+        events = data.get("project") or []
+    except (ValueError, AttributeError):
+        events = []
+    events = [e for e in events if isinstance(e, dict) and e.get("title")]
+    events.sort(key=lambda e: (str(e.get("timestamp") or e.get("date") or ""), str(e.get("commit") or "")),
+                reverse=True)
+    return events[:limit]
+
+
+def render_recent_changes(vault_dir: Path, project: str, targets_yaml: Path | None = None) -> str:
+    events = recent_changes(vault_dir, project)
+    if not events:
+        return ""
+    esc = html.escape
+    slug = str(_target(project, targets_yaml).get("github") or "")
+    lis = []
+    for e in events:
+        refs = []
+        for n in e.get("issues") or []:
+            refs.append(f'<a href="https://github.com/{esc(slug)}/issues/{int(n)}">#{int(n)}</a>' if slug
+                        else f"#{int(n)}")
+        pr = e.get("pr")
+        if pr:
+            prs = pr if isinstance(pr, list) else [pr]
+            nums = [str(x).lstrip("#") for x in prs if str(x).lstrip("#").isdigit()]
+            if nums:
+                label = f"PR #{nums[0]}" if len(nums) == 1 else f"PR #{nums[0]}–#{nums[-1]}"
+                refs.append(f'<a href="https://github.com/{esc(slug)}/pull/{nums[0]}">{label}</a>' if slug
+                            else label)
+        lis.append(f'<li class="ph-change"><time>{esc(str(e.get("date") or ""))}</time> '
+                   f'<span>{esc(str(e["title"]))}</span>'
+                   + (f' <span class="ph-refs">{" ".join(refs)}</span>' if refs else "") + "</li>")
+    return ('<section class="ph-changes"><h2>Recent changes</h2><ul class="ph-change-list">' + "".join(lis)
+            + f'</ul><p><a href="../notes/projects/{esc(project)}/changelog.html">Full history</a></p></section>')
+
+
 def render_body(vault_dir: Path, project: str, situation_href: str | None = None,
                 targets_yaml: Path | None = None, trace_page: bool = True) -> str:
     esc = html.escape
@@ -335,6 +472,14 @@ def render_body(vault_dir: Path, project: str, situation_href: str | None = None
         "From the capability card" if source == "capability card" else f"Fallback: {source}")
     sit = (f'<p class="ph-note"><a href="{esc(situation_href)}">Situation</a> — the latest '
            'state of this project.</p>') if situation_href else ""
+    panels = (("How it runs", render_how_it_runs(vault_dir, project, targets_yaml)),
+              ("Main features", render_main_features(vault_dir, project, trace_page)),
+              ("Data sources", render_data_sources(vault_dir, project)),
+              ("Recent changes", render_recent_changes(vault_dir, project, targets_yaml)))
+    sections_html = "".join(h for _, h in panels if h)
+    hidden = [n for n, h in panels if not h]
+    if hidden:
+        sections_html += f'<p class="ph-hidden">Nothing to show for: {esc(", ".join(hidden))}.</p>'
     return (
         '<section class="project-home">'
         f'<div class="ph-label">{esc(label)}</div>'
@@ -343,8 +488,7 @@ def render_body(vault_dir: Path, project: str, situation_href: str | None = None
         f'<div class="ph-source">{esc(origin)}</div>'
         f'<div class="ph-chips">{"".join(chips)}</div>{sit}</section>'
         + render_start_here(vault_dir, project)
-        + render_how_it_runs(vault_dir, project, targets_yaml)
-        + render_main_features(vault_dir, project, trace_page)
+        + sections_html
     )
 
 
@@ -370,5 +514,13 @@ CSS = """\
 .ph-feat { padding: 12px 14px; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper); }
 .ph-feat h3 { margin: 0 0 4px; font-size: 15px; }
 .ph-feat p { margin: 0 0 8px; font-size: 13px; }
+.ph-src-list, .ph-change-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-width: 760px; }
+.ph-src { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 14px; }
+.ph-dot { width: 9px; height: 9px; border-radius: 50%; background: #2e9e5b; display: inline-block; }
+.ph-sq { width: 9px; height: 9px; background: var(--accent); display: inline-block; }
+.ph-cause { flex-basis: 100%; padding-left: 19px; font-size: 13px; color: var(--ink-2, var(--ink)); }
+.ph-change { font-size: 14px; }
+.ph-change time { font: 500 12px var(--mono); margin-right: 8px; }
+.ph-hidden { font-size: 13px; color: var(--ink-2, var(--ink)); opacity: .8; }
 .ph-feat a { margin-right: 8px; font-size: 13px; }
 """
