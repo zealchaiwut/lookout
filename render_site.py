@@ -2578,9 +2578,13 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
             graphs = tv.map_view.load_graphs(vault_dir, proj)
             if not graphs:
                 continue
+            fd = __import__("findings")
+            _tc = __import__("project_home")._target(proj, targets_yaml)
+            _loc = Path(str(_tc["local"])).expanduser() if _tc.get("local") else None
             for sub, body in (("trace", tv.render_trace_html(proj, graphs, vault_dir)),
-                              ("findings", tv.render_findings_html(
-                                  proj, tv.collect_findings(vault_dir, proj, graphs)))):
+                              ("findings", fd.render_page(
+                                  proj, fd.load(vault_dir, proj, _loc), str(_tc.get("github") or ""),
+                                  tv.render_findings_html(proj, tv.collect_findings(vault_dir, proj, graphs))))):
                 dest = out_dir / sub / "index.html"
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 dest.write_text(_page(
