@@ -231,3 +231,26 @@
     });
   })();
 })();
+
+/* Features review page (#170): filters and in-page selection; without JS rows are anchor links. */
+(function(){document.documentElement.classList.add('js');
+document.querySelectorAll('section.fp').forEach(function(sec){
+ var filt='candidate';
+ function apply(){var cur=sec.querySelector('.fp-area.cur');
+  sec.querySelectorAll('.fp-row').forEach(function(r){var s=r.dataset.status,ok=true;
+   if(filt==='candidate'||filt==='confirmed'||filt==='dismissed')ok=s===filt;
+   else if(filt==='screen')ok=r.classList.contains('has-screen');
+   else if(filt==='dup')ok=r.classList.contains('dup');
+   r.hidden=!ok;});}
+ function show(id){sec.querySelectorAll('.detail').forEach(function(d){d.classList.toggle('sel',d.dataset.id===id)});
+  sec.querySelectorAll('.fp-row').forEach(function(r){r.classList.toggle('sel',r.dataset.id===id)});}
+ function area(a){sec.querySelectorAll('.fp-area').forEach(function(x){x.classList.toggle('cur',x.dataset.area===a)});
+  var f=sec.querySelector('.fp-area.cur .fp-row:not([hidden])');if(f)show(f.dataset.id);}
+ sec.querySelectorAll('.chip').forEach(function(c){c.addEventListener('click',function(e){e.preventDefault();
+  filt=c.dataset.filter;sec.querySelectorAll('.chip').forEach(function(x){x.classList.toggle('on',x===c)});apply();});});
+ sec.querySelectorAll('.fp-row a').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();
+  show(a.parentNode.dataset.id);});});
+ sec.querySelectorAll('.next-area').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();
+  area(a.dataset.next);});});
+ apply();var f=sec.querySelector('.fp-area.cur .fp-row:not([hidden])');if(f)show(f.dataset.id);
+});})();
