@@ -2,17 +2,29 @@
    Named by semantic role. Light on bare :root; dark overrides the same names.
    See docs/design-system.md for each token's role and usage. */
 :root {
-  --paper: #fdfdfc;
-  --paper-2: #f4f4f2;
-  --ink: #22222a;
-  --muted: #6a6a76;
+  --paper: #f5f5f5;
+  --paper-2: #ffffff;
+  --ink: #2d3142;
+  --muted: #4f5d75;
   --soft: #9a9aa4;
-  --rule: #e0e0dc;
-  --rule-solid: #c4c4be;
-  --accent: #3a5a8c;
-  --accent-tint: #e8eef7;
-  --link: #2f4f82;
-  --series-1: #3a5a8c;
+  --rule: #d9dce3;
+  --rule-solid: #c9cdd6;
+  --accent: #bf4520;
+  --accent-tint: #fbeee8;
+  --link: #2e5aa8;
+  --rule-soft: #eceef2;
+  --accent-tint-2: #fdf6f3;
+  --on-ink: #ffffff;
+  --ok-bg: #e6f2ea;
+  --ok: #1f6b3d;
+  --kind-doc-bg: #eef1f7;
+  --kind-doc: #2e5aa8;
+  --kind-bug-bg: #fbeee8;
+  --kind-bug: #a63a19;
+  --kind-contradiction-bg: #f3eefa;
+  --kind-contradiction: #6a3fa0;
+  --radius: 10px;
+  --series-1: #2e5aa8;
   --series-2: #8c5a3a;
   --series-3: #2f7a5c;
   --series-4: #8c3a6a;
@@ -31,9 +43,20 @@
     --soft: #6a6a76;
     --rule: #2e2e36;
     --rule-solid: #44444e;
-    --accent: #7fa3d8;
-    --accent-tint: #232b3a;
+    --accent: #f08a68;
+    --accent-tint: #3a2620;
     --link: #8fb0e0;
+    --rule-soft: #26262e;
+    --accent-tint-2: #1e1b1a;
+    --on-ink: #16161a;
+    --ok-bg: #1d2e24;
+    --ok: #7fd1a0;
+    --kind-doc-bg: #232b3a;
+    --kind-doc: #8fb0e0;
+    --kind-bug-bg: #3a2620;
+    --kind-bug: #f0a088;
+    --kind-contradiction-bg: #2c2538;
+    --kind-contradiction: #c4a6ea;
     --series-1: #7fa3d8;
     --series-2: #d89a7a;
     --series-3: #6fc4a0;
@@ -47,3 +70,39 @@
 .type-node-name { font-family: var(--font-node); font-weight: 600; }
 .type-sublabel, .type-eyebrow { font-family: var(--font-label); font-weight: 400; }
 .type-eyebrow { text-transform: uppercase; letter-spacing: .08em; font-size: 11.5px; }
+
+/* ---- shared components (ui-v2) ---- */
+.page-title { font-family: var(--font-title); font-weight: 400; font-size: 40px; line-height: 1.1; color: var(--ink); margin: 0 0 .5rem; }
+.card { background: var(--paper-2); border: 1px solid var(--rule); border-radius: var(--radius); padding: 16px 18px; }
+.panel { background: var(--paper-2); border: 1px solid var(--rule); border-radius: 12px; padding: 20px; }
+.chip, .filter-chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px;
+  border: 1px solid var(--rule-solid); border-radius: 999px; background: var(--paper-2);
+  color: var(--ink); font-family: var(--font-node); font-size: 14px; text-decoration: none;
+}
+.chip { min-height: 28px; padding: 0 10px; font-size: 13px; }
+.filter-chip--active { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+.filter-chip--warning { background: var(--accent-tint-2); color: var(--accent); border-color: var(--accent); }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px;
+  border-radius: 8px; border: 1px solid var(--ink); font-family: var(--font-node); font-size: 14px;
+  font-weight: 600; cursor: pointer; text-decoration: none;
+}
+.btn-primary { background: var(--ink); color: var(--on-ink); }
+.btn-secondary { background: var(--paper-2); color: var(--ink); border-color: var(--rule-solid); }
+.badge {
+  display: inline-block; padding: 2px 10px; border-radius: 999px; font-family: var(--font-label);
+  font-size: 12px; line-height: 1.6; background: var(--paper); color: var(--muted); border: 1px solid var(--rule);
+}
+.badge-to-review { background: var(--accent-tint); color: var(--kind-bug); border-color: var(--accent-tint); }
+.badge-confirmed, .badge-verified { background: var(--ok-bg); color: var(--ok); border-color: var(--ok-bg); }
+.badge-dismissed { background: var(--paper); color: var(--muted); border-color: var(--rule-solid); }
+.badge-docs-disagree { background: var(--accent-tint-2); color: var(--kind-bug); border-color: var(--accent); }
+.kind { display: inline-block; padding: 2px 10px; border-radius: 6px; font-family: var(--font-label); font-size: 12px; }
+.kind-doc { background: var(--kind-doc-bg); color: var(--kind-doc); }
+.kind-bug { background: var(--kind-bug-bg); color: var(--kind-bug); }
+.kind-contradiction { background: var(--kind-contradiction-bg); color: var(--kind-contradiction); }
+.empty-state { border: 1px dashed var(--rule-solid); border-radius: var(--radius); padding: 24px; text-align: center; color: var(--muted); background: var(--paper-2); }
+.missing-source { background: var(--accent-tint-2); border: 1px solid var(--accent-tint); border-radius: 8px; padding: 8px 12px; color: var(--muted); font-size: 14px; }
+.mono-label { font-family: var(--font-label); font-size: 12px; color: var(--muted); letter-spacing: .04em; }
+.footer-stamp { font-family: var(--font-label); font-size: 12px; color: var(--muted); text-align: right; padding: 12px 16px; }

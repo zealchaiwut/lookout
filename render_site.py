@@ -4,15 +4,14 @@ render_site.py — render the vault to a static HTML site with a tree sidebar.
 Static pages, not a web app: no server, no build step, no client framework, no
 network at runtime. The output opens with `file://`.
 
-JavaScript rule (replaces the old "no JavaScript" rule)
--------------------------------------------------------
-Exactly one script is allowed: `assets/lookout.js`, loaded with `defer`. It may
-only toggle tabs, filters and highlights over content already in the HTML.
-Every page must be complete and readable with the script disabled or absent.
-Why: the old absolute ban kept pages robust but ruled out cheap conveniences
-(filtering a long table, tabbing between views) that a browsing tool needs.
-Progressive enhancement keeps the file:// and parse-the-HTML guarantees while
-permitting those; a single script keeps the surface auditable.
+JavaScript rule
+---------------
+One script is still allowed: `assets/lookout.js`, loaded with `defer`. It may
+now drive interaction (panels, filters, keyboard shortcuts, saving without a
+reload), provided every page's content renders with JavaScript off. Why: v2
+pages need interaction, but the file:// and parse-the-HTML guarantees stay, and
+a single script keeps the surface auditable. All colours live in
+`assets/lookout.css`; page builders emit class names, never inline colours.
 
 The vault holds a few hundred markdown files and the only way to read them is a
 text editor or GitHub. Neither lets you sit down, see the whole fleet, and
@@ -726,8 +725,7 @@ def _render_table(rows: list, note, link_index) -> str:
             def _swatch(m):
                 hx = m.group(0)
                 return (
-                    f'<span class="swatch" style="background:{html.escape(hx)}" '
-                    f'title="{html.escape(hx)}"></span> '
+                    f'<span class="swatch" title="{html.escape(hx)}"></span> '
                     f"<code>{html.escape(hx)}</code>"
                 )
             # Replace escaped hex codes that render_inline wrapped in nothing special
@@ -776,7 +774,7 @@ def _render_palette_fence(raw: str) -> str:
         title = html.escape(f"{token} {hx}" + (f" — {use}" if use else ""))
         chips.append(
             f'<span class="palette-chip" title="{title}">'
-            f'<span class="swatch swatch-lg" style="background:{html.escape(hx)}"></span>'
+            f'<span class="swatch swatch-lg"></span>'
             f'<span class="palette-label"><code>{html.escape(token)}</code></span>'
             f"</span>"
         )
@@ -1581,6 +1579,38 @@ def _landing_body(tree: dict, notes: list) -> str:
     )
 
 
+def _styleguide_body() -> str:
+    badges = "".join(f'<span class="badge badge-{c}">{t}</span> ' for c, t in (
+        ("to-review", "To review"), ("confirmed", "Confirmed"), ("dismissed", "Dismissed"),
+        ("verified", "Verified"), ("docs-disagree", "Docs disagree")))
+    kinds = "".join(f'<span class="kind kind-{c}">{t}</span> ' for c, t in (
+        ("doc", "Doc out of date"), ("bug", "Possible bug"), ("contradiction", "Code contradicts doc")))
+    return f"""<h1 class="page-title">Style guide</h1>
+<p class="mono-label">every shared component, from assets/lookout.css</p>
+<h2>Cards and panels</h2>
+<div class="card">Card</div><br><div class="panel">Panel</div>
+<h2>Chips</h2>
+<span class="chip">Chip</span> <a class="filter-chip" href="#">Filter</a>
+<a class="filter-chip filter-chip--active" href="#">Active</a>
+<a class="filter-chip filter-chip--warning" href="#">Warning</a>
+<h2>Buttons</h2>
+<button class="btn btn-primary" type="button">Primary</button>
+<button class="btn btn-secondary" type="button">Secondary</button>
+<h2>Status badges</h2>
+<p>{badges}</p>
+<h2>Kind badges</h2>
+<p>{kinds}</p>
+<h2>Empty state</h2>
+<div class="empty-state">Nothing to show yet.</div>
+<h2>Missing source</h2>
+<p class="missing-source">Source not found. Check the path in targets.yaml.</p>
+<h2>Mono label</h2>
+<p class="mono-label">MONO LABEL</p>
+<h2>Footer stamp</h2>
+<div class="footer-stamp">main · abc1234 · 2026-01-01 00:00</div>
+"""
+
+
 def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = None) -> int:
     """Render the vault to `out_dir`. Returns the number of HTML files written."""
     notes = collect_notes(vault_dir)
@@ -1696,6 +1726,12 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
             break  # one project per page, like the map page
     except Exception as exc:  # a broken graph must not cost the site
         print(f"render_site: trace/findings pages skipped: {exc}", file=sys.stderr)
+
+    (out_dir / "_styleguide.html").write_text(_page(
+        "Style guide — lookout", "styleguide", _styleguide_body(), "",
+        "style.css", "index.html",
+        render_shell_header("wiki", "", config, version_stamp_parts(vault_dir, None, config)),
+    ), encoding="utf-8")
 
     landing = _page(
         "lookout", "index",
