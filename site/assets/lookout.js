@@ -319,3 +319,108 @@ document.querySelectorAll('section.fp').forEach(function(sec){
   else return;
   e.preventDefault();});
 });})();
+
+/* Diagrams index (#173): chips hide cards by kind; without JS everything shows. */
+(function () {
+  document.querySelectorAll("[data-dx-chips]").forEach(function (bar) {
+    var chips = bar.querySelectorAll("[data-dx-filter]");
+    chips.forEach(function (c) {
+      c.addEventListener("click", function () {
+        var f = c.getAttribute("data-dx-filter");
+        chips.forEach(function (x) { x.classList.toggle("on", x === c); });
+        document.querySelectorAll(".dx-card").forEach(function (card) {
+          card.hidden = f !== "all" && card.getAttribute("data-kind") !== f;
+        });
+        document.querySelectorAll(".dx-section").forEach(function (sec) {
+          sec.hidden = !sec.querySelector(".dx-card:not([hidden])");
+        });
+      });
+    });
+  });
+})();
+
+// Map page (#176): picker filter, one feature at a time, box selection, Focus view.
+(function () {
+  "use strict";
+  var root = document.querySelector("[data-mp]");
+  if (!root) return;
+  root.classList.add("mp-js");
+  var feats = root.querySelectorAll("[data-mp-feature]");
+  var picks = root.querySelectorAll("[data-pick]");
+  function show(slug) {
+    feats.forEach(function (s) { s.hidden = s.getAttribute("data-mp-feature") !== slug; });
+    picks.forEach(function (a) {
+      if (a.getAttribute("data-pick") === slug) a.setAttribute("aria-current", "true");
+      else a.removeAttribute("aria-current");
+    });
+  }
+  function fromHash() {
+    var m = /^#feature-(.+)$/.exec(location.hash || "");
+    var ok = m && root.querySelector('[data-mp-feature="' + m[1] + '"]');
+    show(ok ? m[1] : feats[0].getAttribute("data-mp-feature"));
+  }
+  picks.forEach(function (a) {
+    a.addEventListener("click", function (e) {
+      e.preventDefault();
+      history.replaceState(null, "", "#feature-" + a.getAttribute("data-pick"));
+      show(a.getAttribute("data-pick"));
+    });
+  });
+  window.addEventListener("hashchange", fromHash);
+  var filter = root.querySelector("[data-mp-filter]");
+  if (filter) filter.addEventListener("input", function () {
+    var q = filter.value.trim().toLowerCase();
+    picks.forEach(function (a) { a.hidden = q && a.textContent.toLowerCase().indexOf(q) < 0; });
+    root.querySelectorAll("[data-area]").forEach(function (g) {
+      g.hidden = !g.querySelector("[data-pick]:not([hidden])");
+    });
+  });
+  feats.forEach(function (sec) {
+    var focusOn = false, sel = null;
+    var boxes = sec.querySelectorAll(".mp-box"), edges = sec.querySelectorAll(".mp-edge");
+    function paint() {
+      var near = {};
+      if (sel) near[sel] = true;
+      edges.forEach(function (e) {
+        var hit = sel && (e.getAttribute("data-from") === sel || e.getAttribute("data-to") === sel);
+        if (hit) { near[e.getAttribute("data-from")] = true; near[e.getAttribute("data-to")] = true; }
+        e.classList.toggle("mp-dim", !!(focusOn && sel && !hit));
+      });
+      boxes.forEach(function (b) {
+        var id = b.getAttribute("data-node");
+        b.classList.toggle("mp-sel", id === sel);
+        b.classList.toggle("mp-dim", !!(focusOn && sel && !near[id]));
+      });
+    }
+    function select(b) {
+      sel = b.getAttribute("data-node");
+      var p = sec.querySelector(".mp-selected");
+      p.querySelector('[data-p="kind"]').textContent = b.getAttribute("data-kind").toLowerCase();
+      p.querySelector('[data-p="name"]').textContent = b.getAttribute("data-name");
+      p.querySelector('[data-p="desc"]').textContent = b.getAttribute("data-desc");
+      var links = p.querySelector(".mp-links");
+      links.textContent = "";
+      [["Open code", b.getAttribute("data-code")], ["Wiki", p.getAttribute("data-wiki")],
+       ["Trace from here", p.getAttribute("data-trace")]].forEach(function (l) {
+        if (!l[1]) return;
+        var a = document.createElement("a");
+        a.textContent = l[0]; a.href = l[1];
+        links.appendChild(a);
+      });
+      paint();
+    }
+    boxes.forEach(function (b) {
+      b.addEventListener("click", function (e) { e.preventDefault(); select(b); });
+    });
+    sec.querySelectorAll("[data-view]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        focusOn = btn.getAttribute("data-view") === "focus";
+        sec.querySelectorAll("[data-view]").forEach(function (o) {
+          o.setAttribute("aria-pressed", o === btn ? "true" : "false");
+        });
+        paint();
+      });
+    });
+  });
+  fromHash();
+})();
