@@ -157,7 +157,7 @@ def _detail(project, f, by_rel, atlas_map=None, confirmed_ids=None, dup_of=None)
     dup = (f'<p class="dup"><b>Looks like part of {ESC(dup_of)}.</b></p>' if dup_of else "")
     actions = _actions(project, f, confirmed_ids or []) if status == "candidate" else ""
     return (
-        f'<article class="detail" id="d-{ESC(project)}-{ESC(fid)}" data-id="{ESC(fid)}">'
+        f'<article class="detail" id="d-{ESC(project)}-{ESC(fid)}" data-id="{ESC(fid)}" data-status="{ESC(status)}">'
         f'<div class="kind">{ESC(kind)} · {ESC(area)}</div>'
         f'<h3>{ESC(f.get("label") or fid)} <span class="status {ESC(status)}">{ESC(status)}</span></h3>'
         + (f'<p class="summary">{ESC(summ)}</p>' if summ else "") + actions + dup +
@@ -238,15 +238,16 @@ def _project_section(project, feats, by_rel, amap):
     pct = round(100 * c["reviewed"] / c["total"]) if c["total"] else 0
     head = (f'<div class="fp-head"><div><p class="fp-lead">Lookout found these in the code. Confirm the real '
             f'features, merge pieces of the same one, dismiss the rest.</p></div>'
-            f'<div class="fp-progress"><div class="pl"><b>{c["reviewed"]} of {c["total"]} reviewed</b>'
-            f'<span>{c["confirmed"]} confirmed</span></div>'
+            f'<div class="fp-progress"><div class="pl"><b data-c="reviewed-line">{c["reviewed"]} of {c["total"]} reviewed</b>'
+            f'<span data-c="confirmed-line">{c["confirmed"]} confirmed</span></div>'
             f'<div class="bar" role="progressbar" aria-valuenow="{pct}" aria-valuemin="0" aria-valuemax="100">'
             f'<div style="width:{pct}%"></div></div></div></div>')
-    chips = [("candidate", f'To review · {c["pending"]}'), ("confirmed", f'Confirmed · {c["confirmed"]}'),
-             ("dismissed", f'Dismissed · {c["dismissed"]}'), ("screen", f'Has a screen · {c["screen"]}'),
-             ("dup", f'Likely duplicates · {c["dups"]}')]
+    chips = [("candidate", "pending", "To review", c["pending"]), ("confirmed", "confirmed", "Confirmed", c["confirmed"]),
+             ("dismissed", "dismissed", "Dismissed", c["dismissed"]), ("screen", "screen", "Has a screen", c["screen"]),
+             ("dup", "dups", "Likely duplicates", c["dups"])]
     chip_html = "".join(f'<a class="chip{" on" if k == "candidate" else ""}" data-filter="{k}" '
-                        f'href="#p-{ESC(project)}">{ESC(t)}</a>' for k, t in chips)
+                        f'href="#p-{ESC(project)}" data-c="{ck}">{ESC(t)} · {n}</a>'
+                        for k, ck, t, n in chips)
     area_html = []
     for i, a in enumerate(areas):
         fs = [f for f in live if (f.get("area") or "Uncategorized") == a]
@@ -268,9 +269,9 @@ def _project_section(project, feats, by_rel, amap):
         f'<li><b>{cs["code"]}</b> Code signals</li>'
         f'<li><b>{cs["llm"]}</b> LLM names and groups</li>'
         f'<li><b>{cs["confirmed"]}</b> You confirm</li></ol>')
-    return (f'<section class="fp" id="p-{ESC(project)}"><h2>{ESC(project)}</h2>{head}{strip}'
+    return (f'<section class="fp" id="p-{ESC(project)}" data-project="{ESC(project)}"><h2>{ESC(project)}</h2>{head}{strip}'
             f'<div class="chips" aria-label="Filters">{chip_html}</div>'
-            f'<h3 class="rq-h">Review queue <span class="count">{c["pending"]}</span></h3>'
+            f'<h3 class="rq-h">Review queue <span class="count" data-c="pending">{c["pending"]}</span></h3>'
             f'<div class="fp-cols"><div class="fp-list">{"".join(area_html)}</div>'
             f'<div class="details">{details}</div></div>'
             f'<details class="fp-all"><summary>All features by area</summary>{_tree(project, [f for f in live if f.get("status") != "dismissed"])}</details>')
@@ -344,6 +345,10 @@ CSS = """\
 .badge.confirmed { color: #1f6b3d; } .badge.candidate { color: #a63a19; }
 .detail .kind { font-family: var(--mono, monospace); font-size: .8rem; text-transform: uppercase; color: var(--text-muted, #666); }
 .rv button.primary { background: var(--text); color: var(--bg); }
+.detail[data-status]:not([data-status="candidate"]) .rq-actions { display: none; }
+.rv-toast { position: fixed; bottom: 1rem; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg);
+  padding: .5rem 1rem; border-radius: 6px; display: flex; gap: .8rem; align-items: center; z-index: 50; }
+.rv-toast button { background: transparent; color: inherit; border: 1px solid currentColor; border-radius: 4px; cursor: pointer; }
 .js .fp-area:not(.cur) { display: none; }
 .js .detail:not(.sel) { display: none; }
 @media (max-width: 800px) { .fp-cols { grid-template-columns: 1fr; } }
