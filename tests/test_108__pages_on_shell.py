@@ -80,7 +80,9 @@ def test_108__single_js_asset_and_no_inline_script(built):
 
 def test_108__js_only_enhances():
     js = (ROOT / "site/assets/lookout.js").read_text()
-    assert "fetch(" not in js and "XMLHttpRequest" not in js
+    # #165: the one allowed fetch is the same-origin per-project search-index.json.
+    assert js.count("fetch(") <= 1 and "fetch(url)" in js or "fetch(" not in js
+    assert "XMLHttpRequest" not in js
     assert "innerHTML" not in js
 
 
