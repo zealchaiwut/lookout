@@ -33,6 +33,16 @@
     });
   });
 
+  // Resync: the top-bar link opens the panel in place; without JS it is a plain link to resync.html.
+  doc.querySelectorAll("[data-resync-toggle]").forEach(function (a) {
+    var panel = doc.getElementById("resync-panel");
+    if (!panel) return;
+    a.addEventListener("click", function (e) {
+      e.preventDefault();
+      panel.classList.toggle("open");
+    });
+  });
+
   // Highlight: mark the element targeted by the URL hash.
   function highlight() {
     doc.querySelectorAll(".hl").forEach(function (e) { e.classList.remove("hl"); });
