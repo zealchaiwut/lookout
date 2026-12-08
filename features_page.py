@@ -32,7 +32,8 @@ def visible(feats: list) -> list:
 def catalog_entries(vault: Path, project: str) -> list:
     """Tree entries (slug/title/area/screen/status) for the sidebar tree."""
     return [{"slug": f["id"], "title": f.get("label") or f["id"], "area": f.get("area") or "",
-             "screen": (f.get("screens") or [""])[0], "status": f.get("status", "candidate")}
+             "screen": (f.get("screens") or [""])[0], "screens": list(f.get("screens") or []),
+             "status": f.get("status", "candidate")}
             for f in visible(load(vault, project))]
 
 
