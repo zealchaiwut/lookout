@@ -456,13 +456,16 @@ def render_svg(graph: dict, runtimes=None, title=None) -> str:
             badge = (f'<text class="badge" x="{bx[0] + NODE_W // 2}" y="{mid_y + 13}" text-anchor="middle"'
                      f' style="fill:var(--text-muted);font:10px var(--mono, monospace);">'
                      f'{escape(_trim(n["badge"], 30))}</text>')
-        o.append(f'<g class="node{" accent" if acc else ""}" data-id="{escape(n["id"])}">'
+        href = n.get("href")
+        extra = f' data-panel="{escape(n["panel"], quote=True)}"' if n.get("panel") else ""
+        o.append((f'<a class="node-link" href="{escape(href, quote=True)}">' if href else "") +
+                 f'<g class="node{" accent" if acc else ""}" data-id="{escape(n["id"])}"{extra}>'
                  f'<title>{escape(tip)}</title>'
                  f'<rect x="{bx[0]}" y="{bx[1]}" width="{NODE_W}" height="{bx[3] - bx[1]}" rx="3"'
                  f' style="fill:var(--surface);stroke:{stroke};stroke-width:{sw};"/>'
                  f'<text x="{bx[0] + NODE_W // 2}" y="{title_y}" text-anchor="middle"'
                  f' style="fill:var(--text);font:12px var(--mono, monospace);">'
-                 f'{escape(label)}</text>{badge}</g>')
+                 f'{escape(label)}</text>{badge}</g>' + ("</a>" if href else ""))
 
     for ei, (r, text) in label_of.items():
         o.append(f'<g class="edge-label" data-edge="{ei}">'
