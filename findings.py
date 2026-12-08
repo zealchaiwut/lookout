@@ -13,11 +13,13 @@ Usage: python3 findings.py <project> [--vault D] [--repo R]
 from __future__ import annotations
 
 import argparse
+import datetime
 import hashlib
 import json
 import re
 import subprocess
 import sys
+from html import escape
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).parent
@@ -50,18 +52,39 @@ def _git(repo, *args):
     return r.stdout if r.returncode == 0 else ""
 
 
+_SIZE_CACHE: dict = {}
+
+
 def _sizes(repo, shas):
-    """{sha-prefix: changed lines} via one numstat call per commit; {} without a repo."""
-    out = {}
+    """Cached wrapper: each (repo, sha) is measured once per process."""
     if repo is None or not Path(repo).is_dir():
+        return {}
+    key = str(repo)
+    need = [s for s in dict.fromkeys(shas) if (key, s) not in _SIZE_CACHE]
+    for sha, n in _measure(repo, need).items():
+        _SIZE_CACHE[(key, sha)] = n
+    return {s: _SIZE_CACHE[(key, s)] for s in shas if (key, s) in _SIZE_CACHE}
+
+
+def _measure(repo, shas):
+    """{sha-as-given: changed lines} from one batched numstat call; {} without a repo."""
+    out = {}
+    if repo is None or not Path(repo).is_dir() or not shas:
         return out
-    for sha in shas:
-        total = 0
-        for ln in _git(repo, "show", "--numstat", "--format=", sha).splitlines():
-            a, _, rest = ln.partition("\t")
-            b = rest.partition("\t")[0]
-            total += (int(a) if a.isdigit() else 0) + (int(b) if b.isdigit() else 0)
-        out[sha] = total
+    cur = None
+    for ln in _git(repo, "show", "--no-walk=unsorted", "--numstat", "--no-renames", "--format=@@%H", *dict.fromkeys(shas)).splitlines():
+        if ln.startswith("@@"):
+            cur = ln[2:]
+            full = cur
+            for sha in shas:
+                if full.startswith(sha):
+                    out.setdefault(sha, 0)
+                    cur = sha
+            continue
+        a, _, rest = ln.partition("\t")
+        b = rest.partition("\t")[0]
+        if cur in out:
+            out[cur] += (int(a) if a.isdigit() else 0) + (int(b) if b.isdigit() else 0)
     return out
 
 
@@ -244,6 +267,133 @@ def load(vault, project, repo=None) -> list[dict]:
         f["status"] = rev.get(f["id"], "new")
         out.append(f)
     return out
+
+
+# ---- export ---------------------------------------------------------------------------
+
+def _clean(text) -> str:
+    """Prompts sit inside one code block: no double quotes, no fences, one line."""
+    return " ".join(str(text).split()).replace('"', "'").replace("```", "'").rstrip()
+
+
+def finding_prompt(f: dict) -> str:
+    parts = [f'Fix: {f["title"]}.', f["detail"]]
+    if f.get("feature"):
+        parts.append(f'Feature: {f["feature"]}.')
+    refs = ", ".join(f'{l["file"]}:{l["line"]}' for l in f.get("links", []) if l.get("file"))
+    if refs:
+        parts.append(f"See {refs}.")
+    if f.get("verify"):
+        parts.append(f'Verify with: {f["verify"]}')
+    parts.append("AC: the finding no longer reproduces and a test covers it.")
+    return _clean(" ".join(p for p in parts if p))
+
+
+def export_markdown(project: str, findings: list, today=None) -> str:
+    """docs/bulk-create style file: one prompt per confirmed finding, separated by ---."""
+    today = today or datetime.date.today().isoformat()
+    conf = [f for f in findings if f["status"] == "confirmed"]
+    prompts = "\n---\n".join(finding_prompt(f) for f in conf) or "(no confirmed findings)"
+    return (f"# {_clean(project)} confirmed findings\n\n"
+            f"**Date:** {today}\n**Sprint label:** NEW\n**Default labels:** {_clean(project)}, findings\n"
+            f"**Status:** drafted\n\n## Prompts\n\n```\n{prompts}\n```\n\n"
+            "## Posted issues\n\n| # | Title | Size |\n|---|-------|------|\n")
+
+
+def export_confirmed(vault, project, repo=None, today=None) -> tuple[Path, str]:
+    """Write the export into vault/inbox/ and return (path, markdown)."""
+    today = today or datetime.date.today().isoformat()
+    md = export_markdown(project, load(vault, project, repo), today)
+    p = Path(vault) / "inbox" / f"{today}-{project}-findings.md"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(md, encoding="utf-8")
+    return p, md
+
+
+# ---- page -----------------------------------------------------------------------------
+
+_KIND_CLASS = {"Possible bug": "kind-bug", "Doc out of date": "kind-doc",
+               "Code contradicts doc": "kind-contradiction"}
+
+
+def _gh(github, file, line=None):
+    if not github or not file:
+        return ""
+    return f"https://github.com/{github}/blob/HEAD/{file}" + (f"#L{line}" if line else "")
+
+
+def _row(project, f, github):
+    e = escape
+    fid = e(f["id"])
+    act = f"/findings/{e(project)}/{fid}"
+    commits = "".join(
+        f'<li><code>{e(c["sha"])}</code> <span class="mono-label">{e(c["date"])}</span> {e(c["subject"])}</li>'
+        for c in f["commits"])
+    links = []
+    for l in f["links"]:
+        u = _gh(github, l["file"], l["line"])
+        links.append(f'<a href="{e(u)}">Open {e(l["file"])}</a>' if u else f'<code>{e(l["file"])}</code>')
+    if f["commits"] and github:
+        old = min(f["commits"], key=lambda c: c["date"])["sha"]
+        cmp_u = f"https://github.com/{github}/compare/{old}...HEAD"
+        if f["more_commits"]:
+            commits += f'<li><a href="{e(cmp_u)}">Show {f["more_commits"]} more</a></li>'
+        links.append(f'<a href="{e(cmp_u)}">Compare</a>')
+    elif f["more_commits"]:
+        commits += f'<li class="mono-label">{f["more_commits"]} more</li>'
+    verify = f'<pre class="verify"><code>{e(f["verify"])}</code></pre>' if f.get("verify") else ""
+    buttons = "".join(
+        f'<form method="post" action="{act}/{a}" data-finding-action="{a}">'
+        '<input type="hidden" name="redirect" value="1">'
+        f'<button class="btn {"btn-primary" if a == "confirm" else "btn-secondary"}" type="submit">'
+        f'{a.title()}</button></form>' for a in ("confirm", "dismiss"))
+    clist = f'<ul class="finding-commits">{commits}</ul>' if commits else ""
+    return (f'<article class="finding-row" id="{fid}" data-status="{e(f["status"])}" '
+            f'data-kind="{e(f["kind"])}" data-feature="{e(f["feature"])}">'
+            '<div class="finding-head" data-finding-toggle>'
+            f'<span class="kind {_KIND_CLASS.get(f["kind"], "")}">{e(f["kind"])}</span>'
+            f'<span><b>{e(f["title"])}</b><br><span class="finding-detail">{e(f["detail"])}</span></span>'
+            f'<span>{e(f["feature"])}</span><span class="mono-label">{e(f["since"])}</span>'
+            f'<span class="finding-actions"><span class="badge badge-{e(f["status"])}" data-status-badge>'
+            f'{e(f["status"])}</span>{buttons}</span></div>'
+            f'<div class="finding-more">{clist}{verify}<p class="finding-links">{" · ".join(links)}</p></div>'
+            '</article>')
+
+
+def render_page(project: str, findings: list, github: str = "", notes_html: str = "") -> str:
+    e = escape
+    new = sum(1 for f in findings if f["status"] == "new")
+    conf = sum(1 for f in findings if f["status"] == "confirmed")
+    feats = sorted({f["feature"] for f in findings if f["feature"]})
+    chips = "".join(
+        f'<button type="button" class="filter-chip{" filter-chip--active" if v == "new" else ""}" '
+        f'data-filter-status="{v}">{t}</button>'
+        for v, t in (("new", "To triage"), ("confirmed", "Confirmed"), ("dismissed", "Dismissed")))
+    chips += '<span class="chip-sep"></span>' + "".join(
+        f'<button type="button" class="filter-chip" data-filter-kind="{e(k)}">{e(k)}</button>' for k in KINDS)
+    opts = '<option value="">All features</option>' + "".join(
+        f'<option value="{e(s)}">{e(s)}</option>' for s in feats)
+    rows = "".join(_row(project, f, github) for f in findings) or \
+        '<p class="empty-state">No findings recorded.</p>'
+    return (
+        f'<section class="findings-page" data-findings-page data-project="{e(project)}">'
+        '<div class="findings-top"><div><h1 class="page-title">Findings</h1>'
+        '<p>Things that look wrong. Confirm the real ones, dismiss the rest; dismissed ones never come back.</p></div>'
+        f'<div class="findings-counts"><div class="card"><b data-count="new">{new}</b><span>to triage</span></div>'
+        f'<div class="card"><b data-count="confirmed">{conf}</b><span>confirmed</span></div></div></div>'
+        f'<div class="findings-filters" aria-label="Filters">{chips}'
+        f'<label class="findings-feature">Feature <select data-filter-feature>{opts}</select></label></div>'
+        '<div class="findings-table"><div class="finding-head finding-cols">'
+        '<span>Kind</span><span>Finding</span><span>Feature</span><span>Since</span><span>Action</span></div>'
+        f'{rows}</div>'
+        '<div class="findings-foot">'
+        f'<span data-showing>Showing {len(findings)} of {len(findings)}.</span>'
+        f'<form method="post" action="/findings/{e(project)}/export" class="findings-export">'
+        '<button class="btn btn-secondary" type="submit">Export confirmed as bulk-create file</button></form>'
+        '</div>'
+        + (f'<details class="findings-notes"><summary>Wiki debug notes</summary>{notes_html}</details>'
+           if notes_html else "")
+        + '</section>')
 
 
 def main(argv=None) -> int:
