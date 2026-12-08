@@ -33,6 +33,16 @@
     });
   });
 
+  // Resync: the top-bar link opens the panel in place; without JS it is a plain link to resync.html.
+  doc.querySelectorAll("[data-resync-toggle]").forEach(function (a) {
+    var panel = doc.getElementById("resync-panel");
+    if (!panel) return;
+    a.addEventListener("click", function (e) {
+      e.preventDefault();
+      panel.classList.toggle("open");
+    });
+  });
+
   // Highlight: mark the element targeted by the URL hash.
   function highlight() {
     doc.querySelectorAll(".hl").forEach(function (e) { e.classList.remove("hl"); });
@@ -133,4 +143,91 @@
 
   window.addEventListener("hashchange", highlight);
   highlight();
+  // Feature sidebar: By area / By screen / By code. Without JS all three lists are
+  // present as <details> (area open); JS turns them into tabs and remembers the choice.
+  doc.querySelectorAll("[data-sidebar-tabs]").forEach(function (root) {
+    var bar = root.querySelector(".ft-tabs");
+    var panels = root.querySelectorAll(".ft-variant");
+    if (!bar || !panels.length) return;
+    var KEY = "lookout.sidebar.tab";
+    var buttons = bar.querySelectorAll("[data-ft-tab]");
+    function show(id) {
+      panels.forEach(function (p) { p.open = p.id === id; p.hidden = p.id !== id; });
+      buttons.forEach(function (b) {
+        b.setAttribute("aria-selected", String(b.getAttribute("data-ft-tab") === id));
+      });
+    }
+    var saved = null;
+    try { saved = localStorage.getItem(KEY); } catch (e) {}
+    var ids = Array.prototype.map.call(panels, function (p) { return p.id; });
+    root.classList.add("ft-js");
+    buttons.forEach(function (b) {
+      b.addEventListener("click", function () {
+        var id = b.getAttribute("data-ft-tab");
+        try { localStorage.setItem(KEY, id); } catch (e) {}
+        show(id);
+      });
+    });
+    show(ids.indexOf(saved) >= 0 ? saved : ids[0]);
+  });
+
+  // Search: header field queries <project>/search-index.json, grouped by kind. Without JS the
+  // form submits to search.html. Cmd/Ctrl+K or "/" focuses the field on every page.
+  (function () {
+    var form = doc.querySelector("form.shell-search");
+    if (!form) return;
+    var input = form.querySelector("input[name=q]");
+    var url = form.getAttribute("data-search-index"), prefix = form.getAttribute("data-prefix") || "";
+    var KINDS = [["features", "Features"], ["apis", "APIs"], ["files", "Files"], ["wiki", "Wiki"], ["findings", "Findings"]];
+    var data = null, loading = false, box = doc.createElement("div"), active = -1, links = [];
+    box.className = "search-results"; box.hidden = true; box.setAttribute("role", "listbox");
+    form.appendChild(box);
+    function load(cb) {
+      if (data) return cb();
+      if (loading || !url) return;
+      loading = true;
+      fetch(url).then(function (r) { return r.json(); })
+        .then(function (d) { data = d; cb(); }).catch(function () { loading = false; });
+    }
+    function setActive(i) {
+      if (!links.length) return;
+      active = (i + links.length) % links.length;
+      links.forEach(function (a, n) { a.classList.toggle("active", n === active); });
+    }
+    function render() {
+      var q = input.value.trim().toLowerCase();
+      box.textContent = ""; links = []; active = -1;
+      if (!q || !data) { box.hidden = true; return; }
+      KINDS.forEach(function (k) {
+        var hits = data.filter(function (e) {
+          return e.k === k[0] && (e.t + " " + e.s).toLowerCase().indexOf(q) !== -1;
+        }).slice(0, 8);
+        if (!hits.length) return;
+        var h = doc.createElement("div"); h.className = "search-kind"; h.textContent = k[1]; box.appendChild(h);
+        hits.forEach(function (e) {
+          var a = doc.createElement(e.h ? "a" : "span");
+          a.className = "search-hit"; a.setAttribute("role", "option");
+          if (e.h) a.href = prefix + e.h;
+          a.textContent = e.t;
+          if (e.s) { var s = doc.createElement("small"); s.textContent = " " + e.s; a.appendChild(s); }
+          box.appendChild(a); links.push(a);
+        });
+      });
+      if (!links.length) { var n = doc.createElement("div"); n.className = "search-kind"; n.textContent = "No matches"; box.appendChild(n); }
+      box.hidden = false;
+    }
+    input.addEventListener("input", function () { load(render); });
+    input.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowDown") { e.preventDefault(); setActive(active + 1); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); setActive(active - 1); }
+      else if (e.key === "Escape") { box.hidden = true; input.blur(); }
+      else if (e.key === "Enter" && active >= 0 && links[active].href) { e.preventDefault(); location.href = links[active].href; }
+    });
+    doc.addEventListener("keydown", function (e) {
+      var t = e.target, typing = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
+      if (((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") || (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey)) {
+        e.preventDefault(); input.focus(); input.select();
+      }
+    });
+  })();
 })();
