@@ -264,10 +264,28 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
 
     def _finding(self, path: str) -> None:
-        """POST /findings/<project>/<id>/<confirm|dismiss> (localhost only)."""
+        """POST /findings/<project>/<id>/<confirm|dismiss> or /findings/<project>/export (localhost only)."""
         import findings  # noqa: PLC0415
 
         parts = path.split("/")
+        if len(parts) == 4 and parts[3] == "export":
+            if parts[2] not in self.valid_targets:
+                self._send(404, b"unknown target")
+                return
+            try:
+                fp, md = findings.export_confirmed(self.vault_dir, parts[2])
+            except Exception as exc:
+                self._send(500, f"export failed: {exc}".encode("utf-8"), "text/plain; charset=utf-8")
+                return
+            body = md.encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/markdown; charset=utf-8")
+            self.send_header("Content-Disposition", f'attachment; filename="{fp.name}"')
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if len(parts) != 5 or parts[4] not in findings.ACTIONS:
             self._send(404, b"not found")
             return
@@ -276,12 +294,23 @@ class Handler(SimpleHTTPRequestHandler):
             self._send(404, b"unknown target")
             return
         try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            n = 0
+        form = parse_qs(self.rfile.read(min(n, 65536)).decode("utf-8", "replace")) if n else {}
+        try:
             status = findings.review(self.vault_dir, project, fid, action)
         except findings.FindingError as exc:
             self._send(exc.code, str(exc).encode("utf-8"), "text/plain; charset=utf-8")
             return
         except Exception as exc:
             self._send(500, f"review failed: {exc}".encode("utf-8"), "text/plain; charset=utf-8")
+            return
+        if form.get("redirect"):  # plain form post (no JavaScript): rebuild the page, go back to it
+            self._regen_features()
+            self.send_response(303)
+            self.send_header("Location", f"/findings/index.html#{fid}")
+            self.end_headers()
             return
         import json  # noqa: PLC0415
         self._send(200, json.dumps({"ok": True, "id": fid, "status": status}).encode("utf-8"),
