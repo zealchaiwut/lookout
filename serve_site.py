@@ -263,6 +263,30 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Location", self._back(target))
         self.end_headers()
 
+    def _finding(self, path: str) -> None:
+        """POST /findings/<project>/<id>/<confirm|dismiss> (localhost only)."""
+        import findings  # noqa: PLC0415
+
+        parts = path.split("/")
+        if len(parts) != 5 or parts[4] not in findings.ACTIONS:
+            self._send(404, b"not found")
+            return
+        project, fid, action = parts[2], parts[3], parts[4]
+        if project not in self.valid_targets:
+            self._send(404, b"unknown target")
+            return
+        try:
+            status = findings.review(self.vault_dir, project, fid, action)
+        except findings.FindingError as exc:
+            self._send(exc.code, str(exc).encode("utf-8"), "text/plain; charset=utf-8")
+            return
+        except Exception as exc:
+            self._send(500, f"review failed: {exc}".encode("utf-8"), "text/plain; charset=utf-8")
+            return
+        import json  # noqa: PLC0415
+        self._send(200, json.dumps({"ok": True, "id": fid, "status": status}).encode("utf-8"),
+                   "application/json")
+
     def _build_diagram(self, path: str) -> None:
         """POST /build/diagram/<project>/<kind>/<id> (localhost only): rebuild one diagram + the index."""
         import diagrams_index as di  # noqa: PLC0415
@@ -323,6 +347,9 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if path.startswith("/decisions/"):
             self._decision(path)
+            return
+        if path.startswith("/findings/"):
+            self._finding(path)
             return
         target = None
         if path == "/resync":
