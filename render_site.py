@@ -1127,15 +1127,15 @@ body {
 }
 .layout { display: flex; align-items: flex-start; }
 .sidebar {
-  width: 17rem; flex: 0 0 17rem; background: var(--surface);
-  border-right: 1px solid var(--border);
+  width: 17rem; flex: 0 0 17rem; background: var(--paper);
+  border-right: 1px solid var(--rule);
   height: 100vh; position: sticky; top: 0; overflow-y: auto;
   padding: 1rem 0.75rem 3rem;
 }
 .sidebar .brand {
   font-family: var(--mono); font-weight: 600; letter-spacing: .02em;
   padding: 0 .5rem .75rem; display: block; color: var(--text);
-  text-decoration: none; border-bottom: 1px solid var(--border); margin-bottom: .75rem;
+  text-decoration: none; border-bottom: 1px solid var(--rule); margin-bottom: .75rem;
 }
 .tree ul { list-style: none; margin: 0; padding-left: .85rem; }
 .tree li { margin: 0; }
@@ -1165,7 +1165,7 @@ body {
 h1 { font-size: 1.6rem; margin: 0 0 1.25rem; line-height: 1.25; }
 h2 {
   font-size: 1.12rem; margin: 2rem 0 .6rem; padding-bottom: .3rem;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--rule);
 }
 h3 { font-size: 1rem; margin: 1.4rem 0 .4rem; }
 p { margin: .6rem 0; }
@@ -1177,25 +1177,25 @@ code {
   background: var(--code-bg); padding: .1em .32em; border-radius: 3px;
 }
 pre {
-  background: var(--code-bg); border: 1px solid var(--border); border-radius: 4px;
+  background: var(--code-bg); border: 1px solid var(--rule); border-radius: 4px;
   padding: .8rem 1rem; overflow-x: auto; font-size: 13px; line-height: 1.45;
 }
 pre code { background: none; padding: 0; font-size: inherit; }
 blockquote {
-  margin: .8rem 0; padding: .1rem 1rem; border-left: 3px solid var(--border);
+  margin: .8rem 0; padding: .1rem 1rem; border-left: 3px solid var(--rule);
   color: var(--text-muted);
 }
 .table-wrap { overflow-x: auto; margin: .8rem 0; max-width: 100%; }
 table { border-collapse: collapse; font-size: 13.5px; line-height: 1.35; }
 th, td {
-  border: 1px solid var(--border); padding: .32rem .6rem;
+  border: 1px solid var(--rule); padding: .32rem .6rem;
   text-align: left; vertical-align: top;
 }
-th { background: var(--surface); font-weight: 600; }
+th { background: var(--paper); font-weight: 600; }
 td code, th code { white-space: pre-wrap; word-break: break-word; }
 .swatch {
   display: inline-block; width: 0.85em; height: 0.85em;
-  border-radius: 2px; border: 1px solid var(--border);
+  border-radius: 2px; border: 1px solid var(--rule);
   vertical-align: -0.1em; margin-right: 0.25em;
 }
 .swatch-lg { width: 1.4em; height: 1.4em; border-radius: 3px; margin-right: 0; }
@@ -1203,7 +1203,7 @@ td code, th code { white-space: pre-wrap; word-break: break-word; }
 .palette-strip {
   display: flex; flex-wrap: wrap; gap: 0.65rem 1rem;
   margin: 0.8rem 0 1rem; padding: 0.75rem 0;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--rule);
 }
 .palette-chip {
   display: inline-flex; flex-direction: column; align-items: center;
@@ -1212,7 +1212,7 @@ td code, th code { white-space: pre-wrap; word-break: break-word; }
 .palette-label { font-size: 11.5px; color: var(--text-muted); }
 .palette-label code { font-size: 11px; background: transparent; padding: 0; }
 .idea-belongs {
-  background: var(--surface); border: 1px solid var(--border); border-radius: 4px;
+  background: var(--paper); border: 1px solid var(--rule); border-radius: 4px;
   padding: .6rem .8rem; font-size: 14px; margin: 0 0 1.25rem;
 }
 .provenance { color: var(--text-muted); font-size: 12.5px; margin-top: -.25rem; }
@@ -1226,17 +1226,17 @@ td code, th code { white-space: pre-wrap; word-break: break-word; }
 .source-link { margin-left: .3rem; }
 .frontmatter {
   display: grid; grid-template-columns: max-content 1fr; gap: .1rem .9rem;
-  background: var(--surface); border: 1px solid var(--border); border-radius: 4px;
+  background: var(--paper); border: 1px solid var(--rule); border-radius: 4px;
   padding: .7rem .9rem; margin: 0 0 1.5rem; font-family: var(--mono); font-size: 12.5px;
 }
 .frontmatter > div { display: contents; }
 .frontmatter dt { color: var(--text-muted); }
 .frontmatter dd { margin: 0; }
-.wikilink-unresolved { color: var(--text-muted); border-bottom: 1px dotted var(--border); }
+.wikilink-unresolved { color: var(--text-muted); border-bottom: 1px dotted var(--rule); }
 .cards { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); }
 .card {
-  border: 1px solid var(--border); border-radius: 4px; padding: .8rem 1rem;
-  background: var(--surface); text-decoration: none; display: block;
+  border: 1px solid var(--rule); border-radius: 4px; padding: .8rem 1rem;
+  background: var(--paper); text-decoration: none; display: block;
 }
 .card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .card h3 { margin: 0 0 .3rem; color: var(--accent); }
@@ -1245,7 +1245,7 @@ td code, th code { white-space: pre-wrap; word-break: break-word; }
   .layout { display: block; }
   .sidebar {
     width: auto; flex: none; height: auto; position: static;
-    border-right: none; border-bottom: 1px solid var(--border);
+    border-right: none; border-bottom: 1px solid var(--rule);
   }
   .content { padding: 1.25rem 1rem 4rem; }
 }
@@ -1431,7 +1431,8 @@ def render_shell_header(page_type: str, prefix: str, config: dict, stamp: dict |
         f'<ul>{projects}</ul></details>'
         f'<nav class="shell-nav" aria-label="Sections">{"".join(items)}</nav>'
         '<div class="shell-tools">'
-        f'<form class="shell-search" role="search" action="{esc(prefix)}search.html" method="get">'
+        f'<form class="shell-search" role="search" action="{esc(prefix)}search.html" method="get" '
+        f'data-search-index="{esc(prefix + project + "/search-index.json") if project else ""}" data-prefix="{esc(prefix)}">'
         f'{_SEARCH_ICON}<input type="search" name="q" placeholder="Search features, APIs, files, findings" '
         'aria-label="Search"></form>'
         f'<a class="shell-resync" href="{esc(prefix)}resync.html" data-resync-toggle>{_RESYNC_ICON}Resync{_CARET}</a>'
@@ -1511,6 +1512,12 @@ html, body { max-width: 100%; overflow-x: hidden; }
 }
 .shell-nav a.active { background: var(--ink); color: var(--on-ink); font-weight: 600; }
 .shell-tools { display: flex; align-items: center; gap: 8px; flex: 0 1 460px; min-width: min(280px, 100%); }
+.shell-search { position: relative; }
+.search-results { position: absolute; top: 100%; left: 0; right: 0; z-index: 30; max-height: 70vh; overflow: auto;
+  background: var(--paper); border: 1px solid var(--rule); border-radius: 6px; padding: 4px; }
+.search-kind { font-size: 11px; text-transform: uppercase; opacity: .6; padding: 6px 8px 2px; }
+.search-hit { display: block; padding: 4px 8px; border-radius: 4px; text-decoration: none; color: inherit; }
+.search-hit.active, a.search-hit:hover { background: var(--accent-tint); }
 .shell-search {
   flex: 1 1 auto; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px;
   border: 1px solid var(--rule-solid); border-radius: var(--radius); background: var(--paper); color: var(--muted);
@@ -1698,7 +1705,7 @@ FEATURE_TREE_CSS = """\
 .feature-tree .ft-empty, .feature-tree .ft-none { font-size: 13px; line-height: 1.45; }
 .ft-dot { width: .6rem; height: .6rem; border-radius: 50%; background: var(--accent); flex: none; }
 .ft-dot.candidate { background: transparent; border: 1.5px solid var(--accent); }
-.ft-badge { font-family: var(--mono); font-size: 11px; padding: 0 .3rem; border: 1px solid var(--border); border-radius: 3px; text-decoration: none; }
+.ft-badge { font-family: var(--mono); font-size: 11px; padding: 0 .3rem; border: 1px solid var(--rule); border-radius: 3px; text-decoration: none; }
 """
 
 
@@ -1948,6 +1955,18 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
         "style.css", "index.html",
         *_shell("wiki", "", config, vault_dir, None, sections),
     ), encoding="utf-8")
+
+    indexes = {}
+    try:
+        si = __import__("search_index")
+        for proj in sorted(tree["projects"]):
+            indexes[proj] = si.write_index(vault_dir, out_dir, proj)
+        (out_dir / "search.html").write_text(_page(
+            "Search — lookout", "search", si.render_search_body(indexes), "", "style.css", "index.html",
+            *_shell("wiki", "", config, vault_dir, None, sections),
+        ).replace("<body>", "<body data-shell-fallback>", 1), encoding="utf-8")
+    except Exception as exc:  # a broken index must not cost the site
+        print(f"render_site: search skipped: {exc}", file=sys.stderr)
 
     _write_fallback_pages(out_dir, vault_dir, config, sections)
 
