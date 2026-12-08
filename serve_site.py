@@ -206,9 +206,11 @@ class Handler(SimpleHTTPRequestHandler):
             n = 0
         form = parse_qs(self.rfile.read(min(n, 65536)).decode("utf-8", "replace"))
         one = lambda k: (form.get(k) or [""])[0]  # noqa: E731
-        arg = one("into") if action == "merge" else one("label") if action == "rename" else ""
+        arg = (one("into") if action == "merge" else one("label") if action == "rename"
+               else form.get("chunk", [""])[0] if action == "undo" else "")
+        wants_json = "application/json" in (self.headers.get("Accept") or "")
         try:
-            catalog_review.review(self.vault_dir, target, one("id"), action, arg)
+            before = catalog_review.review(self.vault_dir, target, one("id"), action, arg)
         except catalog_review.ReviewError as exc:
             self._send(exc.code, str(exc).encode("utf-8"), "text/plain; charset=utf-8")
             return
@@ -216,6 +218,16 @@ class Handler(SimpleHTTPRequestHandler):
             self._send(500, f"review failed: {exc}".encode("utf-8"), "text/plain; charset=utf-8")
             return
         self._regen_features()
+        if wants_json:
+            import json  # noqa: PLC0415
+            import features_page  # noqa: PLC0415
+            allf = features_page.load(self.vault_dir, target)
+            cur = next((f for f in allf if f["id"] == one("id")), {})
+            body = {"ok": True, "id": one("id"), "status": cur.get("status", "candidate"),
+                    "label": cur.get("label") or one("id"), "undo": before,
+                    "counts": features_page.page_counts(allf)}
+            self._send(200, json.dumps(body).encode("utf-8"), "application/json")
+            return
         self.send_response(303)
         self.send_header("Location", "/features/index.html")
         self.end_headers()
