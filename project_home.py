@@ -260,13 +260,21 @@ def render_how_it_runs(vault_dir: Path, project: str, targets_yaml: Path | None 
     if not boxes:
         return ""
     esc = html.escape
+    sys_link = ""
+    try:
+        import system_diagram
+        if system_diagram.build_graph(vault_dir, project, targets_yaml)["graph"]["nodes"]:
+            sys_link = (f' · <a href="diagrams/system.html">'
+                        'How it runs diagram</a>')
+    except Exception:
+        pass
     items = [
         f'<li class="ph-rt" data-runtime="{b["kind"]}"><b>{esc(b["title"])}</b>'
         f'<span>{esc(b["desc"])}</span>' + (f'<em>{esc(b["lives"])}</em>' if b["lives"] else "") + "</li>"
         for b in boxes]
     return ('<section class="ph-runs"><h2>How it runs</h2><ol class="ph-strip">'
             + '<li class="ph-arrow" aria-hidden="true">→</li>'.join(items)
-            + f'</ol><p><a href="{esc(diagrams_href)}">Open system diagram</a></p></section>')
+            + f'</ol><p><a href="{esc(diagrams_href)}">Open system diagram</a>{sys_link}</p></section>')
 
 
 def _feature_summary(vault_dir: Path, project: str, fid: str, label: str) -> str:
