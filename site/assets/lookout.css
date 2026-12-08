@@ -106,3 +106,41 @@
 .missing-source { background: var(--accent-tint-2); border: 1px solid var(--accent-tint); border-radius: 8px; padding: 8px 12px; color: var(--muted); font-size: 14px; }
 .mono-label { font-family: var(--font-label); font-size: 12px; color: var(--muted); letter-spacing: .04em; }
 .footer-stamp { font-family: var(--font-label); font-size: 12px; color: var(--muted); text-align: right; padding: 12px 16px; }
+
+/* Map page (#176): runtime columns. One accent only: the focal box. */
+.mp-layout { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+.mp-picker { flex: 1 1 200px; max-width: 220px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.mp-filter { display: flex; align-items: center; min-height: 40px; padding: 0 10px; border: 1px solid var(--rule-solid); border-radius: 8px; background: var(--paper); margin-bottom: 10px; }
+.mp-filter input { border: 0; outline: none; background: transparent; font: inherit; width: 100%; color: var(--ink); }
+.mp-area-name, .mp-kicker { font: 500 12px var(--font-label); color: var(--muted); text-transform: uppercase; margin: 8px 0 4px; }
+.mp-picker a { display: block; padding: 8px 12px; color: var(--ink); text-decoration: none; border-radius: 6px; }
+.mp-picker a[aria-current="true"] { background: var(--ink); color: var(--on-ink); font-weight: 500; }
+.mp-main { flex: 999 1 700px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.mp-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.mp-head h2 { margin: 4px 0 0; font: 400 40px/1.1 var(--font-title); }
+.mp-feature { display: flex; flex-direction: column; gap: 16px; margin-bottom: 24px; }
+.mp-switch { display: none; gap: 4px; background: var(--paper-2); border-radius: 8px; padding: 3px; }
+.mp-js .mp-switch { display: flex; }
+.mp-switch button { min-height: 38px; padding: 0 14px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font: 500 14px inherit; cursor: pointer; }
+.mp-switch button[aria-pressed="true"] { background: var(--paper); color: var(--ink); font-weight: 600; }
+.mp-diagram { margin: 0; background: var(--paper); border: 1px solid var(--rule-solid); border-radius: 12px; padding: 16px; overflow-x: auto; }
+.mp-canvas { position: relative; }
+.mp-band { position: absolute; top: 0; background: var(--paper-2); border-radius: 10px; }
+.mp-band-label { position: absolute; left: 12px; top: 12px; font: 500 11px var(--font-label); color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.mp-edges { position: absolute; left: 0; top: 0; color: var(--muted); fill: none; stroke: currentColor; stroke-width: 2; pointer-events: none; overflow: visible; }
+.mp-edges marker path { fill: currentColor; stroke: none; }
+.mp-box { position: absolute; box-sizing: border-box; padding: 8px 12px; display: flex; flex-direction: column; justify-content: center; background: var(--paper); border: 1px solid var(--rule-solid); border-radius: 8px; color: var(--ink); text-decoration: none; font-size: 13px; line-height: 17px; overflow: hidden; }
+.mp-box.mp-table { background: var(--paper-2); }
+.mp-box.mp-focal { border: 2px solid var(--accent); }
+.mp-box.mp-sel { outline: 2px solid var(--ink); outline-offset: 1px; }
+.mp-box.mp-dim, .mp-edge.mp-dim { opacity: .2; }
+.mp-kind { font: 500 10px var(--font-label); color: var(--muted); text-transform: uppercase; }
+.mp-name { font: 600 13px var(--font-label); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-unused { margin: 12px 0 0; font-size: 12px; color: var(--muted); }
+.mp-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.mp-selected, .mp-also { background: var(--paper); border: 1px solid var(--rule-solid); border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
+.mp-selected b { font: 600 17px var(--font-label); }
+.mp-links, .mp-chips { display: flex; flex-wrap: wrap; gap: 14px; }
+.mp-chips { gap: 8px; }
+.mp-chip { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--rule-solid); color: var(--ink); text-decoration: none; }
+.mp-muted { color: var(--muted); }
