@@ -271,13 +271,20 @@ def render_trace_html(project: str, graphs: dict) -> str:
     for slug, g in sorted(graphs.items()):
         nodes = {n["id"]: n for n in g["nodes"]}
         out.append(f'<section class="trace-feature" id="trace-{escape(slug)}"><h2>{escape(g.get("title") or slug)}</h2>')
+        try:
+            out.append(f'<figure class="trace-diagram" data-diagram="trace-{escape(slug)}">'
+                       f'{render_trace_svg(g)}</figure>')
+        except Exception as exc:  # the text list below still renders
+            print(f"trace_view: diagram skipped for {slug}: {exc}", file=sys.stderr)
+        out.append(f'<p><a class="trace-text-link" href="#trace-text-{escape(slug)}">Open as text list</a></p>'
+                   f'<div class="trace-text" id="trace-text-{escape(slug)}">')
         for s in start_nodes(g):
             out.append(f'<h3>From {escape(nodes[s]["title"])} {_badge(nodes[s])}</h3><ol class="trace-paths">')
             for path in trace_back(g, s):
                 out.append("<li>" + " → ".join(
                     f'{escape(nodes[i]["title"])} {_badge(nodes[i])}' for i in path) + "</li>")
             out.append("</ol>")
-        out.append("</section>")
+        out.append("</div></section>")
         for n in g["nodes"]:
             for t in (n.get("reads") or []) + (n.get("writes") or []):
                 tables.setdefault(t, set()).add(slug)
@@ -289,6 +296,97 @@ def render_trace_html(project: str, graphs: dict) -> str:
         out.append("</ul></section>")
     out.append("</section>")
     return "\n".join(out)
+
+
+# ----------------------------------------------------------- trace diagram (#177)
+
+STAGES = [("screen", "Screen"), ("route", "API route"), ("service", "Service"),
+          ("function", "Called functions"), ("table", "Tables")]
+
+
+def _focal_service(g: dict, services: list, symptom: str, kids: dict):
+    """The service that matches the symptom; else the one with the widest fan-out."""
+    nodes = {n["id"]: n for n in g["nodes"]}
+    qs = set(tokens(symptom))
+    best, best_s = None, (0, 0)
+    for sid in services:
+        n = nodes[sid]
+        hit = len(qs & set(tokens(" ".join([n["title"], n.get("symbol") or "", n.get("summary") or ""]))))
+        sc = (hit, len(kids.get(sid, [])))
+        if best is None or sc > best_s:
+            best, best_s = sid, sc
+    return best
+
+
+def build_trace_graph(g: dict, symptom: str = "") -> dict:
+    """Stage-column graph for diagram_render: screen -> route -> service -> functions -> tables.
+
+    Columns are stages (the renderer's zone key); each box carries its runtime as a badge.
+    Children of one caller that share a column are one fan-out (edge `fan`).
+    """
+    nodes = {n["id"]: n for n in g["nodes"]}
+    out = {}
+    for e in g.get("edges") or []:
+        if e["from"] in nodes and e["to"] in nodes and e["from"] != e["to"]:
+            out.setdefault(e["from"], []).append(e["to"])
+    screens = [n["id"] for n in g["nodes"] if n.get("type") == "ui"]
+    entries = [i for i in (g.get("entry_points") or []) if i in nodes and i not in screens] or \
+        [i for i in start_nodes(g) if i not in screens]
+    depth, frontier = {i: 0 for i in entries}, list(entries)
+    while frontier:
+        nxt = []
+        for i in frontier:
+            for c in out.get(i, []):
+                if c not in depth and c not in screens:
+                    depth[c] = depth[i] + 1
+                    nxt.append(c)
+        frontier = nxt
+    stage = {i: ("route", "service", "function")[min(d, 2)] for i, d in depth.items()}
+    for sc in screens:
+        stage[sc] = "screen"
+    services = [i for i, v in stage.items() if v == "service"]
+    kids = {i: [c for c in out.get(i, []) if stage.get(c) == "function"] for i in services}
+    focal = _focal_service(g, services, symptom, kids) if services else None
+
+    def mk(i, st):
+        n = nodes[i]
+        return {"id": i, "type": n.get("type") or "python", "title": n["title"], "runtime": st,
+                "badge": n.get("runtime") or "unknown", "summary": n.get("summary") or n["title"],
+                "focal": i == focal}
+    order = {"screen": 0, "route": 1, "service": 2, "function": 3}
+    outn = [mk(i, stage[i]) for i in sorted(stage, key=lambda i: (order[stage[i]], depth.get(i, 0)))]
+    edges = []
+    for a, cs in out.items():
+        if a not in stage:
+            continue
+        for c in cs:
+            if c in stage and c != a:
+                edges.append({"from": a, "to": c, "label": "starts" if a in screens else "calls"})
+    by_src = {}
+    for e in edges:
+        by_src.setdefault((e["from"], stage[e["to"]]), []).append(e)
+    for (src, st), es in by_src.items():
+        if len(es) > 1:
+            for e in es:
+                e["fan"] = f"{src}>{st}"
+    tabs = {}
+    for i in stage:
+        for t in nodes[i].get("writes") or []:
+            tabs.setdefault(t, []).append(i)
+    for t, ws in sorted(tabs.items()):
+        outn.append({"id": f"tbl:{t}", "type": "db", "title": t, "runtime": "table",
+                     "badge": nodes[ws[0]].get("runtime") or "database", "summary": f"Table {t}"})
+        for w in ws:
+            edges.append({"from": w, "to": f"tbl:{t}", "label": "writes"})
+    return {"title": f"{g.get('title') or g.get('slug') or 'Trace'} — trace",
+            "entry_points": screens or entries, "zone_order": [k for k, _ in STAGES], "nodes": outn, "edges": edges}
+
+
+def render_trace_svg(g: dict, symptom: str = "") -> str:
+    import diagram_render as dr
+    tg = build_trace_graph(g, symptom)
+    used = {n["runtime"] for n in tg["nodes"]}
+    return dr.render_svg(tg, {k: v for k, v in STAGES if k in used}, tg["title"])
 
 
 def main(argv=None) -> int:

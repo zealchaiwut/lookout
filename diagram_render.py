@@ -99,6 +99,9 @@ def _clean_edges(graph: dict, ids: set) -> list:
 
 def pick_accents(nodes: list, edges: list) -> set:
     """LLM nodes first (max 2), then the highest fan-in node; never > 2."""
+    focal = [n["id"] for n in nodes if n.get("focal")][:2]
+    if focal:  # a caller that names its focal node(s) gets exactly those
+        return set(focal)
     accents = [n["id"] for n in nodes if n.get("type") == "llm"][:2]
     if len(accents) < 2:
         fan = {}
@@ -248,6 +251,8 @@ def render_svg(graph: dict, runtimes=None, title=None) -> str:
     for n in nodes:
         if _zone(n) not in zones:
             zones.append(_zone(n))
+    fixed = [z for z in graph.get("zone_order") or [] if z in zones]
+    zones = fixed + [z for z in zones if z not in fixed]  # caller-fixed column order (#177)
     col = {n["id"]: zones.index(_zone(n)) for n in nodes}
     row, counter = {}, {}
     for n in nodes:
@@ -268,10 +273,19 @@ def render_svg(graph: dict, runtimes=None, title=None) -> str:
         else:
             sides, xg, eg = ("R", "R"), a, a
         info.append({"e": e, "i": i, "sides": sides, "xg": xg, "eg": eg,
-                     "lane": xg != eg})
+                     "lane": xg != eg,
+                     # fan-out: edges of one group share a trunk (adjacent columns only)
+                     "fan": e.get("fan") if (b == a + 1) else None})
 
     slots = [0] * ncol
+    fan_first = {}
     for inf in info:
+        f = inf["fan"]
+        if f and f in fan_first:
+            inf["xslot"] = inf["eslot"] = fan_first[f]["xslot"]
+            continue
+        if f:
+            fan_first[f] = inf
         inf["xslot"] = slots[inf["xg"]]
         slots[inf["xg"]] += 1
         if inf["lane"]:
@@ -287,7 +301,8 @@ def render_svg(graph: dict, runtimes=None, title=None) -> str:
     attach = {}
     for inf in info:
         e = inf["e"]
-        attach.setdefault((e["from"], inf["sides"][0]), []).append((rank[e["to"]], inf["i"], "x"))
+        if not (inf["fan"] and fan_first[inf["fan"]] is not inf):  # one attach point per fan-out
+            attach.setdefault((e["from"], inf["sides"][0]), []).append((rank[e["to"]], inf["i"], "x"))
         attach.setdefault((e["to"], inf["sides"][1]), []).append((rank[e["from"]], inf["i"], "e"))
     for k in attach:
         attach[k].sort()
@@ -340,6 +355,10 @@ def render_svg(graph: dict, runtimes=None, title=None) -> str:
                 used[g].add(y)
                 ay[(ei, role)] = y
 
+    for inf in info:
+        if inf["fan"] and fan_first[inf["fan"]] is not inf:
+            ay[(inf["i"], "x")] = ay[(fan_first[inf["fan"]]["i"], "x")]
+
     # -- routes --------------------------------------------------------------
     routes = []
     for inf in info:
@@ -363,6 +382,8 @@ def render_svg(graph: dict, runtimes=None, title=None) -> str:
     masks, label_of = [], {}
     for inf, pts in zip(info, routes):
         e = inf["e"]
+        if inf["fan"] and fan_first[inf["fan"]] is not inf:
+            continue
         text = _trim(e.get("label") or e.get("kind") or "", MAX_LABEL)
         if not text:
             continue
@@ -416,7 +437,8 @@ def render_svg(graph: dict, runtimes=None, title=None) -> str:
 
     for inf, pts in zip(info, routes):
         e = inf["e"]
-        o.append(f'<path class="edge" data-from="{escape(e["from"])}" data-to="{escape(e["to"])}"'
+        fan = f' data-fan="{escape(str(inf["fan"]))}"' if inf["fan"] else ""
+        o.append(f'<path class="edge" data-from="{escape(e["from"])}" data-to="{escape(e["to"])}"{fan}'
                  f' d="{_rounded(pts)}" marker-end="url(#{mid})"'
                  f' style="fill:none;stroke:var(--border);stroke-width:1.5;"/>')
 
@@ -427,13 +449,20 @@ def render_svg(graph: dict, runtimes=None, title=None) -> str:
         sw = 2 if acc else 1
         label = _trim(n.get("title") or n["id"], 24)
         tip = n.get("summary") or n.get("title") or n["id"]
+        title_y, badge = (bx[1] + bx[3]) // 2 + 4, ""
+        if n.get("badge"):  # runtime label under the title
+            mid_y = (bx[1] + bx[3]) // 2
+            title_y = mid_y - 2
+            badge = (f'<text class="badge" x="{bx[0] + NODE_W // 2}" y="{mid_y + 13}" text-anchor="middle"'
+                     f' style="fill:var(--text-muted);font:10px var(--mono, monospace);">'
+                     f'{escape(_trim(n["badge"], 30))}</text>')
         o.append(f'<g class="node{" accent" if acc else ""}" data-id="{escape(n["id"])}">'
                  f'<title>{escape(tip)}</title>'
                  f'<rect x="{bx[0]}" y="{bx[1]}" width="{NODE_W}" height="{bx[3] - bx[1]}" rx="3"'
                  f' style="fill:var(--surface);stroke:{stroke};stroke-width:{sw};"/>'
-                 f'<text x="{bx[0] + NODE_W // 2}" y="{(bx[1] + bx[3]) // 2 + 4}" text-anchor="middle"'
+                 f'<text x="{bx[0] + NODE_W // 2}" y="{title_y}" text-anchor="middle"'
                  f' style="fill:var(--text);font:12px var(--mono, monospace);">'
-                 f'{escape(label)}</text></g>')
+                 f'{escape(label)}</text>{badge}</g>')
 
     for ei, (r, text) in label_of.items():
         o.append(f'<g class="edge-label" data-edge="{ei}">'
@@ -517,10 +546,11 @@ def lint_svg(svg: str) -> list:
     if accents > 2:
         fails.append(f"accent: {accents} accent nodes (max 2)")
 
-    edges = []
+    edges, fans = [], []
     for p in root.iter(f"{ns}path"):
         if "edge" in (p.get("class") or "").split():
             edges.append((p.get("data-from"), p.get("data-to"), _parse_path(p.get("d") or "")))
+            fans.append(p.get("data-fan"))
 
     for a, b, segs in edges:
         name = f"{a}->{b}"
@@ -544,7 +574,7 @@ def lint_svg(svg: str) -> list:
         for j in range(i + 1, len(flat)):
             ia, na, p1, q1 = flat[i]
             ib, nb, p2, q2 = flat[j]
-            if ia == ib:
+            if ia == ib or (fans[ia] and fans[ia] == fans[ib]):  # same fan-out shares its trunk
                 continue
             if p1[1] == q1[1] == p2[1] == q2[1]:
                 lo = max(min(p1[0], q1[0]), min(p2[0], q2[0]))
