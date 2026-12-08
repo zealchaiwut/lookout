@@ -1,0 +1,84 @@
+"""search_index.py — per-project search index and the search.html fallback page (issue #165).
+
+Index entries are {"k": kind, "t": title, "s": detail, "h": href-from-site-root}.
+JS (lookout.js) queries the JSON; search.html lists the same entries without JS.
+"""
+import html
+import json
+import re
+from pathlib import Path
+
+KINDS = [("features", "Features"), ("apis", "APIs"), ("files", "Files"),
+         ("wiki", "Wiki"), ("findings", "Findings")]
+ESC = html.escape
+
+
+def build_index(vault: Path, project: str) -> list:
+    import feature_catalog
+    import features_page
+    import trace_view
+    base = Path(vault) / "projects" / project
+    out = []
+    for f in features_page.visible(features_page.load(vault, project)):
+        eps = [str(e) for e in f.get("entry_points") or []]
+        sub = " · ".join(x for x in [f.get("area") or "", f.get("status") or ""] if x)
+        out.append({"k": "features", "t": f.get("label") or f["id"],
+                    "s": (sub + " — " if sub else "") + ", ".join(eps), "h": f"features/index.html#{f['id']}"})
+    try:
+        idx = feature_catalog.latest_code_index(vault, project) or {}
+    except Exception:
+        idx = {}
+    py = idx.get("python") or {}
+    for r in py.get("routes") or []:
+        if r.get("path"):
+            out.append({"k": "apis", "t": f"{r.get('method', '')} {r['path']}".strip(),
+                        "s": f"{r.get('handler', '')} {r.get('file', '')}".strip(), "h": ""})
+    paths = set((py.get("modules") or {}))
+    for s in idx.get("screens") or []:
+        if s.get("screen"):
+            paths.add(str(s["screen"]))
+    for p in sorted(paths):
+        out.append({"k": "files", "t": p, "s": "", "h": ""})
+    wdir = base / "wiki"
+    for p in sorted(wdir.glob("*.md")) if wdir.is_dir() else []:
+        for line in p.read_text(encoding="utf-8", errors="replace").splitlines():
+            m = re.match(r"^(#{1,3})\s+(.*\S)", line)
+            if m:
+                head = m.group(2).strip("` ")
+                slug = re.sub(r"[^a-z0-9]+", "-", head.lower()).strip("-")
+                out.append({"k": "wiki", "t": head, "s": p.stem,
+                            "h": f"notes/projects/{project}/wiki/{p.stem}.html#{slug}"})
+    try:
+        graphs = trace_view.map_view.load_graphs(vault, project)
+        for f in trace_view.collect_findings(vault, project, graphs):
+            out.append({"k": "findings", "t": f"{f['id']} {f['title']}", "s": f.get("kind", ""),
+                        "h": f"findings/index.html#{f['id']}"})
+    except Exception:
+        pass
+    return out
+
+
+def write_index(vault: Path, out_dir: Path, project: str) -> list:
+    entries = build_index(vault, project)
+    dest = Path(out_dir) / project / "search-index.json"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text(json.dumps(entries, separators=(",", ":")), encoding="utf-8")
+    return entries
+
+
+def render_search_body(indexes: dict) -> str:
+    """All entries of every project's index grouped by kind; anchor links filter by kind."""
+    esc = ESC
+    nav = "".join(f'<a href="#kind-{k}">{label}</a> ' for k, label in KINDS)
+    body = [f'<h1>Search</h1><p class="search-filter">Jump to: {nav}</p>']
+    for k, label in KINDS:
+        rows = []
+        for proj, entries in indexes.items():
+            for e in entries:
+                if e["k"] != k:
+                    continue
+                t = esc(e["t"])
+                t = f'<a href="{esc(e["h"])}">{t}</a>' if e["h"] else f"<code>{t}</code>"
+                rows.append(f'<li data-project="{esc(proj)}">{t} <span class="muted">{esc(e["s"])} · {esc(proj)}</span></li>')
+        body.append(f'<section id="kind-{k}"><h2>{label} ({len(rows)})</h2><ul>{"".join(rows)}</ul></section>')
+    return "".join(body)

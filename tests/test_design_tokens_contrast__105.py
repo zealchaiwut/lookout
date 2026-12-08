@@ -66,7 +66,7 @@ def test_check_contrast_passes():
 def test_check_contrast_fails_on_low_contrast(tmp_path):
     css = (ROOT / "site/assets/lookout.css").read_text()
     bad = tmp_path / "bad.css"
-    bad.write_text(css.replace("--muted: #6a6a76;", "--muted: #cccccc;"))
+    bad.write_text(css.replace("--muted: #4f5d75;", "--muted: #cccccc;"))
     assert cc.main([str(bad)]) == 1
 
 

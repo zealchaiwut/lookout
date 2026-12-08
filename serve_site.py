@@ -129,24 +129,6 @@ def _run_resync(target: str | None, out_dir: Path) -> None:
         _job["running"] = False
 
 
-def _toolbar(project: str | None) -> str:
-    buttons = [
-        '<form method="post" action="/resync">'
-        '<button type="submit">Resync all</button></form>'
-    ]
-    if project:
-        buttons.append(
-            f'<form method="post" action="/resync/{html.escape(project)}">'
-            f'<button type="submit">Resync {html.escape(project)}</button></form>'
-        )
-    return (
-        '<div class="resync-bar">'
-        + "".join(buttons)
-        + '<span class="resync-hint">Re-runs lookout, then rebuilds these pages. '
-        "About a minute. Localhost only.</span></div>"
-    )
-
-
 def _waiting_page(project: str | None) -> bytes:
     label = project or "all projects"
     body = f"""<!doctype html>
@@ -362,18 +344,7 @@ class Handler(SimpleHTTPRequestHandler):
         data = fs_path.read_bytes()
         ctype = self.guess_type(str(fs_path))
         if fs_path.suffix.lower() == ".html":
-            project = None
-            m = _PROJECT_RE.search(parsed.path)
-            if m and m.group(1) in self.valid_targets:
-                project = m.group(1)
-            bar = _toolbar(project).encode("utf-8")
-            text = data
-            marker = b"<body>"
-            idx = text.find(marker)
-            if idx != -1:
-                insert_at = idx + len(marker)
-                text = text[:insert_at] + b"\n" + bar + text[insert_at:]
-            data = text.replace(_DISABLED_MARK, b"")  # review buttons live under the server
+            data = data.replace(_DISABLED_MARK, b"")  # review buttons live under the server
             ctype = "text/html; charset=utf-8"
         self._send(200, data, ctype)
 

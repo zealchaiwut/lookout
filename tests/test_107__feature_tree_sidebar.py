@@ -58,24 +58,23 @@ def test_107__badges_link_only_to_existing_pages(built):
 
 
 def test_107__counts_per_group(built):
+    # #164: By area / By screen are <details id=ft-logic|ft-screen>; all 7 features are confirmed
     t = _tree(built, "notes/projects/alpha/atlas/a1.html")
-    logic = re.search(r'<section id="ft-logic".*?</section>', t, re.S).group(0)
-    screen = re.search(r'<section id="ft-screen".*?</section>', t, re.S).group(0)
+    logic = re.search(r'<details id="ft-logic".*?</details>\s*<details id="ft-screen"', t, re.S).group(0)
+    screen = re.search(r'<details id="ft-screen".*?</details>\s*<details id="ft-code"', t, re.S).group(0)
     assert re.findall(r'<span class="count">\((\d+)\)</span>', logic) == ["3", "2", "2"]
     assert len(re.findall(r'class="ft-leaf', logic)) == 7
     assert re.findall(r'<span class="count">\((\d+)\)</span>', screen) == ["3", "2", "2"]
     assert len(re.findall(r'class="ft-leaf', screen)) == 7
-    assert 'href="#ft-screen"' in t and 'href="#ft-logic"' in t
+    assert 'data-ft-tab="ft-screen"' in t and 'data-ft-tab="ft-logic"' in t
 
 
 def test_107__current_feature_highlighted_and_group_open(built):
     t = _tree(built, "notes/projects/alpha/atlas/a1.html")
-    logic = re.search(r'<section id="ft-logic".*?</section>', t, re.S).group(0)
-    assert re.findall(r'class="ft-leaf current"[^>]*data-slug="a1"', logic) or \
-        'ft-leaf current" data-slug="a1"' in logic
+    logic = re.search(r'<details id="ft-logic".*?</details>\s*<details id="ft-screen"', t, re.S).group(0)
+    assert 'ft-leaf current" data-slug="a1"' in logic
     assert logic.count('aria-current="page"') == 1
     assert re.search(r'<details open><summary>Area A', logic)
     assert not re.search(r'<details open><summary>Area C', logic)
-    # other page: nothing highlighted
     t2 = _tree(built, "notes/projects/alpha/atlas/a2.html")
-    assert 'data-slug="a2"' in t2 and 'ft-leaf current" data-slug="a2"' in t2
+    assert 'ft-leaf current" data-slug="a2"' in t2
