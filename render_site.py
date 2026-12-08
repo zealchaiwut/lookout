@@ -1962,6 +1962,8 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
 
     try:
         ph = __import__("project_home")
+        _mv = __import__("map_view")
+        trace_proj = next((q for q in sorted(tree["projects"]) if _mv.load_graphs(vault_dir, q)), None)
         for proj in config.get("targets", []) or sorted(tree["projects"]):
             sit = next((n for n in notes if n.rel.as_posix() == f"projects/{proj}/situation.md"), None)
             stub = _HomeStub(proj)
@@ -1973,7 +1975,8 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
             hdest = out_dir / proj / "index.html"
             hdest.parent.mkdir(parents=True, exist_ok=True)
             hdest.write_text(_page(
-                f"{proj} — lookout", proj, ph.render_body(vault_dir, proj, sit_href, targets_yaml),
+                f"{proj} — lookout", proj, ph.render_body(vault_dir, proj, sit_href, targets_yaml,
+                                                   trace_page=(proj == trace_proj)),
                 side, "../style.css", "../index.html",
                 *_shell("overview", "../", config, vault_dir, proj, sections),
             ).replace("<body>", "<body data-shell-fallback>", 1), encoding="utf-8")
