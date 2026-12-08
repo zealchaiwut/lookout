@@ -37,12 +37,43 @@ def _tok_score(q: str, words: set, text: str) -> float:
     return best if best >= 0.8 and len(q) > 3 else 0.0
 
 
-def build_index(graphs: dict) -> list:
+def wiki_oneliner(vault, project: str, slug: str) -> str:
+    """First prose paragraph under the wiki page's H1 ('' when there is no wiki page)."""
+    p = Path(vault) / "projects" / project / "wiki" / f"{slug}.md"
+    try:
+        text = p.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+    text = re.sub(r"\A---\n.*?\n---\n", "", text, flags=re.S)
+    for para in re.split(r"\n\s*\n", text):
+        para = para.strip()
+        if para and not para.startswith(("#", "_", "|", "-", "`")):
+            return " ".join(para.split())
+    return ""
+
+
+def search_extras(vault, project: str, graphs: dict) -> dict:
+    """{slug: {"wiki": one-liner, "findings": [titles]}} so the symptom index can match them."""
+    extras = {s: {"wiki": wiki_oneliner(vault, project, s), "findings": []} for s in graphs}
+    try:
+        for f in collect_findings(vault, project, graphs):
+            if f.get("feature") in extras:
+                extras[f["feature"]]["findings"].append(f["title"])
+    except Exception:
+        pass
+    return extras
+
+
+def build_index(graphs: dict, extras: dict = None) -> list:
     """One entry per feature, node and table: {kind,id,feature,label,fields}."""
     entries, tables = [], {}
+    extras = extras or {}
     for slug, g in sorted(graphs.items()):
+        ex = extras.get(slug) or {}
         entries.append({"kind": "feature", "id": slug, "feature": slug, "label": g.get("title") or slug,
-                        "fields": [(W_LABEL, g.get("title") or slug), (W_SUMMARY, g.get("summary") or "")]})
+                        "fields": [(W_LABEL, g.get("title") or slug), (W_SUMMARY, g.get("summary") or ""),
+                                   (W_SUMMARY, ex.get("wiki") or "")]
+                                  + [(W_SUMMARY, t) for t in ex.get("findings") or []]})
         for n in g["nodes"]:
             entries.append({"kind": "node", "id": f"{slug}--{n['id']}", "feature": slug, "node": n["id"],
                             "label": n["title"],
@@ -250,12 +281,46 @@ def _badge(n: dict) -> str:
     return f'<span class="runtime">{escape(n.get("runtime") or "unknown")}</span>'
 
 
-def render_trace_html(project: str, graphs: dict, vault=None) -> str:
-    entries = build_index(graphs)
+def most_traced(graphs: dict, n: int = 5) -> list:
+    """Slugs of the n features with the most traced nodes (ties by slug)."""
+    return sorted(graphs, key=lambda s: (-len(graphs[s]["nodes"]), s))[:n]
+
+
+def render_trace_results(graphs: dict, query: str, extras: dict = None) -> str:
+    """Server-side answer to a symptom: matching-feature chips and the best match, or the empty state."""
+    q = (query or "").strip()
+    if not q:
+        return ""
+    hits = [r for r in search(build_index(graphs, extras), q, limit=100)]
+    feats = list(dict.fromkeys(r["feature"] for r in hits))
+    if not feats:
+        links = "".join(f'<li><a href="#trace-{escape(s)}">{escape(graphs[s].get("title") or s)}</a></li>'
+                        for s in most_traced(graphs))
+        return (f'<div class="trace-results empty" data-trace-results role="status"><p>No trace matches '
+                f'&ldquo;{escape(q)}&rdquo;. Try a feature, route, function or table name. '
+                f'The five most traced features:</p><ul class="trace-top">{links}</ul></div>')
+    chips = "".join(f'<a class="chip{" best" if i == 0 else ""}" href="#trace-{escape(s)}">'
+                    f'{escape(graphs[s].get("title") or s)}</a>' for i, s in enumerate(feats[:8]))
+    best = feats[0]
+    return (f'<div class="trace-results" data-trace-results data-best="{escape(best)}" role="status">'
+            f'<p>Best match: <a class="trace-best" href="#trace-{escape(best)}">'
+            f'{escape(graphs[best].get("title") or best)}</a></p><div class="chips">{chips}</div></div>')
+
+
+def _search_form(query: str) -> str:
+    return ('<form class="trace-search" role="search" action="index.html" method="get">'
+            f'<input type="search" name="q" value="{escape(query)}" data-trace-search '
+            'placeholder="Describe a symptom, e.g. duplicate activity after sync" aria-label="Symptom search">'
+            '<button type="submit">Trace</button></form>')
+
+
+def render_trace_html(project: str, graphs: dict, vault=None, query: str = "") -> str:
+    extras = search_extras(vault, project, graphs) if vault is not None else {}
+    entries = build_index(graphs, extras)
     out = [f'<section class="trace-view"><h1>Trace — {escape(project)}</h1>',
            '<p class="legend">Search a symptom (feature, node, symbol, file or table words). '
            'Each trace walks back from an endpoint to its sources.</p>',
-           '<input type="search" data-trace-search placeholder="e.g. strava stryd duplicate" aria-label="Symptom search">',
+           _search_form(query), render_trace_results(graphs, query, extras),
            '<ul class="trace-index">']
     anchors = _table_anchors(t for g in graphs.values() for n in g["nodes"]
                              for t in (n.get("reads") or []) + (n.get("writes") or []))
