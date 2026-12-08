@@ -137,7 +137,15 @@ def valid_ids(vault, project, targets_yaml=None):
 
 def has_content(vault, project) -> bool:
     return bool(fp.visible(fp.load(vault, project))) or bool(
-        (_index_screens(vault, project)))
+        (_index_screens(vault, project))) or _has_system(vault, project)
+
+
+def _has_system(vault, project) -> bool:
+    try:
+        import system_diagram
+        return bool(system_diagram.build_graph(vault, project)["graph"]["nodes"])
+    except Exception:
+        return False
 
 
 def _index_screens(vault, project):
@@ -191,9 +199,16 @@ def build(vault, project, targets_yaml=None, only=None):
         boxes = project_home.runtime_boxes(vault, project, targets_yaml)
     except Exception:
         boxes = []
+    try:
+        import system_diagram
+        sysparts = system_diagram.render(vault, project, targets_yaml)
+    except Exception:
+        sysparts = []
+    if sysparts and (want is None or want == "system.html"):
+        pages["system.html"] = (f"How {project} runs", system_diagram.render_html(vault, project, targets_yaml))
     grid.append(_card("System", f"How {project} runs",
                       ", ".join(b["title"] for b in boxes) or "Where each part runs",
-                      "../index.html"))
+                      "system.html" if sysparts else "../index.html"))
     nfeat = 0
     for f in fp.visible(fp.load(vault, project)):
         if f.get("status") != "confirmed":
