@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import html
+import json
 import re
 from pathlib import Path
 
@@ -101,6 +102,73 @@ def last_change(vault_dir: Path, project: str, targets_yaml: Path | None = None)
     return "", "", ""
 
 
+def _count_flags(text: str) -> int:
+    return len(re.findall(r"^## Flag \d+", text, re.M))
+
+
+def _open_question_pages(wiki_dir: Path) -> list[str]:
+    """Slugs of wiki pages with at least one open-question bullet or an 'unverified' marker."""
+    out = []
+    for f in sorted(wiki_dir.glob("*.md")) if wiki_dir.is_dir() else []:
+        text = _read(f)
+        m = re.search(r"^## Open questions\s*\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+        if (m and re.search(r"^\s*[-*]\s+\S", m.group(1), re.M)) or re.search(r"\bunverified\b", text, re.I):
+            out.append(f.stem)
+    return out
+
+
+def _missing_sources(vault_dir: Path, project: str) -> int:
+    raw = vault_dir / "projects" / project / "raw"
+    snaps = sorted((d for d in raw.iterdir() if d.is_dir()), reverse=True) if raw.is_dir() else []
+    for snap in snaps:
+        try:
+            srcs = json.loads(_read(snap / "manifest.json")).get("sources") or {}
+        except ValueError:
+            continue
+        if isinstance(srcs, dict) and srcs:
+            return sum(1 for v in srcs.values() if not isinstance(v, dict) or v.get("status") != "ok")
+    return 0
+
+
+def next_actions(vault_dir: Path, project: str) -> list[dict]:
+    """Up to four pending actions, in priority order, computed from the vault files."""
+    pdir = vault_dir / "projects" / project
+    acts: list[dict] = []
+    try:
+        feats = (yaml.safe_load(_read(pdir / "features.yaml")) or {}).get("features") or []
+    except Exception:
+        feats = []
+    n = sum(1 for f in feats if isinstance(f, dict) and f.get("status") in ("candidate", "suggested"))
+    if n:
+        acts.append({"n": n, "text": f"Review {n} suggested feature{'s' * (n != 1)}",
+                     "href": "../features/index.html"})
+    n = _count_flags(_read(pdir / "drift.md"))
+    if n:
+        acts.append({"n": n, "text": f"Triage {n} finding{'s' * (n != 1)}",
+                     "href": f"../notes/projects/{project}/drift.html"})
+    pages = _open_question_pages(pdir / "wiki")
+    if pages:
+        n = len(pages)
+        acts.append({"n": n, "text": f"Check {n} wiki page{'s' * (n != 1)} with unverified steps or open questions",
+                     "href": f"../notes/projects/{project}/wiki/{pages[0]}.html"})
+    n = _missing_sources(vault_dir, project)
+    if n:
+        acts.append({"n": n, "text": f"Fix {n} missing source{'s' * (n != 1)}",
+                     "href": f"../notes/projects/{project}/situation.html"})
+    return acts[:4]
+
+
+def render_start_here(vault_dir: Path, project: str) -> str:
+    acts = next_actions(vault_dir, project)
+    if not acts:
+        return '<p class="ph-clear">All clear — nothing is waiting on you.</p>'
+    cards = "".join(
+        f'<li class="ph-card{" accent" if i == 0 else ""}"><a href="{html.escape(a["href"])}">'
+        f'<span class="ph-num">{i + 1}</span><span class="ph-text">{html.escape(a["text"])}</span></a></li>'
+        for i, a in enumerate(acts))
+    return f'<section class="ph-start"><h2>Start here</h2><ol class="ph-cards">{cards}</ol></section>'
+
+
 def render_body(vault_dir: Path, project: str, situation_href: str | None = None,
                 targets_yaml: Path | None = None) -> str:
     esc = html.escape
@@ -124,6 +192,7 @@ def render_body(vault_dir: Path, project: str, situation_href: str | None = None
         f'<p class="ph-desc">{esc(text)}</p>'
         f'<div class="ph-source">{esc(origin)}</div>'
         f'<div class="ph-chips">{"".join(chips)}</div>{sit}</section>'
+        + render_start_here(vault_dir, project)
     )
 
 
@@ -135,4 +204,10 @@ CSS = """\
 .project-home .ph-source { font-size: 13px; color: var(--ink-2, var(--ink)); opacity: .8; }
 .project-home .ph-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .project-home .ph-chip { padding: 6px 10px; border: 1px solid var(--rule); border-radius: 999px; font-size: 13px; background: var(--paper); }
+.ph-start h2 { margin: 24px 0 12px; }
+.ph-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-width: 760px; }
+.ph-card a { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper); color: var(--ink); text-decoration: none; }
+.ph-card.accent a { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); font-weight: 600; }
+.ph-num { font: 500 12px var(--mono); color: var(--ink-2, var(--ink)); }
+.ph-clear { margin-top: 24px; color: var(--ink-2, var(--ink)); }
 """
