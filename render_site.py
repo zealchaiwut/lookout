@@ -1852,7 +1852,7 @@ class _HomeStub:
 
 def write_diagrams(vault_dir, out_dir, config, sections, proj, targets_yaml=None, only=None) -> bool:
     """Write <proj>/diagrams/: the index plus every page, or with only=(kind, id) the
-    index plus that one diagram page (#174)."""
+    index plus that one diagram page."""
     di = _diagrams_index()
     if not di.has_content(vault_dir, proj):
         return False
