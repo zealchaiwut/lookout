@@ -1,0 +1,188 @@
+"""diagrams_index.py — the Diagrams index page (#173), site/<project>/diagrams/index.html.
+
+Design: docs/design/ui-v2/Diagrams.dc.html. Title, explanation, filter chips
+(All, System, Screens, Features, each with a count), one section per screen
+with a card per sub-view, and a System and features grid. Every card links to a
+full diagram page written next to the index (screen-*.html, feature-*.html) or
+to the project home (system). All sections are visible with JS off; the chips
+in lookout.js only hide cards.
+"""
+import html
+import re
+from pathlib import Path
+
+import diagram_render as dr
+import features_page as fp
+import screen_diagrams as sd
+
+ESC = html.escape
+CSS = """
+.dx-lead { max-width: 46rem; color: var(--muted, #666); }
+.dx-chips { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
+button.chip { background: transparent; font: inherit; cursor: pointer; color: var(--text); }
+.dx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1rem; }
+.dx-card { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 12px;
+  overflow: hidden; text-decoration: none; color: var(--text); background: var(--bg); }
+.dx-card[hidden], .dx-section[hidden] { display: none; }
+.dx-card .dx-thumb { height: 110px; display: flex; align-items: center; justify-content: center;
+  border-bottom: 1px solid var(--border); }
+.dx-card .dx-body { padding: .8rem 1rem; display: flex; flex-direction: column; gap: .25rem; }
+.dx-card .dx-kind { font-size: .7rem; text-transform: uppercase; color: var(--muted, #666); }
+.dx-card .dx-sum { font-size: .85rem; color: var(--muted, #666); }
+.dx-card.dx-missing { border-style: dashed; }
+.dx-thumb svg { max-width: 100%; height: 90px; }
+"""
+
+_ORDER = {"page": 0, "script": 1, "api": 2, "python": 3, "llm": 4, "db": 5}
+
+
+def _slug(s) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", str(s).lower()).strip("-") or "x"
+
+
+def thumbnail(graph: dict) -> str:
+    """Small static SVG: one box per node (max 5) in flow order, LLM boxes accented."""
+    nodes = sorted(graph.get("nodes") or [], key=lambda n: _ORDER.get(n.get("type"), 3))
+    seen, picked = set(), []
+    for n in nodes:  # one box per kind keeps the preview readable
+        k = n.get("type")
+        if k not in seen:
+            seen.add(k)
+            picked.append(n)
+    picked = picked[:5] or [{"type": "x"}]
+    w, step = 44, 62
+    width = len(picked) * step
+    out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} 40" aria-hidden="true" focusable="false">']
+    for i, n in enumerate(picked):
+        x = i * step + 4
+        acc = n.get("type") == "llm"
+        out.append(f'<rect x="{x}" y="8" width="{w}" height="24" rx="5" fill="#fff" '
+                   f'stroke="{"#bf4520" if acc else "#4f5d75"}" stroke-width="{2 if acc else 1}"/>')
+        if i < len(picked) - 1:
+            out.append(f'<line x1="{x + w}" y1="20" x2="{x + step}" y2="20" stroke="#4f5d75"/>')
+    out.append("</svg>")
+    return "".join(out)
+
+
+def _card(kind, title, summary, href, graph=None, missing=False):
+    thumb = thumbnail(graph) if graph and not missing else ""
+    inner = (f'<div class="dx-thumb" aria-hidden="true">{thumb}</div>'
+             f'<div class="dx-body"><span class="dx-kind">{ESC(kind)}</span><b>{ESC(title)}</b>'
+             f'<span class="dx-sum">{ESC(summary)}</span></div>')
+    if missing or not href:
+        return f'<div class="dx-card dx-missing" data-kind="{kind.lower()}">{inner}</div>'
+    return f'<a class="dx-card" data-kind="{kind.lower()}" href="{ESC(href)}">{inner}</a>'
+
+
+def _plural(n, word):
+    return f"{n} {word}" + ("" if n == 1 else "s")
+
+
+def _view_summary(g):
+    t = {}
+    for n in g["nodes"]:
+        t[n["type"]] = t.get(n["type"], 0) + 1
+    return (f'{_plural(t.get("script", 0), "script")} → {_plural(t.get("api", 0), "API")} → '
+            f'{_plural(t.get("db", 0), "table")}')
+
+
+def _load(vault, project, targets_yaml):
+    import feature_catalog
+    import yaml
+    idx = feature_catalog.latest_code_index(vault, project) or {}
+    ty = Path(targets_yaml) if targets_yaml else Path(__file__).parent / "targets.yaml"
+    cfg = {}
+    try:
+        cfg = (yaml.safe_load(ty.read_text()).get("targets") or {}).get(project) or {}
+    except Exception:
+        pass
+    return idx, cfg, ty
+
+
+def has_content(vault, project) -> bool:
+    return bool(fp.visible(fp.load(vault, project))) or bool(
+        (_index_screens(vault, project)))
+
+
+def _index_screens(vault, project):
+    import feature_catalog
+    try:
+        return [s for s in (feature_catalog.latest_code_index(vault, project) or {}).get("screens") or []
+                if any(c.get("route") for c in s.get("api_calls") or [])]
+    except Exception:
+        return []
+
+
+def build(vault, project, targets_yaml=None):
+    """-> (index_body_html, {filename: (title, body_html)})."""
+    import classify_graph
+    vault = Path(vault)
+    idx, cfg, ty = _load(vault, project, targets_yaml)
+    runtimes = {k: v for k, v in classify_graph.load_runtimes(project, ty).items()
+                if not any(c in k for c in ("/", "*", "."))}
+    local = Path(str(cfg.get("local") or "")).expanduser()
+    repo = local if cfg.get("local") and local.is_dir() else None
+    views_cfg = cfg.get("screen_views") or {}
+    pages, screen_secs, grid = {}, [], []
+
+    for s in idx.get("screens") or []:
+        if not any(c.get("route") for c in s.get("api_calls") or []):
+            continue
+        name = str(s["screen"])
+        vmap = sd._view_map(s, views_cfg.get(name))
+        cards = []
+        for view, scripts in vmap.items():
+            built = sd.build_screen(s, idx, repo, {view: scripts})
+            g = built["views"][view]
+            fname = f"screen-{_slug(name)}-{_slug(view)}.html"
+            if not any(n["type"] == "api" for n in g["nodes"]):
+                cards.append(_card("Screen", view, ", ".join(scripts) + " — no resolved API yet",
+                                   None, missing=True))
+                continue
+            pages[fname] = (f"{view} — {name}", sd.render_screen_html(built, runtimes))
+            cards.append(_card("Screen", view, _view_summary(g), fname, g))
+        title = Path(name).stem.replace("-", " ").title()
+        screen_secs.append(f'<section class="dx-section" data-kind="screen" aria-labelledby="dx-{_slug(name)}">'
+                           f'<h2 id="dx-{_slug(name)}">{ESC(title)}</h2><div class="dx-grid">'
+                           + "".join(cards) + "</div></section>")
+
+    try:
+        import project_home
+        boxes = project_home.runtime_boxes(vault, project, targets_yaml)
+    except Exception:
+        boxes = []
+    grid.append(_card("System", f"How {project} runs",
+                      ", ".join(b["title"] for b in boxes) or "Where each part runs",
+                      "../index.html"))
+    nfeat = 0
+    for f in fp.visible(fp.load(vault, project)):
+        if f.get("status") != "confirmed":
+            continue
+        nfeat += 1
+        g = fp._graph(vault, project, f["id"])
+        nodes = g.get("nodes") or []
+        fname = f"feature-{_slug(f['id'])}.html"
+        label = f.get("label") or f["id"]
+        if nodes:
+            body = "".join(f'<figure>{d["svg"]}</figure>' for d in dr.render_diagrams(g, runtimes))
+            summ = _plural(len(nodes), "node")
+        else:
+            body = "<p>No diagram has been traced for this feature yet.</p>"
+            summ = "Not traced yet"
+        pages[fname] = (label, body)
+        grid.append(_card("Feature", label, summ, fname, g if nodes else None))
+
+    n_screens = sum(sec.count('class="dx-card') for sec in screen_secs)
+    total = n_screens + len(grid)
+    chips = [("all", "All", total), ("system", "System", 1), ("screen", "Screens", n_screens),
+             ("feature", "Features", nfeat)]
+    chip_html = "".join(
+        f'<button type="button" class="chip{" on" if k == "all" else ""}" data-dx-filter="{k}">{lab} · {n}</button>'
+        for k, lab, n in chips)
+    body = (f'<h1>Diagrams</h1><p class="dx-lead">Every screen and confirmed feature gets one. '
+            'Pick a card to open it full size.</p>'
+            f'<div class="dx-chips" role="group" aria-label="Filter diagrams" data-dx-chips>{chip_html}</div>'
+            + "".join(screen_secs)
+            + '<section class="dx-section" data-kind="grid" aria-labelledby="dx-sys"><h2 id="dx-sys">'
+              'System and features</h2><div class="dx-grid">' + "".join(grid) + "</div></section>")
+    return body, pages

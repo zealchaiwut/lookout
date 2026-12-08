@@ -319,3 +319,22 @@ document.querySelectorAll('section.fp').forEach(function(sec){
   else return;
   e.preventDefault();});
 });})();
+
+/* Diagrams index (#173): chips hide cards by kind; without JS everything shows. */
+(function () {
+  document.querySelectorAll("[data-dx-chips]").forEach(function (bar) {
+    var chips = bar.querySelectorAll("[data-dx-filter]");
+    chips.forEach(function (c) {
+      c.addEventListener("click", function () {
+        var f = c.getAttribute("data-dx-filter");
+        chips.forEach(function (x) { x.classList.toggle("on", x === c); });
+        document.querySelectorAll(".dx-card").forEach(function (card) {
+          card.hidden = f !== "all" && card.getAttribute("data-kind") !== f;
+        });
+        document.querySelectorAll(".dx-section").forEach(function (sec) {
+          sec.hidden = !sec.querySelector(".dx-card:not([hidden])");
+        });
+      });
+    });
+  });
+})();

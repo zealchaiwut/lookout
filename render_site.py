@@ -1334,6 +1334,10 @@ def go_path(project: str, page_type: str) -> str:
     return f"go/{project}/{page_type}.html"
 
 
+def _diagrams_index():
+    return __import__("diagrams_index")
+
+
 def build_section_map(vault_dir: Path, notes: list, tree: dict, config: dict) -> dict:
     """{(project, page_type): site-relative path} for every target x nav item.
 
@@ -1364,7 +1368,8 @@ def build_section_map(vault_dir: Path, notes: list, tree: dict, config: dict) ->
         found = {
             "overview": f"{p}/index.html",
             "wiki": note_path("situation", "discovery"),
-            "diagrams": note_path("atlas/index") or (by_rel[atlas[0]].out_rel.as_posix() if atlas else None),
+            "diagrams": (f"{p}/diagrams/index.html" if _diagrams_index().has_content(vault_dir, p) else None)
+            or note_path("atlas/index") or (by_rel[atlas[0]].out_rel.as_posix() if atlas else None),
             "features": "features/index.html" if (vault_dir / base / "features.yaml").is_file() else None,
             "map": "map/index.html" if p == graph_project else None,
             "trace": "trace/index.html" if p == graph_project else None,
@@ -1859,7 +1864,7 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
     except Exception:
         features_css = ""
     wiki_css = __import__("wiki_page").CSS
-    home_css = __import__("project_home").CSS
+    home_css = __import__("project_home").CSS + __import__("diagrams_index").CSS
     (out_dir / "style.css").write_text(CSS + SHELL_CSS + FEATURE_TREE_CSS + features_css + wiki_css + home_css,
                                        encoding="utf-8")
     tokens_dest = out_dir / "assets" / "lookout.css"
@@ -1923,6 +1928,24 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
             ), encoding="utf-8")  # not counted in `written`: it is not a vault note
     except Exception as exc:  # a broken catalog must not cost the site
         print(f"render_site: features page skipped: {exc}", file=sys.stderr)
+
+    try:
+        di = _diagrams_index()
+        for proj in config.get("targets", []) or sorted(tree["projects"]):
+            if not di.has_content(vault_dir, proj):
+                continue
+            dbody, dpages = di.build(vault_dir, proj, targets_yaml)
+            ddir = out_dir / proj / "diagrams"
+            ddir.mkdir(parents=True, exist_ok=True)
+            shell = _shell("diagrams", "../../", config, vault_dir, proj, sections)
+            for fname, (ptitle, pbody) in [("index.html", ("Diagrams", dbody))] + sorted(dpages.items()):
+                if fname != "index.html":
+                    pbody = (f'<p><a href="index.html">← Diagrams</a></p><h1>{html.escape(ptitle)}</h1>' + pbody)
+                (ddir / fname).write_text(_page(
+                    f"{ptitle} — {proj} — lookout", "diagrams", pbody, "",
+                    "../../style.css", "../../index.html", *shell), encoding="utf-8")
+    except Exception as exc:  # a broken diagram must not cost the site
+        print(f"render_site: diagrams index skipped: {exc}", file=sys.stderr)
 
     try:
         mv = __import__("map_view")
