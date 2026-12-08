@@ -11,6 +11,7 @@ Works with JS off: every feature is a static SVG plus a node list whose detail
 lookout.js only adds tabs and focus mode over that markup.
 """
 import json
+import re
 import sys
 from html import escape
 from pathlib import Path
@@ -44,7 +45,7 @@ def load_graphs(vault, project) -> dict:
     return out
 
 
-def build_feature(slug: str, g: dict) -> dict:
+def build_feature(slug: str, g: dict, include_reads: bool = False) -> dict:
     """Nodes (with tag), edges (with verb) and a layout: rank/row per node."""
     nodes = {}
     for n in g["nodes"]:
@@ -55,12 +56,15 @@ def build_feature(slug: str, g: dict) -> dict:
             edges.append({"from": e["from"], "to": e["to"],
                           "verb": VERBS.get(e.get("kind"), e.get("kind") or "")})
     for n in list(g["nodes"]):
-        for t in n.get("writes") or []:
-            tid = f"table:{t}"
-            if tid not in nodes:
-                nodes[tid] = {"id": tid, "type": "db", "title": t, "tag": "DB", "table": True,
-                              "summary": f"Table {t}, written by this feature.", "runtime": ""}
-            edges.append({"from": n["id"], "to": tid, "verb": "writes"})
+        for verb, names in (("writes", n.get("writes") or []),
+                            ("reads", (n.get("reads") or []) if include_reads else [])):
+            for t in names:
+                tid = f"table:{t}"
+                if tid not in nodes:
+                    nodes[tid] = {"id": tid, "type": "db", "title": t, "tag": "DB", "table": True,
+                                  "summary": f"Table {t}, written by this feature." if verb == "writes"
+                                  else f"Table {t}, read by this feature.", "runtime": ""}
+                edges.append({"from": n["id"], "to": tid, "verb": verb})
     _layout(g.get("entry_points") or [], nodes, edges)
     return {"slug": slug, "title": g.get("title") or slug, "summary": g.get("summary") or "",
             "nodes": nodes, "edges": edges}
@@ -232,13 +236,218 @@ def render_map_html(project: str, graphs: dict) -> str:
     return "\n".join(out)
 
 
+# ---------------------------------------------------------------------------
+# #176: the Map page — feature picker, runtime columns, selection panel
+# ---------------------------------------------------------------------------
+BOX_W, BOX_H, COL_PAD, BAND_GAP, ROW_STEP, HEAD_H = 168, 64, 24, 16, 92, 40
+BAND_W = BOX_W + COL_PAD * 2
+KIND_LABEL = {"ui": "Screen", "job": "Job", "api": "API", "db": "Table", "llm": "External",
+              "external": "External"}
+_TYPE_KIND = {"ui": "browser", "job": "worker", "db": "database", "api": "web", "python": "web",
+              "llm": "external", "external": "external"}
+
+
+def box_kind(n: dict, entries) -> str:
+    """Plain-words kind: Screen, API, Service, Module, Function, Table, Job, External."""
+    t = n.get("type")
+    if t == "db" and not n.get("table"):  # a function that touches the database
+        t = None
+    if t in KIND_LABEL:
+        return KIND_LABEL[t]
+    if n["id"] in entries:
+        return "Service"
+    return "Function" if n.get("symbol") else "Module"
+
+
+def _first_sentence(text: str) -> str:
+    m = re.match(r"(.+?[.!?])(\s|$)", (text or "").strip())
+    return m.group(1) if m else (text or "").strip()
+
+
+def _runtime_labels(project, targets_yaml):
+    import project_home as ph
+    import system_diagram as sd
+    cfg = ph._target(project, targets_yaml)
+    rt = cfg.get("runtimes") or {}
+    rt = rt if isinstance(rt, dict) else {}
+    labels = {str(k): str(v) for k, v in rt.items()
+              if isinstance(v, str) and not any(c in str(k) for c in "/*.")}
+    labels.setdefault("browser", "Browser")
+    return labels, sd._zones(rt), str(cfg.get("github") or "")
+
+
+def _col_key(n, labels, zones):
+    r = n.get("runtime") or ""
+    if r in labels:
+        return r
+    kind = _TYPE_KIND.get(n.get("type"), "web")
+    return zones.get(kind, kind)
+
+
+def _features_meta(vault, project) -> dict:
+    import yaml
+    try:
+        p = Path(vault) / "projects" / project / "features.yaml"
+        feats = (yaml.safe_load(p.read_text(encoding="utf-8")) or {}).get("features") or []
+    except Exception:
+        return {}
+    return {str(f["id"]): f for f in feats if isinstance(f, dict) and f.get("id")}
+
+
+def _share_key(n):
+    if n.get("table"):
+        return ("table", str(n["title"]).lower())
+    return _key(n)
+
+
+def _columns(f, labels, zones):
+    """[(runtime key, [node ids])]: browser first, external last, rest in targets.yaml order."""
+    cols = {}
+    for i, n in sorted(f["nodes"].items(), key=lambda kv: (kv[1]["rank"], kv[1]["row"])):
+        cols.setdefault(_col_key(n, labels, zones), []).append(i)
+    order = [k for k in dict.fromkeys(("browser", *labels)) if k in cols and k != "external"]
+    order += [k for k in cols if k not in order and k != "external"]
+    if "external" in cols:
+        order.append("external")
+    return [(k, cols[k]) for k in order]
+
+
+def _diagram(f, labels, zones, code_href, trace_href):
+    esc, slug = escape, f["slug"]
+    cols = _columns(f, labels, zones)
+    h = HEAD_H + max(len(ids) for _, ids in cols) * ROW_STEP
+    w = len(cols) * BAND_W + (len(cols) - 1) * BAND_GAP
+    pos, bands = {}, []
+    for c, (key, ids) in enumerate(cols):
+        x0 = c * (BAND_W + BAND_GAP)
+        bands.append(f'<div class="mp-band" data-runtime="{esc(key)}" '
+                     f'style="left:{x0}px;width:{BAND_W}px;height:{h}px">'
+                     f'<span class="mp-band-label">{esc(labels.get(key) or key.title())}</span></div>')
+        for r, i in enumerate(ids):
+            pos[i] = (c, x0 + COL_PAD, HEAD_H + r * ROW_STEP)
+    focal = next((i for i in f["entries"] if i in f["nodes"]), next(iter(f["nodes"])))
+    boxes = []
+    for i, n in f["nodes"].items():
+        c, x, y = pos[i]
+        href = code_href(n) or trace_href
+        cls = "mp-box" + (" mp-focal" if i == focal else "") + (" mp-table" if n["kind"] == "Table" else "")
+        boxes.append(
+            f'<a class="{cls}" href="{esc(href)}" data-node="{esc(slug)}--{esc(i)}" '
+            f'data-kind="{esc(n["kind"])}" data-name="{esc(n["title"])}" '
+            f'data-desc="{esc(_first_sentence(n.get("summary")))}" data-code="{esc(code_href(n))}" '
+            f'style="left:{x}px;top:{y}px;width:{BOX_W}px;height:{BOX_H}px">'
+            f'<span class="mp-kind">{esc(n["kind"])}</span><span class="mp-name">{esc(n["title"])}</span></a>')
+    edges = []
+    for k, e in enumerate(f["edges"]):
+        (c1, x1, y1), (c2, x2, y2) = pos[e["from"]], pos[e["to"]]
+        ya, yb = y1 + BOX_H / 2, y2 + BOX_H / 2
+        if c1 == c2:
+            xr = x1 + BOX_W
+            bx = xr + 8 + (k % 3) * 5
+            d = f"M{xr} {ya} H{bx} V{yb} H{xr}"
+        else:
+            xa, xb = (x1 + BOX_W, x2) if c2 > c1 else (x1, x2 + BOX_W)
+            d = f"M{xa} {ya} H{(xa + xb) / 2} V{yb} H{xb}"
+        label = f'From {f["nodes"][e["from"]]["title"]} to {f["nodes"][e["to"]]["title"]}, {e["verb"]}'
+        edges.append(f'<path class="mp-edge" d="{d}" marker-end="url(#mp-arrow-{esc(slug)})" '
+                     f'data-from="{esc(slug)}--{esc(e["from"])}" data-to="{esc(slug)}--{esc(e["to"])}">'
+                     f'<title>{esc(label)}</title></path>')
+    svg = (f'<svg class="mp-edges" width="{w}" height="{h}" viewBox="0 0 {w} {h}" role="img" '
+           f'aria-label="{esc(f["title"])} connections"><defs><marker id="mp-arrow-{esc(slug)}" '
+           f'orient="auto" markerWidth="6" markerHeight="6" refX="5" refY="3">'
+           f'<path d="M0 0 L6 3 L0 6 Z" fill="currentColor"/></marker></defs>{"".join(edges)}</svg>')
+    unused = [labels[k] for k in labels if k not in dict(cols) and k not in ("browser", "external")]
+    note = (f'<p class="mp-unused">{esc(", ".join(unused))}: not used by this feature</p>' if unused else "")
+    return (f'<div class="mp-canvas" style="width:{w}px;height:{h}px">'
+            f'{"".join(bands)}{svg}{"".join(boxes)}</div>{note}'), focal
+
+
+def _panel(n, code, wiki, trace) -> str:
+    esc = escape
+    links = (f'<a data-act="code" href="{esc(code)}">Open code</a>' if code else "") + \
+            (f'<a data-act="wiki" href="{esc(wiki)}">Wiki</a>' if wiki else "") + \
+            f'<a data-act="trace" href="{esc(trace)}">Trace from here</a>'
+    return (f'<div class="mp-kicker">Selected · <span data-p="kind">{esc(n["kind"].lower())}</span></div>'
+            f'<b data-p="name">{esc(n["title"])}</b>'
+            f'<span data-p="desc">{esc(_first_sentence(n.get("summary")))}</span>'
+            f'<span class="mp-links">{links}</span>')
+
+
+def render_map_page(project: str, graphs: dict, vault=None, targets_yaml=None) -> str:
+    """The #176 Map page. Every feature is in the HTML; lookout.js shows one at a time."""
+    esc = escape
+    labels, zones, github = _runtime_labels(project, targets_yaml)
+    meta = _features_meta(vault, project) if vault is not None else {}
+    feats = {}
+    for s, g in graphs.items():
+        f = build_feature(s, g, include_reads=True)
+        f["entries"] = [i for i in (g.get("entry_points") or []) if i in f["nodes"]]
+        for n in f["nodes"].values():
+            n["kind"] = box_kind(n, f["entries"])
+        feats[s] = f
+    shared = {}
+    for s, f in feats.items():
+        for n in f["nodes"].values():
+            shared.setdefault(_share_key(n), set()).add(s)
+
+    def area_of(s):
+        a = str((meta.get(s) or {}).get("area") or "Other")
+        return a[:1].upper() + a[1:]
+    groups = {}
+    for s in feats:
+        groups.setdefault(area_of(s), []).append(s)
+    side = ['<nav class="mp-picker" aria-label="Pick a feature">'
+            '<label class="mp-filter"><input type="search" placeholder="Filter features" '
+            'aria-label="Filter features" data-mp-filter></label>']
+    for a in sorted(groups):
+        side.append(f'<div class="mp-area" data-area><div class="mp-area-name">{esc(a)}</div>')
+        side += [f'<a href="#feature-{esc(s)}" data-pick="{esc(s)}">{esc(feats[s]["title"])}</a>'
+                 for s in groups[a]]
+        side.append("</div>")
+    side.append("</nav>")
+    main = []
+    for s, f in feats.items():
+        def code_href(n):
+            if github and n.get("file"):
+                ln = f'#L{n["line_start"]}' if n.get("line_start") else ""
+                return f'https://github.com/{github}/blob/HEAD/{n["file"]}{ln}'
+            return ""
+        trace_href = f"../trace/index.html#trace-{s}"
+        wiki = ""
+        for sub in ("wiki", "atlas"):
+            if vault is not None and (Path(vault) / "projects" / project / sub / f"{s}.md").is_file():
+                wiki = f"../notes/projects/{project}/{sub}/{s}.html"
+                break
+        diagram, focal = _diagram(f, labels, zones, code_href, trace_href)
+        chips = [f'<a class="mp-chip" href="#feature-{esc(o)}">{esc(n["title"])} → {esc(feats[o]["title"])}</a>'
+                 for n in f["nodes"].values() for o in sorted(shared[_share_key(n)] - {s})]
+        also = "".join(chips) or '<span class="mp-muted">No box here is used by another feature.</span>'
+        main.append(
+            f'<section class="mp-feature" id="feature-{esc(s)}" data-mp-feature="{esc(s)}">'
+            f'<header class="mp-head"><div><div class="mp-kicker">Map · {esc(area_of(s))}</div>'
+            f'<h2>{esc(f["title"])}</h2></div>'
+            '<div role="group" aria-label="View" class="mp-switch">'
+            '<button type="button" data-view="all" aria-pressed="true">Whole feature</button>'
+            '<button type="button" data-view="focus" aria-pressed="false">Focus on selected</button>'
+            '</div></header>'
+            f'<figure class="map-diagram mp-diagram" data-map="{esc(s)}">{diagram}</figure>'
+            '<div class="mp-panels"><section class="mp-selected" aria-label="Selected box" '
+            f'data-wiki="{esc(wiki)}" data-trace="{esc(trace_href)}">'
+            f'{_panel(f["nodes"][focal], code_href(f["nodes"][focal]), wiki, trace_href)}</section>'
+            '<section class="mp-also" aria-label="Also part of"><b>Also part of</b>'
+            '<span class="mp-muted">Boxes here that other features use too.</span>'
+            f'<span class="mp-chips">{also}</span></section></div></section>')
+    return (f'<section class="map-view mp" data-mp><h1 class="mp-title">Map — {esc(project)}</h1>'
+            f'<div class="mp-layout">{"".join(side)}<div class="mp-main">{"".join(main)}</div></div></section>')
+
+
 def generate(vault, project, out) -> Path | None:
     graphs = load_graphs(vault, project)
     if not graphs:
         return None
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(render_map_html(project, graphs))
+    out.write_text(render_map_page(project, graphs, vault))
     return out
 
 

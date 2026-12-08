@@ -5,6 +5,13 @@ sprint finishes. Dated per-sprint files live under [docs/changelog/](docs/change
 
 ## Unreleased
 
+- Diagrams section (sprint-29): `diagrams_index.py` adds a Diagrams index page
+  with filter chips; missing diagrams show as a card with a localhost-only
+  "build one" action (`POST /build/diagram/...`); `system_diagram.py` draws a
+  per-project System diagram; `map_view.py` gets a feature picker, runtime
+  columns and a selection panel. Changelog:
+  [docs/changelog/sprint-29.md](docs/changelog/sprint-29.md).
+
 - Diagrams and views (sprint-22): `diagram_render.py` renders feature graphs
   as inline SVG with a geometry lint; `screen_diagrams.py` draws page -> API ->
   table diagrams per screen sub-view; `map_view.py` adds a one-feature-at-a-time

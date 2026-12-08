@@ -176,6 +176,7 @@ class Handler(SimpleHTTPRequestHandler):
     out_dir: Path = REPO_ROOT / "site"
     valid_targets: list[str] = []
     vault_dir: Path = REPO_ROOT / "vault"
+    targets_yaml: Path | None = None  # None = the repo's targets.yaml
 
     def log_message(self, fmt, *args):
         sys.stderr.write("%s - %s\n" % (self.address_string(), fmt % args))
@@ -262,6 +263,35 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Location", self._back(target))
         self.end_headers()
 
+    def _build_diagram(self, path: str) -> None:
+        """POST /build/diagram/<project>/<kind>/<id> (localhost only): rebuild one diagram + the index."""
+        import diagrams_index as di  # noqa: PLC0415
+        import render_site as rs  # noqa: PLC0415
+
+        parts = path.split("/")
+        if len(parts) != 6 or parts[4] not in ("screen", "feature"):
+            self._send(404, b"not found")
+            return
+        proj, kind, did = parts[3], parts[4], parts[5]
+        if proj not in self.valid_targets:
+            self._send(404, b"unknown target")
+            return
+        try:
+            if f"{kind}-{did}.html" not in di.valid_ids(self.vault_dir, proj, self.targets_yaml):
+                self._send(404, b"unknown diagram")
+                return
+            notes = rs.collect_notes(self.vault_dir)
+            tree = rs.build_tree(notes)
+            config = rs.load_targets_config(self.targets_yaml)
+            sections = rs.build_section_map(self.vault_dir, notes, tree, config)
+            rs.write_diagrams(self.vault_dir, self.out_dir, config, sections, proj, self.targets_yaml, only=(kind, did))
+        except Exception as exc:
+            self._send(500, f"build failed: {exc}".encode("utf-8"), "text/plain; charset=utf-8")
+            return
+        self.send_response(303)
+        self.send_header("Location", f"/{proj}/diagrams/index.html#{kind}-{did}")
+        self.end_headers()
+
     def _back(self, target: str) -> str:
         """Return to the page the form was on when the Referer is local, else /."""
         ref = urlparse(self.headers.get("Referer") or "")
@@ -287,6 +317,9 @@ class Handler(SimpleHTTPRequestHandler):
         path = parsed.path.rstrip("/") or "/"
         if path.startswith("/features/"):
             self._review(path)
+            return
+        if path.startswith("/build/diagram/"):
+            self._build_diagram(path)
             return
         if path.startswith("/decisions/"):
             self._decision(path)
@@ -350,6 +383,13 @@ class Handler(SimpleHTTPRequestHandler):
         if fs_path.is_dir():
             fs_path = fs_path / "index.html"
         if not fs_path.is_file():
+            m = re.fullmatch(r"([^/]+)/diagrams/[^/]+", rel)
+            if m and m.group(1) in self.valid_targets:  # a missing diagram is a card, never a 404
+                frag = Path(rel).stem
+                self.send_response(302)
+                self.send_header("Location", f"/{m.group(1)}/diagrams/index.html#{frag}")
+                self.end_headers()
+                return
             self._send(404, b"not found")
             return
 
