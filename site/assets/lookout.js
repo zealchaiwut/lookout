@@ -143,4 +143,31 @@
 
   window.addEventListener("hashchange", highlight);
   highlight();
+  // Feature sidebar: By area / By screen / By code. Without JS all three lists are
+  // present as <details> (area open); JS turns them into tabs and remembers the choice.
+  doc.querySelectorAll("[data-sidebar-tabs]").forEach(function (root) {
+    var bar = root.querySelector(".ft-tabs");
+    var panels = root.querySelectorAll(".ft-variant");
+    if (!bar || !panels.length) return;
+    var KEY = "lookout.sidebar.tab";
+    var buttons = bar.querySelectorAll("[data-ft-tab]");
+    function show(id) {
+      panels.forEach(function (p) { p.open = p.id === id; p.hidden = p.id !== id; });
+      buttons.forEach(function (b) {
+        b.setAttribute("aria-selected", String(b.getAttribute("data-ft-tab") === id));
+      });
+    }
+    var saved = null;
+    try { saved = localStorage.getItem(KEY); } catch (e) {}
+    var ids = Array.prototype.map.call(panels, function (p) { return p.id; });
+    root.classList.add("ft-js");
+    buttons.forEach(function (b) {
+      b.addEventListener("click", function () {
+        var id = b.getAttribute("data-ft-tab");
+        try { localStorage.setItem(KEY, id); } catch (e) {}
+        show(id);
+      });
+    });
+    show(ids.indexOf(saved) >= 0 ? saved : ids[0]);
+  });
 })();

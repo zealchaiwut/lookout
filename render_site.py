@@ -1569,15 +1569,25 @@ def _catalog_entries(vault_dir: Path, project: str) -> list:
         return []
 
 
+def _index_screens(vault_dir: Path, project: str) -> list:
+    """Screen names from the latest code index `screens` map ([] when there is none)."""
+    try:
+        idx = __import__("feature_catalog").latest_code_index(vault_dir, project) or {}
+        return [str(s["screen"]) for s in idx.get("screens") or [] if s.get("screen")]
+    except Exception:
+        return []
+
+
 def _json_unescape(v: str) -> str:
     return re.sub(r"\\u([0-9a-fA-F]{4})", lambda m: chr(int(m.group(1), 16)),
                   v.replace('\\"', '"').replace("\\\\", "\\"))
 
 
-def render_feature_tree(project: str, entries: list, notes: list, current, vault_dir: Path) -> str:
-    """No-JS feature tree: two prebuilt variants (Logic area / Screen), details/summary groups.
+def render_feature_tree(project: str, entries: list, notes: list, current, vault_dir: Path,
+                        code_tree: str = "", screens=None) -> str:
+    """No-JS feature sidebar: By area / By screen / By code, all present as <details> (area open).
 
-    All items are shown as confirmed for now (S3 swaps in the catalog).
+    Only confirmed features are listed; the rest are counted in the pending box.
     Badges W/D/T/M link only to pages that exist.
     """
     esc = html.escape
@@ -1622,35 +1632,70 @@ def render_feature_tree(project: str, entries: list, notes: list, current, vault
                 f'title="{esc(status)}"></span><span class="ft-title"{cur_attr}>{title}</span>'
                 f'{badges(slug)}</li>')
 
-    def variant(vid, label, key, fallback):
-        groups: dict = {}
-        for e in entries:
-            groups.setdefault(str(e.get(key) or fallback), []).append(e)
+    confirmed = [e for e in entries if e.get("status", "confirmed") == "confirmed"]
+    pending = len(entries) - len(confirmed)
+
+    def group_details(groups):
         body = []
         for name in sorted(groups):
             items = groups[name]
             open_ = any(e["slug"] == cur_slug for e in items)
-            body.append(_details(name, "<ul>" + "".join(leaf(e) for e in items) + "</ul>",
-                                 open_, count=len(items)))
-        return f'<section id="{vid}" class="ft-variant" aria-label="{label}">{"".join(body)}</section>'
+            inner = "<ul>" + "".join(leaf(e) for e in items) + "</ul>" if items else '<p class="ft-none">No features yet.</p>'
+            body.append(_details(name, inner, open_, count=len(items)))
+        return "".join(body)
 
+    def empty_state():
+        resync = esc(_relative_href(current.out_rel, Path("resync.html")) if current else "resync.html")
+        return ('<p class="ft-empty">No confirmed features yet. Lookout suggests features from your docs '
+                'and code each time it syncs; confirm the ones you want and they show here. '
+                f'<a href="{resync}">Resync</a> to get suggestions.</p>')
+
+    area_groups: dict = {}
+    for e in confirmed:
+        area_groups.setdefault(str(e.get("area") or "Uncategorized"), []).append(e)
+    screen_groups: dict = {n: [] for n in (screens or [])}
+    for e in confirmed:
+        names = e.get("screens") or ([e["screen"]] if e.get("screen") else [])
+        for n in names or ["Unassigned"]:
+            screen_groups.setdefault(str(n), []).append(e)
+
+    def tab(vid, label, body, open_):
+        return (f'<details id="{vid}" class="ft-variant" data-tab="{vid}"{" open" if open_ else ""}>'
+                f'<summary>{label}</summary>{body}</details>')
+
+    area_body = (f'<div class="ft-heading">Confirmed · {len(confirmed)}</div>' + group_details(area_groups)
+                 if confirmed else empty_state())
+    if pending:
+        review = esc("/".join([".."] * (len(current.out_rel.parts) - 1) + ["features", "index.html"])
+                     if current else "features/index.html")
+        area_body += (f'<div class="ft-pending"><b>{pending} suggested features</b> are waiting for review. '
+                      f'They show here once confirmed.<div><a href="{review}">Review suggestions →</a></div></div>')
     return (
-        '<div class="feature-tree"><nav aria-label="Features">'
-        '<p class="ft-switch"><a href="#ft-logic">By Logic area</a> · <a href="#ft-screen">By Screen</a></p>'
-        + variant("ft-logic", "By Logic area", "area", "Uncategorized")
-        + variant("ft-screen", "By Screen", "screen", "Unassigned")
+        '<div class="feature-tree" data-sidebar-tabs data-project="' + esc(project) + '"><nav aria-label="Features">'
+        '<div class="ft-tabs" role="tablist">'
+        '<button type="button" role="tab" data-ft-tab="ft-logic">By area</button>'
+        '<button type="button" role="tab" data-ft-tab="ft-screen">By screen</button>'
+        '<button type="button" role="tab" data-ft-tab="ft-code">By code</button></div>'
+        + tab("ft-logic", "By area", area_body, True)
+        + tab("ft-screen", "By screen", group_details(screen_groups) or '<p class="ft-none">No screens found.</p>', False)
+        + tab("ft-code", "By code", code_tree, False)
         + "</nav></div>"
     )
 
 
 FEATURE_TREE_CSS = """\
 .feature-tree { margin: .6rem 0; font-size: 13px; }
-.feature-tree .ft-variant { display: none; }
-.feature-tree .ft-variant:target { display: block; }
-.feature-tree:not(:has(.ft-variant:target)) #ft-logic { display: block; }
 .feature-tree ul { list-style: none; margin: 0; padding-left: .8rem; }
 .feature-tree .ft-leaf { display: flex; align-items: center; gap: .4rem; padding: .1rem 0; }
 .feature-tree .ft-leaf.current { background: var(--accent-tint); font-weight: 600; }
+.feature-tree .ft-tabs { display: none; gap: 4px; margin-bottom: 16px; background: var(--accent-tint); border-radius: 8px; padding: 3px; }
+.feature-tree.ft-js .ft-tabs { display: flex; }
+.feature-tree .ft-tabs button { flex: 1; min-height: 36px; border: 0; border-radius: 6px; background: transparent; font: 500 13px var(--sans, inherit); cursor: pointer; }
+.feature-tree .ft-tabs button[aria-selected="true"] { background: var(--paper); font-weight: 600; }
+.feature-tree.ft-js .ft-variant > summary { display: none; }
+.feature-tree .ft-heading { font: 500 12px var(--mono); text-transform: uppercase; letter-spacing: .06em; margin: 0 0 8px 4px; }
+.feature-tree .ft-pending { margin-top: 20px; padding: 12px; border: 1px dashed var(--accent); border-radius: 8px; font-size: 13px; line-height: 1.45; }
+.feature-tree .ft-empty, .feature-tree .ft-none { font-size: 13px; line-height: 1.45; }
 .ft-dot { width: .6rem; height: .6rem; border-radius: 50%; background: var(--accent); flex: none; }
 .ft-dot.candidate { background: transparent; border: 1.5px solid var(--accent); }
 .ft-badge { font-family: var(--mono); font-size: 11px; padding: 0 .3rem; border: 1px solid var(--border); border-radius: 3px; text-decoration: none; }
@@ -1824,8 +1869,8 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
         title = f"{note.title} — {project} — lookout" if project else f"{note.title} — lookout"
         if project:
             entries = _catalog_entries(vault_dir, project) or load_feature_entries(vault_dir, project)
-            if entries:
-                sidebar = render_feature_tree(project, entries, notes, note, vault_dir) + sidebar
+            sidebar = render_feature_tree(project, entries, notes, note, vault_dir,
+                                          code_tree=sidebar, screens=_index_screens(vault_dir, project))
         depth = len(note.out_rel.parts) - 1
         css_href = "../" * depth + "style.css"
         home_href = "../" * depth + "index.html"
