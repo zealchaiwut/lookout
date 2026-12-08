@@ -1362,7 +1362,7 @@ def build_section_map(vault_dir: Path, notes: list, tree: dict, config: dict) ->
             return None
         atlas = sorted(r for r in by_rel if r.startswith(f"{base}/atlas/"))
         found = {
-            "overview": note_path("discovery", "situation"),
+            "overview": f"{p}/index.html",
             "wiki": note_path("situation", "discovery"),
             "diagrams": note_path("atlas/index") or (by_rel[atlas[0]].out_rel.as_posix() if atlas else None),
             "features": "features/index.html" if (vault_dir / base / "features.yaml").is_file() else None,
@@ -1412,10 +1412,11 @@ def render_shell_header(page_type: str, prefix: str, config: dict, stamp: dict |
 
     items = []
     for key, label, _ in NAV_ITEMS:
+        target = prefix + nav_paths[key]
         if key == page_type:
-            items.append(f'<a class="active" href="{esc(prefix + nav_paths[key])}" aria-current="true">{esc(label)}</a>')
+            items.append(f'<a class="active" href="{esc(target)}" aria-current="true">{esc(label)}</a>')
         else:
-            items.append(f'<a href="{esc(prefix + nav_paths[key])}">{esc(label)}</a>')
+            items.append(f'<a href="{esc(target)}">{esc(label)}</a>')
     projects = "".join(
         f'<li><a href="{esc(href(t, page_type))}"'
         + (' aria-current="true"' if t == project else "")
@@ -1748,7 +1749,7 @@ def _landing_body(tree: dict, notes: list) -> str:
         discovery = next((n for n in proj["notes"] if n.stem == "discovery"), None)
         situation = next((n for n in proj["notes"] if n.stem == "situation"), None)
         entry = discovery or situation
-        href = entry.out_rel.as_posix() if entry else "#"
+        href = f"{name}/index.html" if entry else "#"
         atlas_count = sum(1 for n in proj["atlas"] if n.stem != "index")
         cards.append(
             f'<a class="card" href="{html.escape(href)}">'
@@ -1836,6 +1837,14 @@ def _write_fallback_pages(out_dir: Path, vault_dir: Path, config: dict, sections
             render_go_body(proj, ptype, "../../" + index), proj, ptype)
 
 
+class _HomeStub:
+    """Stands in for `current` when rendering <project>/index.html (not a vault note)."""
+
+    def __init__(self, project: str):
+        self.rel = Path("projects") / project / "index.md"
+        self.out_rel = Path(project) / "index.html"
+
+
 def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = None) -> int:
     """Render the vault to `out_dir`. Returns the number of HTML files written."""
     notes = collect_notes(vault_dir)
@@ -1850,7 +1859,8 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
     except Exception:
         features_css = ""
     wiki_css = __import__("wiki_page").CSS
-    (out_dir / "style.css").write_text(CSS + SHELL_CSS + FEATURE_TREE_CSS + features_css + wiki_css,
+    home_css = __import__("project_home").CSS
+    (out_dir / "style.css").write_text(CSS + SHELL_CSS + FEATURE_TREE_CSS + features_css + wiki_css + home_css,
                                        encoding="utf-8")
     tokens_dest = out_dir / "assets" / "lookout.css"
     tokens_dest.parent.mkdir(parents=True, exist_ok=True)
@@ -1949,6 +1959,29 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
             break  # one project per page, like the map page
     except Exception as exc:  # a broken graph must not cost the site
         print(f"render_site: trace/findings pages skipped: {exc}", file=sys.stderr)
+
+    try:
+        ph = __import__("project_home")
+        _mv = __import__("map_view")
+        trace_proj = next((q for q in sorted(tree["projects"]) if _mv.load_graphs(vault_dir, q)), None)
+        for proj in config.get("targets", []) or sorted(tree["projects"]):
+            sit = next((n for n in notes if n.rel.as_posix() == f"projects/{proj}/situation.md"), None)
+            stub = _HomeStub(proj)
+            sit_href = _relative_href(stub.out_rel, sit.out_rel) if sit else None
+            entries = _catalog_entries(vault_dir, proj) or load_feature_entries(vault_dir, proj)
+            side = render_feature_tree(proj, entries, notes, stub, vault_dir,
+                                       code_tree=render_sidebar(tree, stub, stub),
+                                       screens=_index_screens(vault_dir, proj))
+            hdest = out_dir / proj / "index.html"
+            hdest.parent.mkdir(parents=True, exist_ok=True)
+            hdest.write_text(_page(
+                f"{proj} — lookout", proj, ph.render_body(vault_dir, proj, sit_href, targets_yaml,
+                                                   trace_page=(proj == trace_proj)),
+                side, "../style.css", "../index.html",
+                *_shell("overview", "../", config, vault_dir, proj, sections),
+            ).replace("<body>", "<body data-shell-fallback>", 1), encoding="utf-8")
+    except Exception as exc:  # a broken home page must not cost the site
+        print(f"render_site: project home skipped: {exc}", file=sys.stderr)
 
     (out_dir / "_styleguide.html").write_text(_page(
         "Style guide — lookout", "styleguide", _styleguide_body(), "",
