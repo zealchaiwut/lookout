@@ -114,6 +114,16 @@ def _event_li(ev: dict, known: dict) -> str:
             + "".join(chips) + "".join(sup) + "</li>")
 
 
+def _question_li(project: str, slug: str, q: str) -> str:
+    hid = lambda n, v: f'<input type="hidden" name="{n}" value="{ESC(v)}">'  # noqa: E731
+    return (f'<li class="q-item">{ESC(q)}<details class="q-answer"><summary>Answer and record decision</summary>'
+            f'<form class="rv" method="post" action="/questions/{ESC(project)}/answer">'
+            f'{hid("feature", slug)}{hid("question", q)}'
+            '<label>Answer <textarea name="answer" required rows="3"></textarea></label>'
+            '<label>Supersedes (optional decision id) <input type="text" name="supersedes"></label>'
+            f'<button type="submit"{DISABLED}>Record decision</button></form></details></li>')
+
+
 def _decision_li(project: str, d: dict, pending: bool) -> str:
     chips = _chip("decision", d["id"] if not pending else "candidate")
     if d.get("source"):
@@ -364,6 +374,11 @@ def render_page(vault: Path, note, render_md, github: str = "") -> str:
             if s and s["n"] not in flagged:
                 flagged[s["n"]] = f
     questions = _bullets(by.get("open questions", ""))
+    try:
+        done = __import__("decision_candidates").answered_questions(vault, project, slug)
+    except Exception:
+        done = set()
+    questions = [q for q in questions if " ".join(q.split()) not in done]
     counts = {"questions": len(questions), "issues": len(findings)}
 
     # header
@@ -420,8 +435,8 @@ def render_page(vault: Path, note, render_md, github: str = "") -> str:
     hist_rows = _history_rows(vault, project, slug) or "<p>No history recorded for this feature yet.</p>"
     hist_sec = ('<section class="wiki-section" id="history" data-history aria-labelledby="hist-h">'
                 f'<h2 id="hist-h">History and decisions</h2><div class="history-table">{hist_rows}</div></section>')
-    q_body = ("".join(f"<li>{ESC(q)}</li>" for q in questions) and f'<ul>{"".join(f"<li>{ESC(q)}</li>" for q in questions)}</ul>') \
-        or "<p>None.</p>"
+    q_body = f'<ul class="q-list">{"".join(_question_li(project, slug, q) for q in questions)}</ul>' \
+        if questions else "<p>None.</p>"
     q_sec = f'<section class="wiki-section wiki-questions" id="questions" aria-labelledby="q-h"><h2 id="q-h">Open questions</h2>{q_body}</section>'
     issues = "".join(
         f'<li><span class="kind-tag">{ESC(f["kind"])}</span> <b>{ESC(f["title"])}</b><br>'
@@ -487,6 +502,9 @@ CSS = """
 .chip { display: inline-block; margin-left: .3rem; padding: 0 .4rem; font-size: 12px;
   border: 1px solid var(--border); border-radius: 999px; }
 .chip-replaces { background: var(--surface); color: var(--accent); }
+.q-answer { margin-top: 6px; }
+.q-answer summary { cursor: pointer; color: #bf4520; }
+.q-answer label { display: block; margin: 6px 0; }
 .wiki-questions { background: var(--bg); border: 1px dashed #bf4520; border-radius: 10px; padding: 16px 20px; }
 .issue-list { padding-left: 1.2rem; }
 .kind-tag { font: 500 12px var(--mono); color: var(--text-muted); }
