@@ -1338,6 +1338,10 @@ def _diagrams_index():
     return __import__("diagrams_index")
 
 
+def _screens_page():
+    return __import__("screens_page")
+
+
 def build_section_map(vault_dir: Path, notes: list, tree: dict, config: dict) -> dict:
     """{(project, page_type): site-relative path} for every target x nav item.
 
@@ -1371,6 +1375,7 @@ def build_section_map(vault_dir: Path, notes: list, tree: dict, config: dict) ->
             "diagrams": (f"{p}/diagrams/index.html" if _diagrams_index().has_content(vault_dir, p) else None)
             or note_path("atlas/index") or (by_rel[atlas[0]].out_rel.as_posix() if atlas else None),
             "features": "features/index.html" if (vault_dir / base / "features.yaml").is_file() else None,
+            "screens": f"{p}/screens/index.html" if _screens_page().has_content(vault_dir, p) else None,
             "map": "map/index.html" if p == graph_project else None,
             "trace": "trace/index.html" if p == graph_project else None,
             "findings": "findings/index.html" if p == graph_project else None,
@@ -1396,6 +1401,8 @@ def _resync_forms(project: str | None) -> str:
            'Resync all</button></form>']
     if project:
         out.append(f'<form method="post" action="/resync/{esc(project)}">'
+                   f'<label class="resync-capture"><input type="checkbox" name="capture" value="1" data-resync-capture> '
+                   f'Capture screens</label>'
                    f'<button type="submit" class="btn btn-secondary"{marker}>Resync {esc(project)}</button></form>')
     return "".join(out)
 
@@ -1883,7 +1890,7 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
     except Exception:
         features_css = ""
     wiki_css = __import__("wiki_page").CSS
-    home_css = __import__("project_home").CSS + __import__("diagrams_index").CSS
+    home_css = __import__("project_home").CSS + __import__("diagrams_index").CSS + __import__("screens_page").CSS
     (out_dir / "style.css").write_text(CSS + SHELL_CSS + FEATURE_TREE_CSS + features_css + wiki_css + home_css,
                                        encoding="utf-8")
     tokens_dest = out_dir / "assets" / "lookout.css"
@@ -1983,6 +1990,7 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
             "diagrams": (f"{p}/diagrams/index.html" if _diagrams_index().has_content(vault_dir, p) else None)
             or note_path("atlas/index") or (by_rel[atlas[0]].out_rel.as_posix() if atlas else None),
             "features": "features/index.html" if (vault_dir / base / "features.yaml").is_file() else None,
+            "screens": f"{p}/screens/index.html" if _screens_page().has_content(vault_dir, p) else None,
             "map": "map/index.html" if p == graph_project else None,
             "trace": "trace/index.html" if p == graph_project else None,
             "findings": "findings/index.html" if p == graph_project else None,
@@ -2008,6 +2016,8 @@ def _resync_forms(project: str | None) -> str:
            'Resync all</button></form>']
     if project:
         out.append(f'<form method="post" action="/resync/{esc(project)}">'
+                   f'<label class="resync-capture"><input type="checkbox" name="capture" value="1" data-resync-capture> '
+                   f'Capture screens</label>'
                    f'<button type="submit" class="btn btn-secondary"{marker}>Resync {esc(project)}</button></form>')
     return "".join(out)
 
@@ -2476,7 +2486,7 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
     except Exception:
         features_css = ""
     wiki_css = __import__("wiki_page").CSS
-    home_css = __import__("project_home").CSS + __import__("diagrams_index").CSS
+    home_css = __import__("project_home").CSS + __import__("diagrams_index").CSS + __import__("screens_page").CSS
     (out_dir / "style.css").write_text(CSS + SHELL_CSS + FEATURE_TREE_CSS + features_css + wiki_css + home_css,
                                        encoding="utf-8")
     tokens_dest = out_dir / "assets" / "lookout.css"
@@ -2562,6 +2572,20 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
                     "../../style.css", "../../index.html", *shell), encoding="utf-8")
     except Exception as exc:  # a broken diagram must not cost the site
         print(f"render_site: diagrams index skipped: {exc}", file=sys.stderr)
+
+    try:
+        sp = _screens_page()
+        for proj in config.get("targets", []) or sorted(tree["projects"]):
+            if not sp.has_content(vault_dir, proj, targets_yaml):
+                continue
+            sdir = out_dir / proj / "screens"
+            sdir.mkdir(parents=True, exist_ok=True)
+            (sdir / "index.html").write_text(_page(
+                f"Screens — {proj} — lookout", "screens", sp.build(vault_dir, proj, sdir, targets_yaml), "",
+                "../../style.css", "../../index.html",
+                *_shell("screens", "../../", config, vault_dir, proj, sections)), encoding="utf-8")
+    except Exception as exc:  # a broken capture must not cost the site
+        print(f"render_site: screens page skipped: {exc}", file=sys.stderr)
 
     try:
         mv = __import__("map_view")
