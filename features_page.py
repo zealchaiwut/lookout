@@ -160,8 +160,15 @@ def duplicates(feats: list, vault=None, project=None) -> dict:
     return {k: v["into"] for k, v in hints(feats, vault, project).items()}
 
 
+def _route_key(route):
+    r = re.sub(r"\.[a-z0-9]+$", "", str(route).strip("/"))
+    return re.sub(r"[^a-z0-9]+", "-", r.lower()).strip("-")
+
+
 def screen_capture(vault, project, screen):
-    """Path (relative to vault) of the latest desktop capture of a screen, or None (S7 writes these)."""
+    """Path (relative to vault) of the latest desktop capture of a screen, or None.
+
+    Matches desktop/<slug>.png and, for captures written by capture.py, the route in screens.json."""
     root = Path(vault) / "projects" / project / "screens"
     if not root.is_dir():
         return None
@@ -170,6 +177,15 @@ def screen_capture(vault, project, screen):
         for cand in (d / "desktop" / f"{slug}.png", d / f"{slug}.png"):
             if cand.is_file():
                 return cand.relative_to(vault).as_posix()
+        try:
+            entries = json.loads((d / "screens.json").read_text())
+        except (OSError, ValueError):
+            continue
+        for e in entries if isinstance(entries, list) else []:
+            k = _route_key(e.get("route", ""))
+            if e.get("viewport") == "desktop" and e.get("screen") and (d / e["screen"]).is_file() \
+                    and slug in (k, k.rsplit("-", 1)[-1]):
+                return (d / e["screen"]).relative_to(vault).as_posix()
     return None
 
 

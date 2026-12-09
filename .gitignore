@@ -10,3 +10,4 @@ vault/.llm-cache/
 codedb.snapshot
 logs/
 site/
+vault/.auth/

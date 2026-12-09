@@ -33,6 +33,7 @@ button.chip { background: transparent; font: inherit; cursor: pointer; color: va
 .dx-card:target { outline: 3px solid var(--accent, #bf4520); outline-offset: 2px; }
 .dx-card .dx-reason { font-size: .85rem; color: var(--text); }
 .dx-card form { margin: .4rem 0 0; }
+.dx-shot { float: right; width: 160px; margin: 0 0 .6rem 1rem; border: 1px solid var(--border); border-radius: 8px; }
 .dx-thumb svg { max-width: 100%; height: 90px; }
 """
 
@@ -190,8 +191,11 @@ def build(vault, project, targets_yaml=None, only=None):
                 pages[fname] = (f"{view} — {name}", sd.render_screen_html(built, runtimes))
             cards.append(_card("Screen", view, _view_summary(g), fname, g))
         title = Path(name).stem.replace("-", " ").title()
+        shot = fp.screen_capture(vault, project, name)
+        shot_html = (f'<img class="dx-shot" src="../../{ESC(shot)}" alt="Screenshot of the {ESC(title)} screen" '
+                     f'loading="lazy">' if shot else "")
         screen_secs.append(f'<section class="dx-section" data-kind="screen" aria-labelledby="dx-{_slug(name)}">'
-                           f'<h2 id="dx-{_slug(name)}">{ESC(title)}</h2><div class="dx-grid">'
+                           f'<h2 id="dx-{_slug(name)}">{ESC(title)}</h2>{shot_html}<div class="dx-grid">'
                            + "".join(cards) + "</div></section>")
 
     try:

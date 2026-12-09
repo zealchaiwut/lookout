@@ -5,6 +5,13 @@ sprint finishes. Dated per-sprint files live under [docs/changelog/](docs/change
 
 ## Unreleased
 
+- Screenshots (sprint-32): `capture.py` shoots a target's routes at desktop and
+  phone sizes (#184) with a token or saved-session UAT login, `bin/lookout login
+  <project>` (#185) and before/after change detection (#186); `screens_page.py`
+  adds the Screens page (#187); latest shots appear on the other pages and in
+  Start here (#188). Needs `requirements-capture.txt`. Changelog:
+  [docs/changelog/sprint-32.md](docs/changelog/sprint-32.md).
+
 - Wiki layout and open questions (sprint-31): `wiki_page.py` rebuilt to the
   `Wiki.dc.html` layout (#182); open questions can be answered from the wiki page
   via `POST /questions/<project>/answer`, which records a decision and marks the
