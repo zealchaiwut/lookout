@@ -5,6 +5,11 @@ sprint finishes. Dated per-sprint files live under [docs/changelog/](docs/change
 
 ## Unreleased
 
+- Wiki layout and open questions (sprint-31): `wiki_page.py` rebuilt to the
+  `Wiki.dc.html` layout (#182); open questions can be answered from the wiki page
+  via `POST /questions/<project>/answer`, which records a decision and marks the
+  question answered (#183). Changelog: [docs/changelog/sprint-31.md](docs/changelog/sprint-31.md).
+
 - Diagrams section (sprint-29): `diagrams_index.py` adds a Diagrams index page
   with filter chips; missing diagrams show as a card with a localhost-only
   "build one" action (`POST /build/diagram/...`); `system_diagram.py` draws a

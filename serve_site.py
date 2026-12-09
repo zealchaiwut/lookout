@@ -263,6 +263,38 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Location", self._back(target))
         self.end_headers()
 
+    def _question(self, path: str) -> None:
+        """POST /questions/<target>/answer feature= question= answer= [supersedes=] (localhost only)."""
+        import decision_candidates as dc  # noqa: PLC0415
+
+        parts = path.split("/")
+        if len(parts) != 4 or parts[3] != "answer":
+            self._send(404, b"not found")
+            return
+        target = parts[2]
+        if target not in self.valid_targets:
+            self._send(404, b"unknown target")
+            return
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            n = 0
+        form = parse_qs(self.rfile.read(min(n, 65536)).decode("utf-8", "replace"))
+        one = lambda k: (form.get(k) or [""])[0]  # noqa: E731
+        try:
+            dc.answer_question(self.vault_dir, target, one("feature"), one("question"),
+                               one("answer"), one("supersedes"))
+        except dc.CandidateError as exc:
+            self._send(exc.code, str(exc).encode("utf-8"), "text/plain; charset=utf-8")
+            return
+        except Exception as exc:
+            self._send(500, f"answer failed: {exc}".encode("utf-8"), "text/plain; charset=utf-8")
+            return
+        self._regen_features()
+        self.send_response(303)
+        self.send_header("Location", self._back(target))
+        self.end_headers()
+
     def _finding(self, path: str) -> None:
         """POST /findings/<project>/<id>/<confirm|dismiss> or /findings/<project>/export (localhost only)."""
         import findings  # noqa: PLC0415
@@ -379,6 +411,9 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if path.startswith("/findings/"):
             self._finding(path)
+            return
+        if path.startswith("/questions/"):
+            self._question(path)
             return
         target = None
         if path == "/resync":
