@@ -1,7 +1,8 @@
 """nightly_stages.py — deterministic explorer stages for `lookout --all` (#136).
 
 Per target, in order: code_index, catalog_seed, history, wiki_sections,
-diagrams, map. None of them call an LLM, so a default nightly run spends zero
+diagrams, map, capture (screenshots; needs a token or saved
+session, else recorded as `skipped: needs login`). None of them call an LLM, so a default nightly run spends zero
 tokens. LLM stages (catalog_naming) run only when a positive budget is passed
 (`lookout --all --llm-budget N`); the default is 0 (off).
 
@@ -13,7 +14,7 @@ import traceback
 from pathlib import Path
 
 DETERMINISTIC_STAGES = ("code_index", "catalog_seed", "history",
-                        "wiki_sections", "diagrams", "map")
+                        "wiki_sections", "diagrams", "map", "capture")
 LLM_STAGES = ("catalog_naming",)
 OK, SKIPPED, ERROR = "ok", "skipped", "error"
 
@@ -88,6 +89,27 @@ def _stage_map(ctx):
     return (OK, p.name) if p else (SKIPPED, "no feature graphs")
 
 
+def _stage_capture(ctx):
+    """Screenshot every uat route. No window, no LLM: needs a token or saved session."""
+    import capture
+    try:
+        data, cfg = capture._load_cfg(ctx["target"], ctx["targets_yaml"])
+        uat = capture.check_allowed(data, cfg)
+        if capture._login_cfg(uat) and capture.signin_state(
+                ctx["target"], ctx["targets_yaml"])["state"] == "needs_login":
+            return SKIPPED, "skipped: needs login"
+    except capture.CaptureRefused:
+        return SKIPPED, "skipped: no uat block"
+    _, entries = capture.capture(ctx["target"], vault=ctx["vault"],
+                                 targets_yaml=ctx["targets_yaml"])
+    bad = [e for e in entries if e["status"] != "captured"]
+    expired = [e for e in bad if e["status"] in ("needs_login", "session_expired")]
+    if expired:
+        return SKIPPED, ("skipped: needs login" if expired[0]["status"] == "needs_login"
+                         else "skipped: session expired")
+    return OK, f"{len(entries) - len(bad)} captured, {len(bad)} not captured"
+
+
 def _stage_catalog_naming(ctx):
     import catalog_naming
     res = catalog_naming.name_target(ctx["vault"], ctx["target"], cap=ctx["budget"])
@@ -97,7 +119,7 @@ def _stage_catalog_naming(ctx):
 _FUNCS = {
     "code_index": _stage_code_index, "catalog_seed": _stage_catalog_seed,
     "history": _stage_history, "wiki_sections": _stage_wiki_sections,
-    "diagrams": _stage_diagrams, "map": _stage_map,
+    "diagrams": _stage_diagrams, "map": _stage_map, "capture": _stage_capture,
     "catalog_naming": _stage_catalog_naming,
 }
 
