@@ -82,7 +82,7 @@ def _load_targets() -> list[str]:
         return []
 
 
-def _run_resync(target: str | None, out_dir: Path) -> None:
+def _run_resync(target: str | None, out_dir: Path, do_capture: bool = False) -> None:
     with _job_lock:
         _job["running"] = True
         _job["error"] = None
@@ -108,6 +108,14 @@ def _run_resync(target: str | None, out_dir: Path) -> None:
             chunks.append(proc.stderr)
         if proc.returncode != 0:
             raise RuntimeError(f"lookout exited {proc.returncode}")
+
+        if do_capture and target:
+            cap = [sys.executable, str(REPO_ROOT / "capture.py"), target]
+            chunks.append("\n$ " + " ".join(cap) + "\n")
+            proc3 = subprocess.run(cap, cwd=REPO_ROOT, capture_output=True, text=True)
+            chunks.append(proc3.stdout or "")
+            if proc3.stderr:
+                chunks.append(proc3.stderr)  # a failed capture is reported but does not stop the rebuild
 
         render = [sys.executable, str(REPO_ROOT / "render_site.py"), "--out", str(out_dir)]
         chunks.append("\n$ " + " ".join(render) + "\n")
@@ -442,9 +450,11 @@ class Handler(SimpleHTTPRequestHandler):
             self.end_headers()
             return
 
+        n = int(self.headers.get("Content-Length") or 0)
+        form = parse_qs(self.rfile.read(min(n, 65536)).decode("utf-8", "replace")) if n else {}
         thread = threading.Thread(
             target=_run_resync,
-            args=(target, self.out_dir),
+            args=(target, self.out_dir, "1" in form.get("capture", [])),
             daemon=True,
         )
         thread.start()
