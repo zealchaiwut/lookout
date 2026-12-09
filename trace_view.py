@@ -527,9 +527,18 @@ def _panel_html(tg: dict, g: dict, ctx: dict, extra: dict) -> str:
                 ("Writes" if n["runtime"] != "table" else "Written by", lst(writes or writers)),
                 ("Related settings", ", ".join(esc(x) for x in settings) or "—"),
                 ("Findings", str(len(fnd))), ("History", f"{hist} change(s)")]
+        shot = ""
+        if n["runtime"] == "screen" and ctx.get("vault") is not None:
+            try:
+                import features_page
+                sp = features_page.screen_capture(ctx["vault"], ctx["project"], orig.get("file") or n["title"])
+            except Exception:
+                sp = None
+            if sp:
+                shot = f'<img class="tp-shot" src="../{esc(sp)}" alt="Screenshot of {esc(n["title"])}" loading="lazy">'
         out.append(f'<div class="tp-panel" data-panel-node="{esc(i)}"{"" if n.get("focal") or (i == tg["_default"]) else " hidden"}>'
                    f'<div class="tp-kicker">{esc(kind)}</div><b>{esc(n["title"])}</b>'
-                   f'<p>{esc(n["summary"])}</p><dl>'
+                   f'{shot}<p>{esc(n["summary"])}</p><dl>'
                    + "".join(f"<dt>{k}</dt><dd>{v}</dd>" for k, v in rows)
                    + f'</dl><div class="tp-links">{btn}</div></div>')
     return f'<aside class="tp" aria-label="Selected box">{"".join(out)}</aside>'

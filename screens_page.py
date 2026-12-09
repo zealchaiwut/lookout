@@ -157,6 +157,38 @@ def _setup_steps(project, uat):
             + "".join(f"<li>{s}</li>" for s in steps) + "</ol></section>")
 
 
+def publish(vault, project, out_site):
+    """Copy the latest capture's PNGs to <out_site>/projects/<project>/screens/<stamp>/ so every
+    board can link to them. Quietly does nothing when there is no capture."""
+    cap = latest_capture(vault, project)
+    if not cap:
+        return 0
+    stamp, cdir, _ = cap
+    n = 0
+    for f in cdir.rglob("*.png"):
+        dest = Path(out_site) / "projects" / project / "screens" / stamp / f.relative_to(cdir)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(f, dest)
+        n += 1
+    return n
+
+
+def changed_screens(vault, project):
+    """[(route, vault-relative desktop shot or None)] for routes flagged changed in the latest capture."""
+    cap = latest_capture(vault, project)
+    if not cap:
+        return []
+    stamp, cdir, entries = cap
+    out = {}
+    for e in entries:
+        if e.get("changed") and e.get("route") not in out:
+            out[e["route"]] = None
+    for e in entries:
+        if e.get("route") in out and e.get("viewport") == "desktop" and e.get("screen"):
+            out[e["route"]] = (cdir / e["screen"]).relative_to(Path(vault)).as_posix()
+    return list(out.items())
+
+
 def build(vault, project, out_dir, targets_yaml=None) -> str:
     """Body HTML for <project>/screens/index.html; copies the PNGs it shows to <out_dir>/img/."""
     out_dir = Path(out_dir)

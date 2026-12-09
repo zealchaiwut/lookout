@@ -158,15 +158,35 @@ def next_actions(vault_dir: Path, project: str) -> list[dict]:
     return acts[:4]
 
 
+def _screens_changed(vault_dir: Path, project: str) -> str:
+    """Start here card body for screens that changed in the latest capture (with a thumbnail)."""
+    try:
+        import screens_page
+        ch = screens_page.changed_screens(vault_dir, project)
+    except Exception:
+        return ""
+    if not ch:
+        return ""
+    shot = next((s for _, s in ch if s), None)
+    img = (f'<img class="ph-shot" src="../{html.escape(shot)}" alt="Screenshot of {html.escape(ch[0][0])}" '
+           f'loading="lazy">' if shot else "")
+    n = len(ch)
+    return (f'<li class="ph-card ph-screens"><a href="screens/index.html">{img}'
+            f'<span class="ph-text">{n} screen{"s" * (n != 1)} changed since the last capture</span></a></li>')
+
+
 def render_start_here(vault_dir: Path, project: str) -> str:
     acts = next_actions(vault_dir, project)
+    extra = _screens_changed(vault_dir, project)
+    if not acts and extra:
+        return f'<section class="ph-start"><h2>Start here</h2><ol class="ph-cards">{extra}</ol></section>'
     if not acts:
         return '<p class="ph-clear">All clear — nothing is waiting on you.</p>'
     cards = "".join(
         f'<li class="ph-card{" accent" if i == 0 else ""}"><a href="{html.escape(a["href"])}">'
         f'<span class="ph-num">{i + 1}</span><span class="ph-text">{html.escape(a["text"])}</span></a></li>'
         for i, a in enumerate(acts))
-    return f'<section class="ph-start"><h2>Start here</h2><ol class="ph-cards">{cards}</ol></section>'
+    return f'<section class="ph-start"><h2>Start here</h2><ol class="ph-cards">{cards}{extra}</ol></section>'
 
 
 _KIND_ORDER = ("browser", "web", "database", "worker")
@@ -501,6 +521,7 @@ def render_body(vault_dir: Path, project: str, situation_href: str | None = None
 
 
 CSS = """\
+.ph-shot { width: 100%; max-width: 220px; border: 1px solid var(--rule); border-radius: 6px; display: block; }
 .project-home { display: flex; flex-direction: column; gap: 12px; }
 .project-home .ph-label { font: 500 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2, var(--ink)); }
 .project-home h1 { margin: 0; }

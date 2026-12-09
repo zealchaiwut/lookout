@@ -2574,6 +2574,12 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
         print(f"render_site: diagrams index skipped: {exc}", file=sys.stderr)
 
     try:
+        for proj in config.get("targets", []) or sorted(tree["projects"]):
+            _screens_page().publish(vault_dir, proj, out_dir)
+    except Exception as exc:  # screenshots are optional
+        print(f"render_site: screenshot copy skipped: {exc}", file=sys.stderr)
+
+    try:
         sp = _screens_page()
         for proj in config.get("targets", []) or sorted(tree["projects"]):
             if not sp.has_content(vault_dir, proj, targets_yaml):
