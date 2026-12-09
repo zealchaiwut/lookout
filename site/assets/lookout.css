@@ -183,3 +183,7 @@
 .finding-links { margin: 4px 0 0; }
 .findings-foot { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; color: var(--muted); font-size: 14px; }
 .findings-export { margin-left: auto; }
+.mp-box .mp-shot { display: none; }
+.mp-box:hover, .mp-box:focus { overflow: visible; z-index: 5; }
+.mp-box:hover .mp-shot, .mp-box:focus .mp-shot { display: block; position: absolute; top: 100%; left: 0; width: 240px; border: 1px solid var(--rule-solid); border-radius: 8px; background: var(--paper); box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+.tp-shot { width: 100%; border: 1px solid var(--rule-solid); border-radius: 8px; }
