@@ -1,0 +1,257 @@
+"""resync.py — the Resync run behind the panel (#189).
+
+A run is a fixed list of steps. Each step runs per project; a step that fails is
+marked and recorded in the project's latest snapshot manifest (so the project
+home "Data sources" panel can explain it) and the remaining steps still run.
+Only one run can be active at a time.
+"""
+import datetime as dt
+import json
+import subprocess
+import threading
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).parent
+
+STEPS = (
+    ("pull", "Pull latest code"),
+    ("code_index", "Read the code index"),
+    ("features", "Features and graphs"),
+    ("capture", "Capture screens from UAT"),
+    ("diagrams", "Diagrams"),
+    ("wiki", "Wiki and findings"),
+    ("build", "Build the site"),
+)
+PENDING, RUNNING, DONE, SKIPPED, FAILED, NEEDS_LOGIN = (
+    "pending", "running", "done", "skipped", "failed", "needs_login")
+LOGIN_FIX = "UAT session expired: Log in to UAT, or set LOOKOUT_UAT_TOKEN."
+MINUTES_PER_PROJECT = 2
+
+_lock = threading.Lock()
+_state: dict = {"running": False, "started": False}
+
+
+def estimate(n_projects: int) -> str:
+    return f"about {MINUTES_PER_PROJECT * max(1, n_projects)} min"
+
+
+def _fresh(projects, options):
+    return {"running": True, "started": True, "finished": False, "projects": list(projects),
+            "options": dict(options), "error": None,
+            "steps": [{"key": k, "label": l, "state": PENDING, "note": ""} for k, l in STEPS]}
+
+
+def status() -> dict:
+    with _lock:
+        return json.loads(json.dumps(_state))
+
+
+def reset() -> None:
+    with _lock:
+        _state.clear()
+        _state.update(running=False, started=False)
+
+
+def begin(projects, options) -> bool:
+    """Atomically claim the single run slot. False when a run is already active."""
+    with _lock:
+        if _state.get("running"):
+            return False
+        _state.clear()
+        _state.update(_fresh(projects, options))
+        return True
+
+
+def _set(key, state, note=""):
+    with _lock:
+        for s in _state["steps"]:
+            if s["key"] == key:
+                s["state"], s["note"] = state, note
+
+
+def _note(key, note):
+    with _lock:
+        for s in _state["steps"]:
+            if s["key"] == key:
+                s["note"] = note
+
+
+def record_failure(vault: Path, project: str, key: str, error: str | None, fix: str = "") -> None:
+    """Write (or clear, when error is None) a step failure in the latest snapshot manifest."""
+    raw = Path(vault) / "projects" / project / "raw"
+    snaps = sorted(d for d in raw.iterdir() if d.is_dir()) if raw.is_dir() else []
+    if not snaps:
+        return
+    mf = snaps[-1] / "manifest.json"
+    try:
+        data = json.loads(mf.read_text(encoding="utf-8")) if mf.is_file() else {}
+    except ValueError:
+        data = {}
+    if not isinstance(data, dict):
+        return
+    rs = data.get("resync") if isinstance(data.get("resync"), dict) else {}
+    if error is None:
+        rs.pop(key, None)
+    else:
+        rs[key] = {"status": "failed", "error": error, "fix": fix,
+                   "at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+    data["resync"] = rs
+    mf.write_text(json.dumps(data, indent=2), encoding="utf-8")
+
+
+def run(projects, options, vault, out_dir, targets_yaml=None, runners=None, claimed=False) -> dict:
+    """Run every step for `projects`. `runners` maps step key -> fn(ctx) -> (state, note)
+    and overrides the defaults (tests inject fakes). Returns the final status."""
+    if not claimed and not begin(projects, options):
+        return status()
+    ctx_base = {"vault": Path(vault), "out_dir": Path(out_dir), "targets_yaml": targets_yaml,
+                "options": options, "progress": None}
+    fns = dict(_default_runners())
+    fns.update(runners or {})
+    try:
+        for key, _label in STEPS:
+            _set(key, RUNNING)
+            notes, states = [], []
+            for p in projects:
+                ctx = dict(ctx_base, project=p, projects=list(projects),
+                           progress=lambda done, total, k=key: _note(k, f"{done} of {total} shots"))
+                try:
+                    state, note = fns[key](ctx)
+                except Exception as exc:
+                    state, note = FAILED, f"{type(exc).__name__}: {exc}"
+                states.append(state)
+                if note:
+                    notes.append(note if len(projects) == 1 else f"{p}: {note}")
+                if state in (FAILED, NEEDS_LOGIN):
+                    fix = LOGIN_FIX if state == NEEDS_LOGIN else ""
+                    try:
+                        record_failure(ctx["vault"], p, key, LOGIN_FIX if state == NEEDS_LOGIN else note, fix)
+                    except Exception:
+                        pass
+                elif state == DONE:
+                    try:
+                        record_failure(ctx["vault"], p, key, None)
+                    except Exception:
+                        pass
+            final = (NEEDS_LOGIN if NEEDS_LOGIN in states else FAILED if FAILED in states
+                     else SKIPPED if all(s == SKIPPED for s in states) else DONE)
+            _set(key, final, "; ".join(notes))
+    finally:
+        with _lock:
+            _state["running"] = False
+            _state["finished"] = True
+    return status()
+
+
+# ---- default step implementations -------------------------------------------------
+
+def _repo(ctx):
+    import derive
+    ty = Path(ctx["targets_yaml"]) if ctx.get("targets_yaml") else derive.TARGETS_YAML
+    repo = derive._target_local_path(ctx["project"], ty)
+    return ty, (repo if repo is not None and repo.is_dir() else None)
+
+
+def _stage(name):
+    def fn(ctx):
+        import nightly_stages as ns
+        ty, repo = _repo(ctx)
+        c = {"target": ctx["project"], "vault": ctx["vault"], "repo": repo, "targets_yaml": ty,
+             "budget": 0}
+        status_, detail = ns._FUNCS[name](c)
+        return (SKIPPED if status_ == ns.SKIPPED else DONE), detail
+    return fn
+
+
+def _pull(ctx):
+    _, repo = _repo(ctx)
+    if repo is None or not (repo / ".git").exists():
+        return SKIPPED, "no local checkout"
+    p = subprocess.run(["git", "pull", "--ff-only"], cwd=repo, capture_output=True, text=True, timeout=120)
+    if p.returncode != 0:
+        return FAILED, (p.stderr or p.stdout).strip()[:200]
+    return DONE, (p.stdout.strip().splitlines() or ["up to date"])[-1][:80]
+
+
+def _features(ctx):
+    state, note = _stage("catalog_seed")(ctx)
+    if ctx["options"].get("llm"):
+        import nightly_stages as ns
+        ty, repo = _repo(ctx)
+        ns._FUNCS["catalog_naming"]({"target": ctx["project"], "vault": ctx["vault"], "repo": repo,
+                                     "targets_yaml": ty, "budget": 20})
+        note += ", LLM naming"
+    s2, n2 = _stage("map")(ctx)
+    return state, f"{note}; {n2}"
+
+
+def _capture(ctx):
+    import capture
+    if not ctx["options"].get("capture"):
+        return SKIPPED, "off"
+    ty = Path(ctx["targets_yaml"]) if ctx.get("targets_yaml") else capture.REPO_ROOT / "targets.yaml"
+    try:
+        out, entries = capture.capture(ctx["project"], ctx["vault"], ty, progress=ctx["progress"],
+                                       viewports=("desktop",) if not ctx["options"].get("phone", True) else None)
+    except capture.CaptureRefused as exc:
+        return SKIPPED, str(exc)[:100]
+    bad = [e for e in entries if e["status"] in ("needs_login", "session_expired")]
+    if bad:
+        return NEEDS_LOGIN, "needs login"
+    shots = [e for e in entries if e["status"] == "captured"]
+    changed = sum(1 for e in shots if e.get("changed"))
+    return DONE, f"{len(shots)} shots, {changed} changed"
+
+
+def _wiki(ctx):
+    a, na = _stage("history")(ctx)
+    b, nb = _stage("wiki_sections")(ctx)
+    return (DONE if DONE in (a, b) else SKIPPED), f"{na}; {nb}"
+
+
+def _build(ctx):
+    import render_site
+    n = render_site.generate_site(ctx["vault"], ctx["out_dir"], ctx.get("targets_yaml"))
+    return DONE, f"{n} pages"
+
+
+def _default_runners():
+    return {"pull": _pull, "code_index": _stage("code_index"), "features": _features,
+            "capture": _capture, "diagrams": _stage("diagrams"), "wiki": _wiki, "build": _build}
+
+
+# ---- no-JS status page ------------------------------------------------------------
+
+_MARK = {DONE: "✓", RUNNING: "•", FAILED: "!", NEEDS_LOGIN: "!", SKIPPED: "–", PENDING: "·"}
+
+
+def render_steps(st: dict) -> str:
+    import html
+    lis = []
+    for s in st["steps"]:
+        note = s["note"] or {"pending": "", "running": "running", "done": "done",
+                              "needs_login": "needs login", "failed": "failed", "skipped": "skipped"}[s["state"]]
+        lis.append(f'<li class="rs-step rs-{s["state"]}"><span class="rs-mark" aria-hidden="true">'
+                   f'{_MARK[s["state"]]}</span><span class="rs-label">{html.escape(s["label"])}</span>'
+                   f'<span class="rs-note">{html.escape(note)}</span></li>')
+    return f'<ol class="rs-steps">{"".join(lis)}</ol>'
+
+
+def render_status_page(st: dict, next_href: str = "/") -> bytes:
+    import html
+    running = st.get("running") or not st.get("started")
+    refresh = '<meta http-equiv="refresh" content="2">' if running else ""
+    head = "Resyncing…" if running else "Resync finished"
+    login = ""
+    if any(s["state"] == NEEDS_LOGIN for s in st.get("steps", [])):
+        login = "".join(f'<form method="post" action="/login/{html.escape(p)}"><button type="submit">'
+                        f'Log in to UAT ({html.escape(p)})</button></form>' for p in st["projects"])
+        login = f'<p>{html.escape(LOGIN_FIX)}</p>{login}'
+    back = "" if running else f'<p><a href="{html.escape(next_href)}">Back to the docs</a></p>'
+    steps = render_steps(st) if st.get("started") else "<p>No resync has run.</p>"
+    return f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8">{refresh}<title>{head}</title>
+<style>body{{font-family:-apple-system,sans-serif;margin:2rem;color:#222}}
+.rs-steps{{list-style:none;padding:0;max-width:34rem}}.rs-step{{display:flex;gap:12px;padding:8px 0;border-bottom:1px solid #eee}}
+.rs-label{{flex:1}}.rs-note{{font:12px monospace;color:#555}}.rs-failed,.rs-needs_login{{color:#bf4520}}</style>
+</head><body><h1>{head}</h1>{steps}{login}{back}</body></html>""".encode("utf-8")
