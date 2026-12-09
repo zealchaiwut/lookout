@@ -534,6 +534,57 @@ document.querySelectorAll('section.fp').forEach(function(sec){
   apply();
 })();
 
+/* Resync panel: start in place, poll /resync/status, reload the site when the run finishes. */
+(function () {
+  var send = window.fetch.bind(window);
+  var NOTE = { running: "running", done: "done", failed: "failed", needs_login: "needs login", skipped: "skipped" };
+  document.querySelectorAll(".rs-form").forEach(function (form) {
+    var timer = null;
+    var start = form.querySelector("[data-start]");
+    function paint(st) {
+      (st.steps || []).forEach(function (s) {
+        var li = form.querySelector('[data-step="' + s.key + '"]');
+        if (!li) return;
+        li.className = "rs-step rs-" + s.state;
+        li.querySelector(".rs-note").textContent = s.note || NOTE[s.state] || "";
+      });
+      var any = Object.keys(st.signin || {})[0];
+      var lab = form.querySelector("[data-signin-label]");
+      if (any && lab) lab.textContent = st.signin[any].label;
+    }
+    function poll() {
+      send("/resync/status", { headers: { Accept: "application/json" } })
+        .then(function (r) { return r.json(); })
+        .then(function (st) {
+          paint(st);
+          if (st.running) return;
+          clearInterval(timer);
+          if (start) { start.disabled = false; start.textContent = "Run again"; }
+          var failed = (st.steps || []).some(function (s) { return s.state === "failed" || s.state === "needs_login"; });
+          if (!failed) location.assign(location.href);
+        })
+        .catch(function () {});
+    }
+    form.addEventListener("submit", function (e) {
+      var btn = e.submitter;
+      var isLogin = btn && btn.hasAttribute("data-login");
+      e.preventDefault();
+      var body = new URLSearchParams(new FormData(form)).toString();
+      var url = isLogin ? btn.getAttribute("formaction") : form.getAttribute("action");
+      send(url, { method: "POST", body: body, headers: { Accept: "application/json",
+        "Content-Type": "application/x-www-form-urlencoded" } }).then(function () {
+        if (isLogin) return;
+        if (start) { start.disabled = true; start.textContent = "Running…"; }
+        clearInterval(timer);
+        timer = setInterval(poll, 1000);
+        poll();
+      });
+    });
+    send("/resync/status", { headers: { Accept: "application/json" } }).then(function (r) { return r.json(); })
+      .then(function (st) { if (st.running) { timer = setInterval(poll, 1000); paint(st); } }).catch(function () {});
+  });
+})();
+
 /* Screens page (#187): Desktop/Phone switch and filters toggle visibility only; no reload. */
 (function () {
   var root = document.querySelector("[data-sc]");

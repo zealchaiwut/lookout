@@ -368,6 +368,23 @@ def _latest_snap(vault_dir: Path, project: str) -> Path | None:
     return snaps[0] if snaps else None
 
 
+_RESYNC_KEYS = {"code_index": "code_index"}
+
+
+def _resync_failure(snap, key):
+    """(cause, fix) when the last Resync recorded a failed step for this source, else None."""
+    if not snap or key not in _RESYNC_KEYS:
+        return None
+    try:
+        rs = json.loads(_read(snap / "manifest.json")).get("resync") or {}
+    except ValueError:
+        return None
+    f = rs.get(_RESYNC_KEYS[key]) if isinstance(rs, dict) else None
+    if isinstance(f, dict) and f.get("status") == "failed":
+        return str(f.get("error") or "A Resync step failed."), str(f.get("fix") or "Resync again.")
+    return None
+
+
 def data_sources(vault_dir: Path, project: str) -> list[dict]:
     """One entry per expected source: {key, label, ok, cause, fix}."""
     snap = _latest_snap(vault_dir, project)
@@ -408,6 +425,9 @@ def data_sources(vault_dir: Path, project: str) -> list[dict]:
             if key == "brief" and not ok and snap and (snap / "brief.json").is_file() and v is None:
                 ok = True
         cause, fix = _SRC_FIX[key]
+        rsync = _resync_failure(snap, key)
+        if rsync:
+            ok, cause, fix = False, rsync[0], rsync[1]
         if key == "spec" and err:
             cause, fix = err, "Add the missing file, or link to create it."
         elif key in ("commander", "sprints_history") and err and "timed out" not in err.lower() \
@@ -415,6 +435,17 @@ def data_sources(vault_dir: Path, project: str) -> list[dict]:
             cause = f"Commander returned an error: {err[:80]}"
         out.append({"key": key, "label": label, "ok": ok, "cause": "" if ok else cause,
                     "fix": "" if ok else fix})
+    try:
+        rs = json.loads(_read(snap / "manifest.json")).get("resync") or {} if snap else {}
+    except ValueError:
+        rs = {}
+    labels = {"pull": "Pull latest code", "features": "Features and graphs", "capture": "Screen capture",
+              "diagrams": "Diagrams", "wiki": "Wiki and findings", "build": "Site build"}
+    for key, f in (rs.items() if isinstance(rs, dict) else []):
+        if key in labels and isinstance(f, dict) and f.get("status") == "failed":
+            out.append({"key": key, "label": labels[key], "ok": False,
+                        "cause": str(f.get("error") or "This Resync step failed."),
+                        "fix": str(f.get("fix") or "Resync again.")})
     return out
 
 

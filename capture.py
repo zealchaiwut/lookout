@@ -355,7 +355,7 @@ def playwright_shooter(url: str, width: int, height: int, auth=None) -> bytes:
 
 
 def capture(target, vault=None, targets_yaml=None, shooter=None, index=None, now=None,
-            env=None, poster=None, repo_root=None):
+            env=None, poster=None, repo_root=None, progress=None, viewports=None):
     vault = Path(vault or REPO_ROOT / "vault")
     data, cfg = _load_cfg(target, targets_yaml or REPO_ROOT / "targets.yaml")
     uat = check_allowed(data, cfg)
@@ -382,9 +382,12 @@ def capture(target, vault=None, targets_yaml=None, shooter=None, index=None, now
     halt = None  # (status, reason) once the run cannot continue signed in
     if auth and auth["state"] == "needs_login":
         halt = ("needs_login", "no test token and no saved session; run: lookout login " + target)
-    for route in resolve_routes(uat, index):
+    routes = resolve_routes(uat, index)
+    vps = {k: v for k, v in VIEWPORTS.items() if not viewports or k in viewports}
+    total = len(routes) * len(vps)
+    for route in routes:
         path, missing = fill_params(route, uat.get("samples"))
-        for vp, (w, h) in VIEWPORTS.items():
+        for vp, (w, h) in vps.items():
             e = {"route": route, "screen": None, "viewport": vp,
                  "status": "captured", "reason": None, "size": None, "sha256": None}
             if sign_in:
@@ -417,6 +420,8 @@ def capture(target, vault=None, targets_yaml=None, shooter=None, index=None, now
                 except Exception as exc:  # one bad route must not abort the run
                     e.update(status="not captured", reason=f"{type(exc).__name__}: {exc}")
             entries.append(e)
+            if progress:
+                progress(len(entries), total)
     out.mkdir(parents=True, exist_ok=True)
     (out / "screens.json").write_text(json.dumps(entries, indent=2))
     prune_captures(screens_dir)
