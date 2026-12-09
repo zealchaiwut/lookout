@@ -312,7 +312,7 @@ def _columns(f, labels, zones):
     return [(k, cols[k]) for k in order]
 
 
-def _diagram(f, labels, zones, code_href, trace_href):
+def _diagram(f, labels, zones, code_href, trace_href, shot_for=lambda n: ""):
     esc, slug = escape, f["slug"]
     cols = _columns(f, labels, zones)
     h = HEAD_H + max(len(ids) for _, ids in cols) * ROW_STEP
@@ -336,7 +336,8 @@ def _diagram(f, labels, zones, code_href, trace_href):
             f'data-kind="{esc(n["kind"])}" data-name="{esc(n["title"])}" '
             f'data-desc="{esc(_first_sentence(n.get("summary")))}" data-code="{esc(code_href(n))}" '
             f'style="left:{x}px;top:{y}px;width:{BOX_W}px;height:{BOX_H}px">'
-            f'<span class="mp-kind">{esc(n["kind"])}</span><span class="mp-name">{esc(n["title"])}</span></a>')
+            f'<span class="mp-kind">{esc(n["kind"])}</span><span class="mp-name">{esc(n["title"])}</span>'
+            f'{shot_for(n)}</a>')
     edges = []
     for k, e in enumerate(f["edges"]):
         (c1, x1, y1), (c2, x2, y2) = pos[e["from"]], pos[e["to"]]
@@ -405,6 +406,17 @@ def render_map_page(project: str, graphs: dict, vault=None, targets_yaml=None) -
                  for s in groups[a]]
         side.append("</div>")
     side.append("</nav>")
+    def shot_for(n):
+        """Hover/focus preview of the screen a Screen box stands for; empty when never captured."""
+        if n.get("kind") != "Screen" or vault is None:
+            return ""
+        try:
+            import features_page
+            shot = features_page.screen_capture(vault, project, n.get("file") or n.get("title") or "")
+        except Exception:
+            shot = None
+        return (f'<img class="mp-shot" src="../{esc(shot)}" alt="Screenshot of {esc(n["title"])}" loading="lazy">'
+                if shot else "")
     main = []
     for s, f in feats.items():
         def code_href(n):
@@ -418,7 +430,7 @@ def render_map_page(project: str, graphs: dict, vault=None, targets_yaml=None) -
             if vault is not None and (Path(vault) / "projects" / project / sub / f"{s}.md").is_file():
                 wiki = f"../notes/projects/{project}/{sub}/{s}.html"
                 break
-        diagram, focal = _diagram(f, labels, zones, code_href, trace_href)
+        diagram, focal = _diagram(f, labels, zones, code_href, trace_href, shot_for)
         chips = [f'<a class="mp-chip" href="#feature-{esc(o)}">{esc(n["title"])} → {esc(feats[o]["title"])}</a>'
                  for n in f["nodes"].values() for o in sorted(shared[_share_key(n)] - {s})]
         also = "".join(chips) or '<span class="mp-muted">No box here is used by another feature.</span>'

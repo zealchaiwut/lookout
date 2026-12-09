@@ -1,0 +1,297 @@
+"""screens_page.py — the Screens page (#187), site/<project>/screens/index.html.
+
+Design: docs/design/ui-v2/Screens.dc.html. Reads the newest capture under
+vault/projects/<project>/screens/<stamp>/screens.json (written by capture.py)
+and renders header chips, a Desktop/Phone switch (both grids are in the page;
+lookout.js only toggles which is visible, so there is no reload), filters,
+shot cards, not-captured cards with reason and fix, a before/after section for
+changed routes, and the "How capture works" box. With no captures the page
+shows setup steps instead of an empty grid.
+"""
+import datetime as dt
+import html
+import json
+import shutil
+from pathlib import Path
+
+import capture
+
+ESC = html.escape
+VPS = ("desktop", "phone")
+CSS = """
+.sc-chips { display: flex; flex-wrap: wrap; gap: .5rem; margin: .6rem 0; font-size: .85rem; }
+.sc-chip { padding: .3rem .7rem; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); }
+.sc-chip.ok { background: #e6f2ea; color: #1f6b3d; }
+.sc-bar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: 1rem 0; }
+.sc-seg { display: inline-flex; gap: 4px; padding: 3px; border-radius: 8px; background: #e8eaef; }
+.sc-seg button { min-height: 38px; padding: 0 14px; border: 0; border-radius: 6px; background: transparent;
+  font: inherit; cursor: pointer; color: var(--text); }
+.sc-seg button.on { background: #fff; font-weight: 600; }
+.sc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 1.1rem; }
+.sc-grid[data-vp="phone"] { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+.sc-grid[hidden], .sc-card[hidden] { display: none; }
+.sc-card { display: flex; flex-direction: column; gap: .4rem; }
+.sc-frame { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--bg); }
+.sc-url { font: .75rem var(--font-mono, monospace); padding: .35rem .6rem; border-bottom: 1px solid var(--border);
+  color: var(--muted, #666); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-img { height: 220px; overflow: hidden; }
+.sc-grid[data-vp="phone"] .sc-img { height: 360px; }
+.sc-img img { width: 100%; display: block; }
+.sc-cap { font-size: .75rem; color: var(--muted, #666); padding: .3rem .6rem; }
+.sc-badge { padding: 2px 8px; border-radius: 999px; background: #fbeee8; color: #a63a19; font-size: .75rem; }
+.sc-links { display: flex; flex-wrap: wrap; gap: .8rem; font-size: .85rem; }
+.sc-missing { border: 1px dashed var(--accent, #bf4520); border-radius: 10px; background: #fdf6f3; padding: 1rem;
+  display: flex; flex-direction: column; gap: .4rem; font-size: .85rem; }
+.sc-box { border: 1px solid var(--border); border-radius: 12px; padding: 1.2rem; margin-top: 1.4rem; background: var(--bg); }
+.sc-cmp { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1rem; }
+.sc-cmp figure { margin: 0; position: relative; }
+.sc-cmp img { width: 100%; display: block; border: 1px solid var(--border); }
+.sc-outline { position: absolute; border: 2px solid var(--accent, #bf4520); border-radius: 4px; pointer-events: none; }
+.sc-box pre { background: #f5f5f5; padding: .8rem 1rem; border-radius: 8px; overflow-x: auto; }
+"""
+
+
+def _stamp_label(stamp):
+    t = capture._stamp_time(stamp)
+    return t.strftime("%-d %b %H:%M") if t else stamp
+
+
+def latest_capture(vault, project):
+    """-> (stamp, dir, entries) of the newest capture with a readable screens.json, or None."""
+    sd = Path(vault) / "projects" / project / "screens"
+    if not sd.is_dir():
+        return None
+    for d in sorted((d for d in sd.iterdir() if d.is_dir()), key=lambda d: d.name, reverse=True):
+        try:
+            entries = json.loads((d / "screens.json").read_text())
+        except (OSError, ValueError):
+            continue
+        if isinstance(entries, list):
+            return d.name, d, entries
+    return None
+
+
+def has_content(vault, project, targets_yaml=None) -> bool:
+    if latest_capture(vault, project):
+        return True
+    try:
+        _, cfg = capture._load_cfg(project, targets_yaml or capture.REPO_ROOT / "targets.yaml")
+        return bool(cfg.get("uat"))
+    except Exception:
+        return False
+
+
+def _uat(project, targets_yaml):
+    try:
+        _, cfg = capture._load_cfg(project, targets_yaml or capture.REPO_ROOT / "targets.yaml")
+        return cfg.get("uat") or {}
+    except Exception:
+        return {}
+
+
+def _copy(src: Path, out_img: Path, rel: str) -> str:
+    dest = out_img / rel
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(src, dest)
+    return "img/" + rel
+
+
+def _route_features(vault, project, uat, route):
+    """(screen name or None, [feature labels]) for a route, via the code index and catalog."""
+    try:
+        import feature_catalog
+        import features_page as fp
+        idx = feature_catalog.latest_code_index(Path(vault), project) or {}
+        names = [s["screen"] for s in idx.get("screens") or []
+                 if capture._screen_route(s["screen"], uat.get("pages_root", "")) == route]
+        labels = [f.get("label") or f["id"] for f in fp.visible(fp.load(vault, project))
+                  if set(f.get("screens") or []) & set(names)]
+        return (names[0] if names else None), labels
+    except Exception:
+        return None, []
+
+
+def _title(route):
+    parts = [p for p in route.strip("/").split("/") if p]
+    if not parts:
+        return "Home"
+    last = parts[-1].rsplit(".", 1)[0]
+    return " › ".join(p.rsplit(".", 1)[0].replace("-", " ").replace("_", " ").title() for p in parts[:-1]
+                      + [last])
+
+
+def _fix(reason):
+    r = reason or ""
+    if "missing sample" in r:
+        name = r.rsplit(" ", 1)[-1]
+        return f"Add a sample for {name} under uat.samples in targets.yaml."
+    if "lookout login" in r:
+        return r.split(";")[-1].strip().capitalize() + "."
+    return "Check the route in the UAT app, then capture again."
+
+
+def _config_box(project, uat):
+    base = uat.get("base_url") or "[UAT url]"
+    login = uat.get("login") or {}
+    cfg = ("uat:\n  base_url: %s\n  login:\n    token_env: %s\n    session: %s\n  viewports: [desktop, phone]\n"
+           "  routes: %s      # from the screens map\n  samples: %s") % (
+        base, login.get("token_env") or "LOOKOUT_UAT_TOKEN",
+        login.get("session") or f"vault/.auth/{project}.json", uat.get("routes", "auto"),
+        json.dumps(uat.get("samples") or {"plan_id": "[an id]"}))
+    return ('<section class="sc-box" id="config" aria-labelledby="sc-cfg"><h2 id="sc-cfg">How capture works</h2>'
+            '<p>On Resync, a headless browser opens the UAT app, visits every route from the screens map, '
+            'and saves a desktop and a phone screenshot.</p>'
+            '<p>Login, in order: the UAT test login (token in .env); else your saved session from '
+            '<code>lookout login</code>; else the step stops and asks you to log in. Only UAT is ever opened, '
+            'never production.</p>'
+            f'<pre>{ESC(cfg)}</pre></section>')
+
+
+def _setup_steps(project, uat):
+    steps = [f"Add a <code>uat:</code> block with <code>base_url</code> to {ESC(project)} in targets.yaml."
+             if not uat else "The <code>uat:</code> block is set; nothing captured yet.",
+             "Set the test token in <code>.env</code>, or run <code>lookout login %s</code>." % ESC(project),
+             "Press Capture now (Resync with capture checked), or run <code>python3 capture.py %s</code>."
+             % ESC(project)]
+    return ('<section class="empty-state" data-sc-empty><h2>No screens captured yet</h2><ol>'
+            + "".join(f"<li>{s}</li>" for s in steps) + "</ol></section>")
+
+
+def publish(vault, project, out_site):
+    """Copy the latest capture's PNGs to <out_site>/projects/<project>/screens/<stamp>/ so every
+    board can link to them. Quietly does nothing when there is no capture."""
+    cap = latest_capture(vault, project)
+    if not cap:
+        return 0
+    stamp, cdir, _ = cap
+    n = 0
+    for f in cdir.rglob("*.png"):
+        dest = Path(out_site) / "projects" / project / "screens" / stamp / f.relative_to(cdir)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(f, dest)
+        n += 1
+    return n
+
+
+def changed_screens(vault, project):
+    """[(route, vault-relative desktop shot or None)] for routes flagged changed in the latest capture."""
+    cap = latest_capture(vault, project)
+    if not cap:
+        return []
+    stamp, cdir, entries = cap
+    out = {}
+    for e in entries:
+        if e.get("changed") and e.get("route") not in out:
+            out[e["route"]] = None
+    for e in entries:
+        if e.get("route") in out and e.get("viewport") == "desktop" and e.get("screen"):
+            out[e["route"]] = (cdir / e["screen"]).relative_to(Path(vault)).as_posix()
+    return list(out.items())
+
+
+def build(vault, project, out_dir, targets_yaml=None) -> str:
+    """Body HTML for <project>/screens/index.html; copies the PNGs it shows to <out_dir>/img/."""
+    out_dir = Path(out_dir)
+    uat = _uat(project, targets_yaml)
+    cap = latest_capture(vault, project)
+    capture_btn = ('<a class="btn btn-primary" href="../../resync.html#capture" data-resync-toggle '
+                   'data-capture="1">Capture now</a>')
+    head = '<h1>Screens</h1><p class="dx-lead">Captured from the running UAT app on every Resync.</p>'
+    if not cap:
+        return (head + f'<div class="sc-bar">{capture_btn}</div>' + _setup_steps(project, uat)
+                + _config_box(project, uat))
+    stamp, cdir, entries = cap
+    routes = []
+    for e in entries:
+        if e["route"] not in routes:
+            routes.append(e["route"])
+    by = {(e["route"], e["viewport"]): e for e in entries}
+    captured = [r for r in routes if any(by.get((r, v), {}).get("screen") for v in VPS)]
+    changed = [r for r in routes if any(by.get((r, v), {}).get("changed") for v in VPS)]
+    notcap = [r for r in routes if r not in captured]
+    sign = next((e["sign_in"] for e in entries if e.get("sign_in")), None)
+    if sign is None:
+        try:
+            sign = capture.signin_state(project, targets_yaml)
+        except Exception:
+            sign = None
+    chips = [f'<span class="sc-chip">Source · UAT {ESC(str(uat.get("base_url") or ""))}</span>',
+             f'<span class="sc-chip">Last capture · {ESC(_stamp_label(stamp))}</span>',
+             f'<span class="sc-chip">{len(captured)} of {len(routes)} screens</span>']
+    if sign:
+        ok = sign.get("state") in ("token", "session")
+        chips.append(f'<span class="sc-chip{" ok" if ok else ""}">'
+                     f'{"Signed in" if ok else "Not signed in"} · {ESC(str(sign.get("label") or ""))}</span>')
+    img = out_dir / "img"
+    base = str(uat.get("base_url") or "").rstrip("/")
+    meta = {r: _route_features(vault, project, uat, r) for r in routes}
+    grids = []
+    for vp in VPS:
+        cards = []
+        for r in routes:
+            e = by.get((r, vp))
+            if not e:
+                continue
+            title = _title(r)
+            flag = "changed" if e.get("changed") else ("missing" if not e.get("screen") else "ok")
+            if not e.get("screen"):
+                cards.append(
+                    f'<article class="sc-card sc-missing" data-flag="missing"><b>{ESC(title)}</b>'
+                    f'<span>Not captured: {ESC(e.get("reason") or "unknown reason")}.</span>'
+                    f'<code>{ESC(r)}</code><span>{ESC(_fix(e.get("reason")))}</span>'
+                    f'<a href="#config">How capture works</a></article>')
+                continue
+            src = _copy(cdir / e["screen"], img, f"{stamp}/{e['screen']}")
+            _, feats = meta[r]
+            links = []
+            if e.get("changed"):
+                links.append(f'<a href="#cmp-{ESC(capture.route_slug(r))}">Before / after</a>')
+            links.append('<a href="../diagrams/index.html">Diagram</a>')
+            if feats:
+                links.append(f'<a href="../../features/index.html">'
+                             f'{ESC(feats[0] if len(feats) == 1 else str(len(feats)) + " features")}</a>')
+            badge = '<span class="sc-badge">Changed</span>' if flag == "changed" else ""
+            cards.append(
+                f'<article class="sc-card" data-flag="{flag}"><div class="sc-frame">'
+                f'<div class="sc-url">{ESC(base + r if base else r)}</div>'
+                f'<div class="sc-img"><img src="{ESC(src)}" alt="{ESC(title)} on {vp}" loading="lazy"></div>'
+                f'<div class="sc-cap">{vp.title()} · {ESC(_stamp_label(stamp))}</div></div>'
+                f'<div><b>{ESC(title)}</b> {badge}</div><span class="sc-links">{"".join(links)}</span></article>')
+        grids.append(f'<div class="sc-grid" data-sc-grid data-vp="{vp}" aria-label="{vp.title()} screens">'
+                     + "".join(cards) + "</div>")
+    compare = []
+    for r in changed:
+        e = next(by[(r, v)] for v in VPS if by.get((r, v), {}).get("changed"))
+        prev = cdir.parent / (e.get("previous") or "") / e["screen"]
+        if not prev.is_file():
+            continue
+        a = _copy(prev, img, f"{e['previous']}/{e['screen']}")
+        b = _copy(cdir / e["screen"], img, f"{stamp}/{e['screen']}")
+        box = ""
+        try:
+            from PIL import Image
+            w, h = Image.open(cdir / e["screen"]).size
+            if e.get("bbox") and w and h:
+                x0, y0, x1, y1 = e["bbox"]
+                box = (f'<span class="sc-outline" aria-hidden="true" style="left:{x0 * 100 / w:.2f}%;'
+                       f'top:{y0 * 100 / h:.2f}%;width:{(x1 - x0) * 100 / w:.2f}%;height:{(y1 - y0) * 100 / h:.2f}%"></span>')
+        except Exception:
+            pass
+        commits = ", ".join(f'<span class="mono">{ESC(str(c.get("commit") or "")[:7])}</span> '
+                            f'{ESC(str(c.get("title") or ""))}' for c in e.get("commits") or []) or "none recorded"
+        compare.append(
+            f'<section class="sc-box" id="cmp-{ESC(capture.route_slug(r))}"><h2>{ESC(_title(r))} · before and after</h2>'
+            f'<p>Changed area outlined · code changes in between: {commits}</p><div class="sc-cmp">'
+            f'<figure><figcaption>{ESC(_stamp_label(e["previous"]))} · BEFORE</figcaption><img src="{ESC(a)}" alt="Before"></figure>'
+            f'<figure><figcaption>{ESC(_stamp_label(stamp))} · AFTER</figcaption><img src="{ESC(b)}" alt="After">{box}</figure>'
+            '</div></section>')
+    filters = "".join(
+        f'<button type="button" class="chip{" on" if k == "all" else ""}" data-sc-filter="{k}">{lab} · {n}</button>'
+        for k, lab, n in (("all", "All", len(routes)), ("changed", "Changed since last capture", len(changed)),
+                          ("missing", "Not captured", len(notcap))))
+    return (head + '<div class="sc-chips">' + "".join(chips) + "</div>"
+            '<div class="sc-bar"><div class="sc-seg" role="group" aria-label="Viewport">'
+            '<button type="button" class="on" data-sc-vp="desktop">Desktop</button>'
+            '<button type="button" data-sc-vp="phone">Phone</button></div>' + capture_btn + "</div>"
+            f'<div class="sc-bar" role="group" aria-label="Filters" data-sc-filters>{filters}</div>'
+            f'<div data-sc>{"".join(grids)}</div>' + "".join(compare) + _config_box(project, uat))

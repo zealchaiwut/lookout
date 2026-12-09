@@ -533,3 +533,39 @@ document.querySelectorAll('section.fp').forEach(function(sec){
   });
   apply();
 })();
+
+/* Screens page (#187): Desktop/Phone switch and filters toggle visibility only; no reload. */
+(function () {
+  var root = document.querySelector("[data-sc]");
+  if (!root) return;
+  var vp = "desktop", flt = "all";
+  function apply() {
+    root.querySelectorAll("[data-sc-grid]").forEach(function (g) { g.hidden = g.getAttribute("data-vp") !== vp; });
+    root.querySelectorAll(".sc-card").forEach(function (c) {
+      c.hidden = flt !== "all" && c.getAttribute("data-flag") !== flt;
+    });
+  }
+  document.querySelectorAll("[data-sc-vp]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      vp = b.getAttribute("data-sc-vp");
+      document.querySelectorAll("[data-sc-vp]").forEach(function (x) { x.classList.toggle("on", x === b); });
+      apply();
+    });
+  });
+  document.querySelectorAll("[data-sc-filter]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      flt = b.getAttribute("data-sc-filter");
+      document.querySelectorAll("[data-sc-filter]").forEach(function (x) { x.classList.toggle("on", x === b); });
+      apply();
+    });
+  });
+  apply();
+})();
+
+/* Capture now: open the Resync panel and tick the capture checkbox when there is one. */
+document.querySelectorAll("[data-capture]").forEach(function (a) {
+  a.addEventListener("click", function () {
+    var box = document.querySelector("#resync-panel [data-resync-capture]");
+    if (box) box.checked = true;
+  });
+});

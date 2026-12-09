@@ -69,6 +69,10 @@ _job = {
 }
 
 
+_login_lock = threading.Lock()
+_login_running: set = set()
+
+
 def _load_targets() -> list[str]:
     try:
         import yaml
@@ -78,7 +82,7 @@ def _load_targets() -> list[str]:
         return []
 
 
-def _run_resync(target: str | None, out_dir: Path) -> None:
+def _run_resync(target: str | None, out_dir: Path, do_capture: bool = False) -> None:
     with _job_lock:
         _job["running"] = True
         _job["error"] = None
@@ -104,6 +108,14 @@ def _run_resync(target: str | None, out_dir: Path) -> None:
             chunks.append(proc.stderr)
         if proc.returncode != 0:
             raise RuntimeError(f"lookout exited {proc.returncode}")
+
+        if do_capture and target:
+            cap = [sys.executable, str(REPO_ROOT / "capture.py"), target]
+            chunks.append("\n$ " + " ".join(cap) + "\n")
+            proc3 = subprocess.run(cap, cwd=REPO_ROOT, capture_output=True, text=True)
+            chunks.append(proc3.stdout or "")
+            if proc3.stderr:
+                chunks.append(proc3.stderr)  # a failed capture is reported but does not stop the rebuild
 
         render = [sys.executable, str(REPO_ROOT / "render_site.py"), "--out", str(out_dir)]
         chunks.append("\n$ " + " ".join(render) + "\n")
@@ -415,6 +427,9 @@ class Handler(SimpleHTTPRequestHandler):
         if path.startswith("/questions/"):
             self._question(path)
             return
+        if path.startswith("/login/"):
+            self._login(path.split("/", 2)[2])
+            return
         target = None
         if path == "/resync":
             target = None
@@ -435,15 +450,40 @@ class Handler(SimpleHTTPRequestHandler):
             self.end_headers()
             return
 
+        n = int(self.headers.get("Content-Length") or 0)
+        form = parse_qs(self.rfile.read(min(n, 65536)).decode("utf-8", "replace")) if n else {}
         thread = threading.Thread(
             target=_run_resync,
-            args=(target, self.out_dir),
+            args=(target, self.out_dir, "1" in form.get("capture", [])),
             daemon=True,
         )
         thread.start()
         self.send_response(303)
         self.send_header("Location", "/resync-status")
         self.end_headers()
+
+    def _login(self, project: str):
+        """POST /login/<project>: open the visible UAT login window (localhost only)."""
+        if project not in self.valid_targets:
+            self._send(404, b"unknown target")
+            return
+        with _login_lock:
+            if project in _login_running:
+                self._send(409, b"login already in progress")
+                return
+            _login_running.add(project)
+
+        def run():
+            try:
+                import capture
+                capture.login(project)
+            except Exception as exc:
+                sys.stderr.write(f"login failed: {type(exc).__name__}\n")
+            finally:
+                with _login_lock:
+                    _login_running.discard(project)
+        threading.Thread(target=run, daemon=True).start()
+        self._send(202, b"login window opening")
 
     def _trace_page(self, fs_path: Path, q: str):
         """trace/index.html with the server-side symptom answer for ?q= (None: serve the static page)."""
