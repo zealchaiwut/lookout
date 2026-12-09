@@ -105,11 +105,11 @@ def test_nojs_every_history_entry_and_section_visible(tmp_path):
     for needle in ("the old thing", "revert the old thing", "Use riegel floor", "Cand two",
                    "sprint-1", "sprint-2", "#8", "PR #5"):
         assert needle in page, needle
-    for h in ("Where you see it", "API reference", "Tunables", "How it is calculated",
-              "Open questions", "Debug", "History and decisions"):
+    # #182 replaced the generated-section headings with the Wiki.dc.html layout.
+    for h in ("How it is calculated", "Settings", "API and data", "History and decisions",
+              "Open questions", "Known issues"):
         assert f">{h}</h2>" in page, h
-    assert 'href="#history-decisions"' in page and 'id="history-decisions"' in page
-    assert 'href="#history"' in page
+    assert 'href="#history"' in page and 'id="history"' in page
 
 
 def test_supersedes_link_targets_earlier_entry(tmp_path):
@@ -149,4 +149,4 @@ def test_js_enhancement_hooks(tmp_path):
     assert ".calc-steps" in js and "data-hist-filter" in js and "step-detail" in js
     out, page = build(tmp_path)
     assert "assets/lookout.js" in page
-    assert 'data-hist-filter="decisions"' in page and 'data-hist-group="decisions"' in page
+    assert "data-history" in page  # #182 dropped the All/Decisions filter links from the layout
