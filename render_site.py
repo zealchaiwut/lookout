@@ -1901,7 +1901,11 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
         text = note.path.read_text(encoding="utf-8", errors="replace")
         wp = __import__("wiki_page")
         if wp.is_wiki_note(note):
-            body = wp.render_page(vault_dir, note, lambda t: render_markdown(t, note, link_index))
+            try:
+                _gh = str(__import__("project_home")._target(note.rel.parts[1], targets_yaml).get("github") or "")
+            except Exception:
+                _gh = ""
+            body = wp.render_page(vault_dir, note, lambda t: render_markdown(t, note, link_index), _gh)
         else:
             body = render_markdown(text, note, link_index)
         sidebar = render_sidebar(tree, note, note)
@@ -1924,7 +1928,7 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
         header, footer = _shell(page_type_for(note), prefix, config, vault_dir, project, sections)
         page = _page(
             title, crumb,
-            f"<h1>{html.escape(note.title)}</h1>\n{badge}\n{extra}{body}",
+            body if wp.is_wiki_note(note) else f"<h1>{html.escape(note.title)}</h1>\n{badge}\n{extra}{body}",
             sidebar, css_href, home_href, header, footer,
         )
         dest = out_dir / note.out_rel
@@ -2490,7 +2494,11 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
         text = note.path.read_text(encoding="utf-8", errors="replace")
         wp = __import__("wiki_page")
         if wp.is_wiki_note(note):
-            body = wp.render_page(vault_dir, note, lambda t: render_markdown(t, note, link_index))
+            try:
+                _gh = str(__import__("project_home")._target(note.rel.parts[1], targets_yaml).get("github") or "")
+            except Exception:
+                _gh = ""
+            body = wp.render_page(vault_dir, note, lambda t: render_markdown(t, note, link_index), _gh)
         else:
             body = render_markdown(text, note, link_index)
         sidebar = render_sidebar(tree, note, note)
@@ -2513,7 +2521,7 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
         header, footer = _shell(page_type_for(note), prefix, config, vault_dir, project, sections)
         page = _page(
             title, crumb,
-            f"<h1>{html.escape(note.title)}</h1>\n{badge}\n{extra}{body}",
+            body if wp.is_wiki_note(note) else f"<h1>{html.escape(note.title)}</h1>\n{badge}\n{extra}{body}",
             sidebar, css_href, home_href, header, footer,
         )
         dest = out_dir / note.out_rel
