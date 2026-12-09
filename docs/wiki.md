@@ -28,6 +28,17 @@ All accept `--vault` and `--repo`.
   off; `site/assets/lookout.js` only adds step/filter interactions. Confirm/dismiss
   buttons are disabled in static output and enabled by `serve_site.py`, which
   returns to the originating page after a POST.
+- **Page layout rebuilt (#182)** (`wiki_page.py`): the page follows `Wiki.dc.html` —
+  a nav with counts, per-step cards (code link on GitHub, a contradiction finding
+  shown at the step it concerns), a settings table, and history rows. Still complete
+  with JS off.
+- **Answer an open question (#183)**: each open question has an "Answer and record
+  decision" form. `POST /questions/<project>/answer` (`feature`, `question`, `answer`,
+  optional `supersedes` decision id; localhost only, `serve_site.py`) calls
+  `decision_candidates.answer_question`, which appends a decision to the human-owned
+  `decisions.md` (via `append_decision`, also used by confirm), records the question
+  in `projects/<project>/questions_answered.json` so it no longer shows as open, and
+  redirects back. A `supersedes` id that does not exist returns 400.
 - **UAT (#130)** on perf-coach: `race-finish-estimate`, `plan-matching`,
   `training-load`. Generator fixes: label seeding in `trace_graph.py` skips
   `alembic/` migrations and prefers feature-named modules; `wiki_sections.py`
