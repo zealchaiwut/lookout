@@ -19,6 +19,7 @@ import argparse
 import datetime as dt
 import hashlib
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -31,6 +32,138 @@ _PARAM = re.compile(r"\{(\w+)\}|\[(\w+)\]|:(\w+)")
 
 class CaptureRefused(Exception):
     pass
+
+
+class SessionExpired(Exception):
+    """A page redirected to the login page: the saved session is no longer valid."""
+
+
+class LoginFailed(Exception):
+    pass
+
+
+def _login_cfg(uat):
+    return uat.get("login") or {}
+
+
+def _login_path(uat):
+    return _login_cfg(uat).get("login_path") or "/login"
+
+
+def session_file(uat, target, repo_root=None):
+    root = Path(repo_root or REPO_ROOT)
+    rel = _login_cfg(uat).get("session") or f"vault/.auth/{target}.json"
+    return root / rel.replace("<project>", target)
+
+
+def session_expiry(path):
+    """Earliest future-facing expiry (ISO string) among persistent cookies, or None."""
+    try:
+        cookies = json.loads(Path(path).read_text()).get("cookies") or []
+    except (OSError, ValueError):
+        return None
+    exp = [c["expires"] for c in cookies if c.get("expires", -1) and c["expires"] > 0]
+    if not exp:
+        return None
+    return dt.datetime.fromtimestamp(min(exp), dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def http_login_poster(url, token):
+    """POST the token to the test-login URL; return cookies [{name, value, url}] (in memory only)."""
+    import urllib.request
+    req = urllib.request.Request(url, data=json.dumps({"token": token}).encode(),
+                                 headers={"Content-Type": "application/json"}, method="POST")
+    with urllib.request.urlopen(req, timeout=30) as r:
+        out = []
+        for h in r.headers.get_all("Set-Cookie") or []:
+            nv = h.split(";", 1)[0]
+            if "=" in nv:
+                n, v = nv.split("=", 1)
+                out.append({"name": n.strip(), "value": v.strip(), "url": url})
+        if not out:
+            raise LoginFailed("test login returned no session cookie")
+        return out
+
+
+def resolve_auth(target, uat, env=None, poster=None, repo_root=None):
+    """Login order: 1) token env var -> test login, 2) saved session, 3) needs_login.
+
+    -> {"state": "token"|"session"|"needs_login", "cookies"|"storage_state", "expires", "label"}
+    The token value is never stored in the result or logged.
+    """
+    env = os.environ if env is None else env
+    cfg = _login_cfg(uat)
+    token_env = cfg.get("token_env")
+    token = env.get(token_env) if token_env else None
+    if token and cfg.get("test_login_path"):
+        url = uat["base_url"].rstrip("/") + cfg["test_login_path"]
+        try:
+            cookies = (poster or http_login_poster)(url, token)
+            return {"state": "token", "cookies": cookies, "expires": None,
+                    "label": "test athlete via token"}
+        except Exception as exc:  # fall through to the saved session; never echo the token
+            print(f"test login failed ({type(exc).__name__}); trying saved session", file=sys.stderr)
+    sf = session_file(uat, target, repo_root)
+    if sf.is_file():
+        exp = session_expiry(sf)
+        return {"state": "session", "storage_state": str(sf), "expires": exp,
+                "label": "saved session" + (f", expires {exp}" if exp else "")}
+    return {"state": "needs_login", "expires": None, "label": "needs login"}
+
+
+def signin_state(target, targets_yaml=None, env=None, repo_root=None):
+    """Sign-in state for the Resync panel, without logging in."""
+    data, cfg = _load_cfg(target, targets_yaml or REPO_ROOT / "targets.yaml")
+    uat = check_allowed(data, cfg)
+    c = _login_cfg(uat)
+    env = os.environ if env is None else env
+    if c.get("token_env") and env.get(c["token_env"]) and c.get("test_login_path"):
+        return {"state": "token", "expires": None, "label": "test athlete via token"}
+    sf = session_file(uat, target, repo_root)
+    if sf.is_file():
+        exp = session_expiry(sf)
+        return {"state": "session", "expires": exp,
+                "label": "saved session" + (f", expires {exp}" if exp else "")}
+    return {"state": "needs_login", "expires": None, "label": "needs login"}
+
+
+def playwright_login(url, login_path, out_file):
+    """Visible installed-Chrome window; wait for a logged-in page or window close; save state."""
+    from playwright.sync_api import sync_playwright  # lazy
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chrome", headless=False)
+        try:
+            ctx = browser.new_context()
+            page = ctx.new_page()
+            page.goto(url.rstrip("/") + login_path)
+            try:
+                page.wait_for_url(lambda u: urlparse(u).path.rstrip("/") != login_path.rstrip("/"),
+                                  timeout=0)
+            except Exception:  # window closed
+                pass
+            state = ctx.storage_state()
+        finally:
+            try:
+                browser.close()
+            except Exception:
+                pass
+    return state
+
+
+def login(target, targets_yaml=None, repo_root=None, runner=None):
+    """`lookout login <project>`: interactive login, saves storage state with mode 600."""
+    data, cfg = _load_cfg(target, targets_yaml or REPO_ROOT / "targets.yaml")
+    uat = check_allowed(data, cfg)
+    sf = session_file(uat, target, repo_root)
+    state = (runner or playwright_login)(uat["base_url"], _login_path(uat), sf)
+    if not state or not (state.get("cookies") or state.get("origins")):
+        raise LoginFailed("no session captured; window closed before login")
+    sf.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(sf, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        json.dump(state, f)
+    os.chmod(sf, 0o600)
+    return sf
 
 
 def _load_cfg(target, targets_yaml):
@@ -100,19 +233,29 @@ def fill_params(route: str, samples: dict):
     return _PARAM.sub(lambda m: str(samples[next(g for g in m.groups() if g)]), route), None
 
 
-def playwright_shooter(url: str, width: int, height: int) -> bytes:
+def playwright_shooter(url: str, width: int, height: int, auth=None) -> bytes:
     from playwright.sync_api import sync_playwright  # lazy: optional dependency
+    auth = auth or {}
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         try:
-            page = browser.new_page(viewport={"width": width, "height": height})
+            ctx = browser.new_context(viewport={"width": width, "height": height},
+                                      storage_state=auth.get("storage_state"))
+            if auth.get("cookies"):
+                ctx.add_cookies(auth["cookies"])
+            page = ctx.new_page()
             page.goto(url, wait_until="networkidle")
+            lp = auth.get("login_path")
+            if lp and urlparse(page.url).path.rstrip("/") == lp.rstrip("/") \
+                    and urlparse(url).path.rstrip("/") != lp.rstrip("/"):
+                raise SessionExpired("redirected to login page")
             return page.screenshot(full_page=True)
         finally:
             browser.close()
 
 
-def capture(target, vault=None, targets_yaml=None, shooter=None, index=None, now=None):
+def capture(target, vault=None, targets_yaml=None, shooter=None, index=None, now=None,
+            env=None, poster=None, repo_root=None):
     vault = Path(vault or REPO_ROOT / "vault")
     data, cfg = _load_cfg(target, targets_yaml or REPO_ROOT / "targets.yaml")
     uat = check_allowed(data, cfg)
@@ -124,21 +267,36 @@ def capture(target, vault=None, targets_yaml=None, shooter=None, index=None, now
     out = vault / "projects" / target / "screens" / stamp
     base = uat["base_url"].rstrip("/")
     entries = []
+    auth = None
+    if _login_cfg(uat):
+        auth = resolve_auth(target, uat, env, poster, repo_root)
+        auth["login_path"] = _login_path(uat)
+    sign_in = {"state": auth["state"], "expires": auth["expires"], "label": auth["label"]} if auth else None
+    halt = None  # (status, reason) once the run cannot continue signed in
+    if auth and auth["state"] == "needs_login":
+        halt = ("needs_login", "no test token and no saved session; run: lookout login " + target)
     for route in resolve_routes(uat, index):
         path, missing = fill_params(route, uat.get("samples"))
         for vp, (w, h) in VIEWPORTS.items():
             e = {"route": route, "screen": None, "viewport": vp,
                  "status": "captured", "reason": None, "size": None, "sha256": None}
-            if missing:
+            if sign_in:
+                e["sign_in"] = sign_in
+            if halt:
+                e.update(status=halt[0], reason=halt[1])
+            elif missing:
                 e.update(status="not captured", reason=f"missing sample for parameter {missing}")
             else:
                 try:
-                    png = shooter(base + path, w, h)
+                    png = shooter(base + path, w, h, auth) if auth else shooter(base + path, w, h)
                     f = out / vp / f"{route_slug(path)}.png"
                     f.parent.mkdir(parents=True, exist_ok=True)
                     f.write_bytes(png)
                     e.update(screen=str(f.relative_to(out)), size=len(png),
                              sha256=hashlib.sha256(png).hexdigest())
+                except SessionExpired:
+                    halt = ("session_expired", "saved session expired; run: lookout login " + target)
+                    e.update(status=halt[0], reason=halt[1])
                 except Exception as exc:  # one bad route must not abort the run
                     e.update(status="not captured", reason=f"{type(exc).__name__}: {exc}")
             entries.append(e)
@@ -150,9 +308,17 @@ def capture(target, vault=None, targets_yaml=None, shooter=None, index=None, now
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("target")
+    ap.add_argument("--login", action="store_true", help="interactive login instead of capture")
     ap.add_argument("--vault")
     ap.add_argument("--targets-yaml")
     a = ap.parse_args(argv)
+    if a.login:
+        try:
+            print(login(a.target, a.targets_yaml))
+            return 0
+        except (CaptureRefused, LoginFailed) as e:
+            print(f"login failed: {e}", file=sys.stderr)
+            return 2
     try:
         out, entries = capture(a.target, a.vault, a.targets_yaml)
     except CaptureRefused as e:
