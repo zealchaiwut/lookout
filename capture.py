@@ -233,6 +233,106 @@ def fill_params(route: str, samples: dict):
     return _PARAM.sub(lambda m: str(samples[next(g for g in m.groups() if g)]), route), None
 
 
+KEEP_CAPTURES = 10
+DEFAULT_THRESHOLD_PCT = 0.5
+_STAMP_FMT = "%Y-%m-%dT%H-%M-%SZ"
+
+
+def _stamp_time(stamp):
+    try:
+        return dt.datetime.strptime(stamp, _STAMP_FMT).replace(tzinfo=dt.timezone.utc)
+    except ValueError:
+        return None
+
+
+def diff_images(old: bytes, new: bytes):
+    """-> (diff_pct, bbox [x0,y0,x1,y1] | None). Pixels differ if any channel differs.
+
+    Different dimensions count as 100% changed. Undecodable bytes fall back to a byte compare.
+    """
+    if old == new:
+        return 0.0, None
+    try:
+        import io
+        from PIL import Image, ImageChops
+        a = Image.open(io.BytesIO(old)).convert("RGB")
+        b = Image.open(io.BytesIO(new)).convert("RGB")
+    except Exception:
+        return 100.0, None
+    if a.size != b.size:
+        return 100.0, [0, 0, max(a.width, b.width), max(a.height, b.height)]
+    r, g, bl = ImageChops.difference(a, b).split()
+    mask = ImageChops.lighter(ImageChops.lighter(r, g), bl).point(lambda v: 255 if v else 0)
+    bbox = mask.getbbox()
+    if not bbox:
+        return 0.0, None
+    return mask.histogram()[255] * 100.0 / (a.width * a.height), list(bbox)
+
+
+def _previous_capture(screens_dir: Path, stamp: str, route: str, viewport: str):
+    """Newest earlier capture of route+viewport -> (stamp, png path) or None."""
+    if not screens_dir.is_dir():
+        return None
+    for d in sorted((d for d in screens_dir.iterdir() if d.is_dir() and d.name < stamp),
+                    key=lambda d: d.name, reverse=True):
+        try:
+            entries = json.loads((d / "screens.json").read_text())
+        except (OSError, ValueError):
+            continue
+        for e in entries:
+            if e.get("route") == route and e.get("viewport") == viewport and e.get("screen") \
+                    and (d / e["screen"]).is_file():
+                return d.name, d / e["screen"]
+    return None
+
+
+def commits_between(project_dir: Path, t0, t1) -> list:
+    """History events (history.json) with t0 < timestamp <= t1."""
+    try:
+        events = json.loads((project_dir / "history.json").read_text()).get("project", [])
+    except (OSError, ValueError, AttributeError):
+        return []
+    out = []
+    for ev in events:
+        try:
+            ts = dt.datetime.fromisoformat(str(ev["timestamp"]).replace("Z", "+00:00"))
+        except (KeyError, ValueError):
+            continue
+        if ts.tzinfo is None:
+            ts = ts.replace(tzinfo=dt.timezone.utc)
+        if t0 < ts <= t1:
+            out.append({k: ev.get(k) for k in ("commit", "title", "timestamp", "issues", "pr")})
+    return out
+
+
+def prune_captures(screens_dir: Path, keep: int = KEEP_CAPTURES) -> int:
+    """Keep the newest `keep` captured PNGs per route+viewport; delete the rest. -> deleted count."""
+    seen, removed = {}, 0
+    for d in sorted((d for d in screens_dir.iterdir() if d.is_dir()), key=lambda d: d.name,
+                    reverse=True) if screens_dir.is_dir() else []:
+        mf = d / "screens.json"
+        try:
+            entries = json.loads(mf.read_text())
+        except (OSError, ValueError):
+            continue
+        dirty = False
+        for e in entries:
+            if not e.get("screen") or e.get("pruned"):
+                continue
+            k = (e.get("route"), e.get("viewport"))
+            seen[k] = seen.get(k, 0) + 1
+            if seen[k] > keep:
+                f = d / e["screen"]
+                if f.is_file():
+                    f.unlink()
+                    removed += 1
+                e["pruned"] = True
+                dirty = True
+        if dirty:
+            mf.write_text(json.dumps(entries, indent=2))
+    return removed
+
+
 def playwright_shooter(url: str, width: int, height: int, auth=None) -> bytes:
     from playwright.sync_api import sync_playwright  # lazy: optional dependency
     auth = auth or {}
@@ -264,7 +364,14 @@ def capture(target, vault=None, targets_yaml=None, shooter=None, index=None, now
         index = feature_catalog.latest_code_index(vault, target)
     shooter = shooter or playwright_shooter
     stamp = (now or dt.datetime.now(dt.timezone.utc)).strftime("%Y-%m-%dT%H-%M-%SZ")
-    out = vault / "projects" / target / "screens" / stamp
+    project_dir = vault / "projects" / target
+    screens_dir = project_dir / "screens"
+    out = screens_dir / stamp
+    now_t = _stamp_time(stamp)
+    try:
+        threshold = float(uat.get("change_threshold_pct", DEFAULT_THRESHOLD_PCT))
+    except (TypeError, ValueError):
+        threshold = DEFAULT_THRESHOLD_PCT
     base = uat["base_url"].rstrip("/")
     entries = []
     auth = None
@@ -289,11 +396,21 @@ def capture(target, vault=None, targets_yaml=None, shooter=None, index=None, now
             else:
                 try:
                     png = shooter(base + path, w, h, auth) if auth else shooter(base + path, w, h)
+                    prev = _previous_capture(screens_dir, stamp, route, vp)
                     f = out / vp / f"{route_slug(path)}.png"
                     f.parent.mkdir(parents=True, exist_ok=True)
                     f.write_bytes(png)
                     e.update(screen=str(f.relative_to(out)), size=len(png),
                              sha256=hashlib.sha256(png).hexdigest())
+                    if prev:
+                        pct, bbox = diff_images(prev[1].read_bytes(), png)
+                        changed = pct > threshold
+                        e.update(changed=changed, diff_pct=round(pct, 4),
+                                 bbox=bbox if changed else None, previous=prev[0],
+                                 commits=commits_between(project_dir, _stamp_time(prev[0]), now_t)
+                                 if changed and now_t else [])
+                    else:
+                        e.update(changed=False, diff_pct=None, bbox=None, previous=None, commits=[])
                 except SessionExpired:
                     halt = ("session_expired", "saved session expired; run: lookout login " + target)
                     e.update(status=halt[0], reason=halt[1])
@@ -302,6 +419,7 @@ def capture(target, vault=None, targets_yaml=None, shooter=None, index=None, now
             entries.append(e)
     out.mkdir(parents=True, exist_ok=True)
     (out / "screens.json").write_text(json.dumps(entries, indent=2))
+    prune_captures(screens_dir)
     return out, entries
 
 
