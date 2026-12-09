@@ -209,6 +209,60 @@ def run(target: str, vault=None, cap: int = DEFAULT_CAP, log=None) -> dict:
     return propose(vault, target, srcs, cap, log)
 
 
+def append_decision(vault, target: str, did: str, title: str, quote: str,
+                    feature: str | None, confirmed_from: str, supersedes: str | None = None) -> None:
+    """Append one decision entry to the human-owned log (the single write path for confirm and wiki answers)."""
+    lp = log_path(vault, target)
+    old = lp.read_text(encoding="utf-8") if lp.is_file() else ""
+    block = (f"## {did} — {title}\n\n> {quote}\n\n"
+             + (f"feature: {feature}\n" if feature else "")
+             + (f"supersedes: {supersedes}\n" if supersedes else "")
+             + f"confirmed_from: {confirmed_from}\n")
+    if old and not old.endswith("\n"):
+        old += "\n"
+    lp.parent.mkdir(parents=True, exist_ok=True)
+    lp.write_text((old + "\n" if old.strip() else "# Decisions\n\n") + block, encoding="utf-8")
+
+
+def answer_question(vault, target: str, feature: str, question: str, answer: str,
+                    supersedes: str = "") -> str:
+    """Record a wiki open question's answer as a decision and mark the question answered."""
+    vault = Path(vault)
+    one = lambda t: " ".join(str(t).split())  # noqa: E731
+    question, answer, feature, supersedes = one(question), one(answer), one(feature), one(supersedes)
+    if not question or not answer or not feature:
+        raise CandidateError("question, answer and feature are required", 400)
+    lp = log_path(vault, target)
+    old = lp.read_text(encoding="utf-8") if lp.is_file() else ""
+    if supersedes and not re.search(rf"^## {re.escape(supersedes)}\b", old, re.M):
+        raise CandidateError(f"no decision {supersedes!r} to supersede", 400)
+    data = load(vault, target)
+    did = f"{prefix(target)}D{_next_number(vault, target, data)}"
+    append_decision(vault, target, did, answer, question, feature, f"question {feature}",
+                    supersedes or None)
+    ap = answered_path(vault, target)
+    try:
+        ans = json.loads(ap.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        ans = []
+    ans.append({"feature": feature, "question": question, "decision": did})
+    ap.write_text(json.dumps(ans, indent=2) + "\n", encoding="utf-8")
+    return did
+
+
+def answered_path(vault, target: str) -> Path:
+    return Path(vault) / "projects" / target / "questions_answered.json"
+
+
+def answered_questions(vault, target: str, feature: str) -> set:
+    try:
+        ans = json.loads(answered_path(vault, target).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return set()
+    return {" ".join(a["question"].split()) for a in ans
+            if isinstance(a, dict) and a.get("feature") == feature}
+
+
 def review(vault, target: str, cid: str, action: str) -> dict:
     """confirm (append to the decision log) or dismiss (remember) a pending candidate."""
     if action not in ("confirm", "dismiss"):
@@ -227,14 +281,8 @@ def review(vault, target: str, cid: str, action: str) -> dict:
         if hit["id"] in taken:  # human log grew since proposal
             hit["id"] = f"{prefix(target)}D{_next_number(vault, target, data)}"
         src = hit["source"]
-        block = (f"## {hit['id']} — {hit['title'] or hit['quote']}\n\n"
-                 f"> {hit['quote']}\n\n"
-                 + (f"feature: {hit['feature']}\n" if hit.get("feature") else "")
-                 + f"confirmed_from: {src['kind']} {src['id']}\n")
-        if old and not old.endswith("\n"):
-            old += "\n"
-        lp.parent.mkdir(parents=True, exist_ok=True)
-        lp.write_text((old + "\n" if old.strip() else "# Decisions\n\n") + block, encoding="utf-8")
+        append_decision(vault, target, hit["id"], hit["title"] or hit["quote"], hit["quote"],
+                        hit.get("feature"), f"{src['kind']} {src['id']}")
         hit["status"] = "confirmed"
     else:
         hit["status"] = "dismissed"
