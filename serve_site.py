@@ -59,16 +59,6 @@ def _origin_ok(headers) -> bool:
 
 _PROJECT_RE = re.compile(r"/notes/projects/([^/]+)/")
 
-_job_lock = threading.Lock()
-_job = {
-    "running": False,
-    "target": None,
-    "log": "",
-    "error": None,
-    "started": False,
-}
-
-
 _login_lock = threading.Lock()
 _login_running: set = set()
 
@@ -82,106 +72,25 @@ def _load_targets() -> list[str]:
         return []
 
 
-def _run_resync(target: str | None, out_dir: Path, do_capture: bool = False) -> None:
-    with _job_lock:
-        _job["running"] = True
-        _job["error"] = None
-        _job["log"] = ""
-        _job["target"] = target
-        _job["started"] = True
-    chunks: list[str] = []
-    try:
-        lookout = REPO_ROOT / "bin" / "lookout"
-        if target:
-            cmd = [sys.executable, str(lookout), target]
-        else:
-            cmd = [sys.executable, str(lookout), "--all"]
-        chunks.append("$ " + " ".join(cmd) + "\n")
-        proc = subprocess.run(
-            cmd,
-            cwd=REPO_ROOT,
-            capture_output=True,
-            text=True,
-        )
-        chunks.append(proc.stdout or "")
-        if proc.stderr:
-            chunks.append(proc.stderr)
-        if proc.returncode != 0:
-            raise RuntimeError(f"lookout exited {proc.returncode}")
-
-        if do_capture and target:
-            cap = [sys.executable, str(REPO_ROOT / "capture.py"), target]
-            chunks.append("\n$ " + " ".join(cap) + "\n")
-            proc3 = subprocess.run(cap, cwd=REPO_ROOT, capture_output=True, text=True)
-            chunks.append(proc3.stdout or "")
-            if proc3.stderr:
-                chunks.append(proc3.stderr)  # a failed capture is reported but does not stop the rebuild
-
-        render = [sys.executable, str(REPO_ROOT / "render_site.py"), "--out", str(out_dir)]
-        chunks.append("\n$ " + " ".join(render) + "\n")
-        proc2 = subprocess.run(
-            render,
-            cwd=REPO_ROOT,
-            capture_output=True,
-            text=True,
-        )
-        chunks.append(proc2.stdout or "")
-        if proc2.stderr:
-            chunks.append(proc2.stderr)
-        if proc2.returncode != 0:
-            raise RuntimeError(f"render_site exited {proc2.returncode}")
-    except Exception as exc:
-        with _job_lock:
-            _job["error"] = str(exc)
-            _job["log"] = "".join(chunks)
-            _job["running"] = False
-        return
-    with _job_lock:
-        _job["log"] = "".join(chunks)
-        _job["running"] = False
+def _run_resync(projects: list[str], options: dict, out_dir: Path, vault_dir: Path | None = None,
+                targets_yaml: Path | None = None) -> None:
+    """Background-thread body: the run slot is already claimed by the caller."""
+    import resync  # noqa: PLC0415
+    resync.run(projects, options, vault_dir or REPO_ROOT / "vault", out_dir, targets_yaml, claimed=True)
 
 
-def _waiting_page(project: str | None) -> bytes:
-    label = project or "all projects"
-    body = f"""<!doctype html>
-<html lang="en"><head>
-<meta charset="utf-8">
-<meta http-equiv="refresh" content="2">
-<title>Resyncing…</title>
-<style>
- body {{ font-family: -apple-system, sans-serif; margin: 2rem; color: #222; }}
- pre {{ background: #f4f4f2; padding: 1rem; overflow: auto; font-size: 12px; }}
-</style>
-</head><body>
-<h1>Resyncing {html.escape(label)}</h1>
-<p>This page refreshes until the run finishes. Leave it open.</p>
-</body></html>
-"""
-    return body.encode("utf-8")
-
-
-def _done_page(error: str | None, log: str, next_href: str) -> bytes:
-    if error:
-        title = "Resync failed"
-        lead = f"<p>{html.escape(error)}</p>"
-    else:
-        title = "Resync finished"
-        lead = f'<p><a href="{html.escape(next_href)}">Back to the docs</a></p>'
-    body = f"""<!doctype html>
-<html lang="en"><head>
-<meta charset="utf-8">
-<title>{html.escape(title)}</title>
-<style>
- body {{ font-family: -apple-system, sans-serif; margin: 2rem; color: #222; }}
- pre {{ background: #f4f4f2; padding: 1rem; overflow: auto; font-size: 12px; max-height: 24rem; }}
-</style>
-</head><body>
-<h1>{html.escape(title)}</h1>
-{lead}
-<pre>{html.escape(log[-8000:])}</pre>
-</body></html>
-"""
-    return body.encode("utf-8")
+def _status_json(targets_yaml: Path | None = None) -> dict:
+    import resync  # noqa: PLC0415
+    st = resync.status()
+    if st.get("started"):
+        st["signin"] = {}
+        for p in st.get("projects", []):
+            try:
+                import capture  # noqa: PLC0415
+                st["signin"][p] = capture.signin_state(p, targets_yaml)
+            except Exception:
+                pass
+    return st
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -430,7 +339,6 @@ class Handler(SimpleHTTPRequestHandler):
         if path.startswith("/login/"):
             self._login(path.split("/", 2)[2])
             return
-        target = None
         if path == "/resync":
             target = None
         elif path.startswith("/resync/"):
@@ -442,22 +350,28 @@ class Handler(SimpleHTTPRequestHandler):
             self._send(404, b"not found")
             return
 
-        with _job_lock:
-            running = _job["running"]
-        if running:
-            self.send_response(303)
-            self.send_header("Location", "/resync-status")
-            self.end_headers()
-            return
-
-        n = int(self.headers.get("Content-Length") or 0)
+        import resync  # noqa: PLC0415
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            n = 0
         form = parse_qs(self.rfile.read(min(n, 65536)).decode("utf-8", "replace")) if n else {}
-        thread = threading.Thread(
-            target=_run_resync,
-            args=(target, self.out_dir, "1" in form.get("capture", [])),
-            daemon=True,
-        )
-        thread.start()
+        one = lambda k: (form.get(k) or [""])[0]  # noqa: E731
+        projects = list(self.valid_targets) if (target is None or one("scope") == "all") else [target]
+        options = {"capture": one("capture") == "1", "phone": one("sizes") != "desktop",
+                   "llm": one("llm") == "1"}
+        if one("sizes_present") and one("sizes") != "1":
+            options["phone"] = False
+        wants_json = "application/json" in (self.headers.get("Accept") or "")
+        started = resync.begin(projects, options)  # one run at a time: a second start joins the first
+        if started:
+            threading.Thread(target=_run_resync, args=(projects, options, self.out_dir, self.vault_dir,
+                                                       self.targets_yaml), daemon=True).start()
+        if wants_json:
+            import json  # noqa: PLC0415
+            self._send(202 if started else 409,
+                       json.dumps({"started": started, "running": True}).encode("utf-8"), "application/json")
+            return
         self.send_response(303)
         self.send_header("Location", "/resync-status")
         self.end_headers()
@@ -506,20 +420,16 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         parsed = urlparse(self.path)
+        if parsed.path.rstrip("/") == "/resync/status":
+            import json  # noqa: PLC0415
+            self._send(200, json.dumps(_status_json(self.targets_yaml)).encode("utf-8"), "application/json")
+            return
         if parsed.path.rstrip("/") == "/resync-status":
-            with _job_lock:
-                running = _job["running"]
-                error = _job["error"]
-                log = _job["log"]
-                target = _job["target"]
-                started = _job["started"]
-            if running or not started:
-                self._send(200, _waiting_page(target))
-                return
-            next_href = "/"
-            if target:
-                next_href = f"/notes/projects/{target}/situation.html"
-            self._send(200, _done_page(error, log, next_href))
+            import resync  # noqa: PLC0415
+            st = resync.status()
+            projs = st.get("projects") or []
+            nxt = f"/notes/projects/{projs[0]}/situation.html" if len(projs) == 1 else "/"
+            self._send(200, resync.render_status_page(st, nxt))
             return
 
         # Serve static files; inject the resync bar into HTML.

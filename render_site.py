@@ -653,6 +653,18 @@ def render_inline(text: str, note=None, link_index=None) -> str:
 
     def _link(m):
         label, url = m.group(1), m.group(2)
+        if note is not None and url and not re.match(r"^([a-z][a-z0-9+.-]*:|//|#|/)", url, re.I):
+            # Relative link written against the vault tree (issue 191): point it at
+            # the rendered page, or show plain text when the target is not a
+            # vault note (a file in the target repo, a bare directory).
+            path, _, frag = url.partition("#")
+            norm = os.path.normpath((note.rel.parent / path).as_posix()).replace("\\", "/")
+            dest = link_index.get(norm[:-3]) if norm.endswith(".md") else None
+            if dest is not None and hasattr(dest, "out_rel"):
+                href = _relative_href(note.out_rel, dest.out_rel) + (f"#{frag}" if frag else "")
+                return _stash(f'<a href="{html.escape(href, quote=True)}">{html.escape(label)}</a>')
+            return _stash(f'<span class="link-unresolved" title="not in the vault: '
+                          f'{html.escape(url, quote=True)}">{html.escape(label)}</span>')
         return _stash(f'<a href="{html.escape(url, quote=True)}">{html.escape(label)}</a>')
 
     text = _MD_LINK_RE.sub(_link, text)
@@ -1450,8 +1462,8 @@ def render_shell_header(page_type: str, prefix: str, config: dict, stamp: dict |
         'aria-label="Search"></form>'
         f'<a class="shell-resync" href="{esc(prefix)}resync.html" data-resync-toggle>{_RESYNC_ICON}Resync{_CARET}</a>'
         '</div>'
-        f'<div class="resync-panel" id="resync-panel">{_resync_forms(project)}'
-        '<p class="resync-hint">Re-runs lookout, then rebuilds these pages. About a minute. Localhost only.</p></div>'
+        f'<div class="resync-panel" id="resync-panel">{_resync_forms(project, len(targets))}'
+        '<p class="resync-hint">Re-reads the code and the running app, then rebuilds these pages. Localhost only.</p></div>'
         '</header>'
     )
 
@@ -1469,9 +1481,9 @@ def _shell(page_type, prefix, config, vault_dir, project, sections):
             render_shell_footer(stamp))
 
 
-def render_resync_page_body(project: str | None) -> str:
-    return ('<h1>Resync</h1><p>Re-run lookout against the targets, then rebuild these pages.</p>'
-            f'<div class="resync-page">{_resync_forms(project)}</div>'
+def render_resync_page_body(project: str | None, n_projects: int = 1) -> str:
+    return ('<h1>Resync</h1><p>Re-reads the code and the running app, then rebuilds these pages.</p>'
+            f'<div class="resync-page">{_resync_forms(project, n_projects)}</div>'
             '<p class="resync-hint">These buttons work when the site is served with '
             '<code>serve_site.py</code> (localhost only); on a static copy they stay disabled.</p>')
 
@@ -1545,9 +1557,30 @@ html, body { max-width: 100%; overflow-x: hidden; }
   color: var(--ink); font-size: 15px; font-weight: 500; text-decoration: none;
 }
 .resync-panel {
-  position: absolute; right: 24px; top: 100%; z-index: 20; display: flex; flex-wrap: wrap; gap: 8px;
-  align-items: center; padding: 12px; background: var(--paper-2); border: 1px solid var(--rule); border-radius: var(--radius);
+  position: fixed; right: 0; top: 0; bottom: 0; z-index: 20; width: min(520px, 100%); overflow-y: auto;
+  box-sizing: border-box; padding: 28px; background: var(--paper-2); border-left: 1px solid var(--rule);
+  display: flex; flex-direction: column; gap: 16px;
 }
+.rs-form { display: flex; flex-direction: column; gap: 18px; }
+.rs-form fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.rs-form legend { font-weight: 600; margin-bottom: 8px; }
+.rs-opt { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; }
+.rs-indent { padding-left: 26px; }
+.rs-est, .rs-sub { color: var(--muted); font-size: 13px; }
+.rs-est { margin-left: auto; }
+.rs-signin { display: flex; flex-direction: column; gap: 8px; margin-left: 26px; padding: 12px 14px;
+  border: 1px solid var(--rule); border-radius: var(--radius); font-size: 13px; }
+.rs-start { min-height: 48px; }
+.rs-steps { list-style: none; margin: 0; padding: 0; }
+.rs-step { display: flex; align-items: center; gap: 12px; min-height: 40px; border-bottom: 1px solid var(--rule); }
+.rs-label { flex: 1; }
+.rs-note { font-family: var(--font-label); font-size: 12px; color: var(--muted); }
+.rs-mark { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px;
+  border-radius: 12px; background: var(--rule); font-size: 12px; font-weight: 600; }
+.rs-running .rs-mark { background: var(--accent); color: var(--paper-2); }
+.rs-done .rs-mark { background: var(--ink); color: var(--paper-2); }
+.rs-failed .rs-mark, .rs-needs_login .rs-mark { background: var(--paper-2); color: var(--accent); border: 2px solid var(--accent); }
+.rs-failed .rs-note, .rs-needs_login .rs-note { color: var(--accent); }
 .resync-panel:not(.open) { display: none; }
 .resync-hint { color: var(--muted); font-size: 13px; margin: 0; }
 .resync-page { display: flex; flex-wrap: wrap; gap: 8px; margin: 1rem 0; }
@@ -1557,7 +1590,6 @@ html, body { max-width: 100%; overflow-x: hidden; }
   .shell { padding: 10px 12px; }
   .shell-nav { flex-basis: 100%; }
   .shell-tools { flex-basis: 100%; }
-  .resync-panel { right: 12px; left: 12px; }
 }
 """
 
@@ -1823,7 +1855,7 @@ def _write_fallback_pages(out_dir: Path, vault_dir: Path, config: dict, sections
         dest.write_text(page.replace("<body>", "<body data-shell-fallback>", 1), encoding="utf-8")
 
     targets = list(config.get("targets", []))
-    put("resync.html", "Resync — lookout", render_resync_page_body(targets[0] if targets else None),
+    put("resync.html", "Resync — lookout", render_resync_page_body(targets[0] if targets else None, len(targets)),
         targets[0] if targets else None, "overview")
     # Nav targets are project-independent section indexes: any not rendered above gets
     # an explanatory page that links on to each project's own page of that type.
@@ -2008,18 +2040,41 @@ _SEARCH_ICON = ('<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="tr
                 '<circle cx="7" cy="7" r="5"/><path d="M11 11 L14 14"/></svg>')
 
 
-def _resync_forms(project: str | None) -> str:
-    """The two existing resync actions; live only under serve_site (it strips the marker)."""
+def _resync_forms(project: str | None, n_projects: int = 1) -> str:
+    """The Resync form (scope, options, start, step list); live only under serve_site."""
+    resync = __import__("resync")
     esc = html.escape
     marker = ' disabled data-needs-server="1"'
-    out = [f'<form method="post" action="/resync"><button type="submit" class="btn btn-secondary"{marker}>'
-           'Resync all</button></form>']
-    if project:
-        out.append(f'<form method="post" action="/resync/{esc(project)}">'
-                   f'<label class="resync-capture"><input type="checkbox" name="capture" value="1" data-resync-capture> '
-                   f'Capture screens</label>'
-                   f'<button type="submit" class="btn btn-secondary"{marker}>Resync {esc(project)}</button></form>')
-    return "".join(out)
+    p = esc(project or "")
+    action = f"/resync/{p}" if project else "/resync"
+    steps = "".join(
+        f'<li class="rs-step rs-pending" data-step="{k}"><span class="rs-mark" aria-hidden="true">{i}</span>'
+        f'<span class="rs-label">{esc(l)}</span><span class="rs-note"></span></li>'
+        for i, (k, l) in enumerate(resync.STEPS, 1))
+    this = (f'<label class="rs-opt"><input type="radio" name="scope" value="project" checked> '
+            f'{p} only <span class="rs-est">{resync.estimate(1)}</span></label>') if project else ""
+    return (
+        f'<form class="rs-form" method="post" action="{action}" data-project="{p}" data-all-action="/resync">'
+        f'<fieldset><legend>What to resync</legend>{this}'
+        f'<label class="rs-opt"><input type="radio" name="scope" value="all"{"" if project else " checked"}> '
+        f'All {n_projects} projects <span class="rs-est">{resync.estimate(n_projects)}</span></label></fieldset>'
+        '<fieldset><legend>Options</legend>'
+        '<label class="rs-opt resync-capture"><input type="checkbox" name="capture" value="1" checked data-resync-capture> '
+        '<span><b>Capture screens from UAT</b><br><span class="rs-sub">Opens the UAT app in a headless browser. '
+        'Never production.</span></span></label>'
+        '<label class="rs-opt rs-indent"><input type="checkbox" name="sizes" value="1" checked> '
+        'Desktop and phone sizes<input type="hidden" name="sizes_present" value="1"></label>'
+        '<span class="rs-signin" data-signin><b data-signin-label>Sign-in state</b>'
+        '<span class="rs-sub">UAT test login via LOOKOUT_UAT_TOKEN. If it is not set, Lookout uses your saved session.</span>'
+        f'<button type="submit" class="btn btn-secondary" formaction="/login/{p}" data-login{marker}>Log in to UAT</button>'
+        '<span class="rs-sub">Opens a Chrome window on this Mac. Log in there, then close it.</span></span>'
+        '<label class="rs-opt"><input type="checkbox" name="llm" value="1"> <span><b>Run LLM steps</b><br>'
+        '<span class="rs-sub">Naming, wiki narrative, decision suggestions. Uses the ICA API.</span></span></label>'
+        '</fieldset>'
+        f'<button type="submit" class="btn btn-primary rs-start" data-start{marker}>Start resync</button>'
+        f'<ol class="rs-steps" aria-label="Progress">{steps}</ol>'
+        '</form>'
+    )
 
 
 def render_shell_header(page_type: str, prefix: str, config: dict, stamp: dict | None = None,
@@ -2065,8 +2120,8 @@ def render_shell_header(page_type: str, prefix: str, config: dict, stamp: dict |
         'aria-label="Search"></form>'
         f'<a class="shell-resync" href="{esc(prefix)}resync.html" data-resync-toggle>{_RESYNC_ICON}Resync{_CARET}</a>'
         '</div>'
-        f'<div class="resync-panel" id="resync-panel">{_resync_forms(project)}'
-        '<p class="resync-hint">Re-runs lookout, then rebuilds these pages. About a minute. Localhost only.</p></div>'
+        f'<div class="resync-panel" id="resync-panel">{_resync_forms(project, len(targets))}'
+        '<p class="resync-hint">Re-reads the code and the running app, then rebuilds these pages. Localhost only.</p></div>'
         '</header>'
     )
 
@@ -2084,9 +2139,9 @@ def _shell(page_type, prefix, config, vault_dir, project, sections):
             render_shell_footer(stamp))
 
 
-def render_resync_page_body(project: str | None) -> str:
-    return ('<h1>Resync</h1><p>Re-run lookout against the targets, then rebuild these pages.</p>'
-            f'<div class="resync-page">{_resync_forms(project)}</div>'
+def render_resync_page_body(project: str | None, n_projects: int = 1) -> str:
+    return ('<h1>Resync</h1><p>Re-reads the code and the running app, then rebuilds these pages.</p>'
+            f'<div class="resync-page">{_resync_forms(project, n_projects)}</div>'
             '<p class="resync-hint">These buttons work when the site is served with '
             '<code>serve_site.py</code> (localhost only); on a static copy they stay disabled.</p>')
 
@@ -2160,9 +2215,30 @@ html, body { max-width: 100%; overflow-x: hidden; }
   color: var(--ink); font-size: 15px; font-weight: 500; text-decoration: none;
 }
 .resync-panel {
-  position: absolute; right: 24px; top: 100%; z-index: 20; display: flex; flex-wrap: wrap; gap: 8px;
-  align-items: center; padding: 12px; background: var(--paper-2); border: 1px solid var(--rule); border-radius: var(--radius);
+  position: fixed; right: 0; top: 0; bottom: 0; z-index: 20; width: min(520px, 100%); overflow-y: auto;
+  box-sizing: border-box; padding: 28px; background: var(--paper-2); border-left: 1px solid var(--rule);
+  display: flex; flex-direction: column; gap: 16px;
 }
+.rs-form { display: flex; flex-direction: column; gap: 18px; }
+.rs-form fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.rs-form legend { font-weight: 600; margin-bottom: 8px; }
+.rs-opt { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; }
+.rs-indent { padding-left: 26px; }
+.rs-est, .rs-sub { color: var(--muted); font-size: 13px; }
+.rs-est { margin-left: auto; }
+.rs-signin { display: flex; flex-direction: column; gap: 8px; margin-left: 26px; padding: 12px 14px;
+  border: 1px solid var(--rule); border-radius: var(--radius); font-size: 13px; }
+.rs-start { min-height: 48px; }
+.rs-steps { list-style: none; margin: 0; padding: 0; }
+.rs-step { display: flex; align-items: center; gap: 12px; min-height: 40px; border-bottom: 1px solid var(--rule); }
+.rs-label { flex: 1; }
+.rs-note { font-family: var(--font-label); font-size: 12px; color: var(--muted); }
+.rs-mark { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px;
+  border-radius: 12px; background: var(--rule); font-size: 12px; font-weight: 600; }
+.rs-running .rs-mark { background: var(--accent); color: var(--paper-2); }
+.rs-done .rs-mark { background: var(--ink); color: var(--paper-2); }
+.rs-failed .rs-mark, .rs-needs_login .rs-mark { background: var(--paper-2); color: var(--accent); border: 2px solid var(--accent); }
+.rs-failed .rs-note, .rs-needs_login .rs-note { color: var(--accent); }
 .resync-panel:not(.open) { display: none; }
 .resync-hint { color: var(--muted); font-size: 13px; margin: 0; }
 .resync-page { display: flex; flex-wrap: wrap; gap: 8px; margin: 1rem 0; }
@@ -2172,7 +2248,6 @@ html, body { max-width: 100%; overflow-x: hidden; }
   .shell { padding: 10px 12px; }
   .shell-nav { flex-basis: 100%; }
   .shell-tools { flex-basis: 100%; }
-  .resync-panel { right: 12px; left: 12px; }
 }
 """
 
@@ -2438,7 +2513,7 @@ def _write_fallback_pages(out_dir: Path, vault_dir: Path, config: dict, sections
         dest.write_text(page.replace("<body>", "<body data-shell-fallback>", 1), encoding="utf-8")
 
     targets = list(config.get("targets", []))
-    put("resync.html", "Resync — lookout", render_resync_page_body(targets[0] if targets else None),
+    put("resync.html", "Resync — lookout", render_resync_page_body(targets[0] if targets else None, len(targets)),
         targets[0] if targets else None, "overview")
     # Nav targets are project-independent section indexes: any not rendered above gets
     # an explanatory page that links on to each project's own page of that type.
