@@ -653,6 +653,18 @@ def render_inline(text: str, note=None, link_index=None) -> str:
 
     def _link(m):
         label, url = m.group(1), m.group(2)
+        if note is not None and url and not re.match(r"^([a-z][a-z0-9+.-]*:|//|#|/)", url, re.I):
+            # Relative link written against the vault tree (issue 191): point it at
+            # the rendered page, or show plain text when the target is not a
+            # vault note (a file in the target repo, a bare directory).
+            path, _, frag = url.partition("#")
+            norm = os.path.normpath((note.rel.parent / path).as_posix()).replace("\\", "/")
+            dest = link_index.get(norm[:-3]) if norm.endswith(".md") else None
+            if dest is not None and hasattr(dest, "out_rel"):
+                href = _relative_href(note.out_rel, dest.out_rel) + (f"#{frag}" if frag else "")
+                return _stash(f'<a href="{html.escape(href, quote=True)}">{html.escape(label)}</a>')
+            return _stash(f'<span class="link-unresolved" title="not in the vault: '
+                          f'{html.escape(url, quote=True)}">{html.escape(label)}</span>')
         return _stash(f'<a href="{html.escape(url, quote=True)}">{html.escape(label)}</a>')
 
     text = _MD_LINK_RE.sub(_link, text)
