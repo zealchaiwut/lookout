@@ -263,6 +263,59 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Location", self._back(target))
         self.end_headers()
 
+    def _finding(self, path: str) -> None:
+        """POST /findings/<project>/<id>/<confirm|dismiss> or /findings/<project>/export (localhost only)."""
+        import findings  # noqa: PLC0415
+
+        parts = path.split("/")
+        if len(parts) == 4 and parts[3] == "export":
+            if parts[2] not in self.valid_targets:
+                self._send(404, b"unknown target")
+                return
+            try:
+                fp, md = findings.export_confirmed(self.vault_dir, parts[2])
+            except Exception as exc:
+                self._send(500, f"export failed: {exc}".encode("utf-8"), "text/plain; charset=utf-8")
+                return
+            body = md.encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/markdown; charset=utf-8")
+            self.send_header("Content-Disposition", f'attachment; filename="{fp.name}"')
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if len(parts) != 5 or parts[4] not in findings.ACTIONS:
+            self._send(404, b"not found")
+            return
+        project, fid, action = parts[2], parts[3], parts[4]
+        if project not in self.valid_targets:
+            self._send(404, b"unknown target")
+            return
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            n = 0
+        form = parse_qs(self.rfile.read(min(n, 65536)).decode("utf-8", "replace")) if n else {}
+        try:
+            status = findings.review(self.vault_dir, project, fid, action)
+        except findings.FindingError as exc:
+            self._send(exc.code, str(exc).encode("utf-8"), "text/plain; charset=utf-8")
+            return
+        except Exception as exc:
+            self._send(500, f"review failed: {exc}".encode("utf-8"), "text/plain; charset=utf-8")
+            return
+        if form.get("redirect"):  # plain form post (no JavaScript): rebuild the page, go back to it
+            self._regen_features()
+            self.send_response(303)
+            self.send_header("Location", f"/findings/index.html#{fid}")
+            self.end_headers()
+            return
+        import json  # noqa: PLC0415
+        self._send(200, json.dumps({"ok": True, "id": fid, "status": status}).encode("utf-8"),
+                   "application/json")
+
     def _build_diagram(self, path: str) -> None:
         """POST /build/diagram/<project>/<kind>/<id> (localhost only): rebuild one diagram + the index."""
         import diagrams_index as di  # noqa: PLC0415
@@ -324,6 +377,9 @@ class Handler(SimpleHTTPRequestHandler):
         if path.startswith("/decisions/"):
             self._decision(path)
             return
+        if path.startswith("/findings/"):
+            self._finding(path)
+            return
         target = None
         if path == "/resync":
             target = None
@@ -353,6 +409,25 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_response(303)
         self.send_header("Location", "/resync-status")
         self.end_headers()
+
+    def _trace_page(self, fs_path: Path, q: str):
+        """trace/index.html with the server-side symptom answer for ?q= (None: serve the static page)."""
+        try:
+            import trace_view as tv
+            vault = getattr(self, "vault_dir", None) or REPO_ROOT / "vault"
+            proj = next((p.name for p in sorted((vault / "projects").iterdir())
+                         if tv.map_view.load_graphs(vault, p.name)), None)
+            if proj is None:
+                return None
+            graphs = tv.map_view.load_graphs(vault, proj)
+            results = tv.render_trace_results(graphs, q, tv.search_extras(vault, proj, graphs))
+            page = fs_path.read_text(encoding="utf-8")
+            page = re.sub(r'(<input type="search" name="q" value=")[^"]*"',
+                          lambda m: m.group(1) + html.escape(q, quote=True) + '"', page, count=1)
+            page = page.replace("</form>", "</form>" + results, 1)
+            return page.replace(_DISABLED_MARK.decode(), "").encode()
+        except Exception:
+            return None
 
     def do_GET(self):
         parsed = urlparse(self.path)
@@ -392,6 +467,12 @@ class Handler(SimpleHTTPRequestHandler):
                 return
             self._send(404, b"not found")
             return
+
+        if rel.rstrip("/") in ("trace", "trace/index.html") and "q" in parse_qs(parsed.query):
+            page = self._trace_page(fs_path, parse_qs(parsed.query)["q"][0])
+            if page is not None:
+                self._send(200, page)
+                return
 
         data = fs_path.read_bytes()
         ctype = self.guess_type(str(fs_path))

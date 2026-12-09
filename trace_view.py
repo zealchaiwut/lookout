@@ -37,12 +37,43 @@ def _tok_score(q: str, words: set, text: str) -> float:
     return best if best >= 0.8 and len(q) > 3 else 0.0
 
 
-def build_index(graphs: dict) -> list:
+def wiki_oneliner(vault, project: str, slug: str) -> str:
+    """First prose paragraph under the wiki page's H1 ('' when there is no wiki page)."""
+    p = Path(vault) / "projects" / project / "wiki" / f"{slug}.md"
+    try:
+        text = p.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+    text = re.sub(r"\A---\n.*?\n---\n", "", text, flags=re.S)
+    for para in re.split(r"\n\s*\n", text):
+        para = para.strip()
+        if para and not para.startswith(("#", "_", "|", "-", "`")):
+            return " ".join(para.split())
+    return ""
+
+
+def search_extras(vault, project: str, graphs: dict) -> dict:
+    """{slug: {"wiki": one-liner, "findings": [titles]}} so the symptom index can match them."""
+    extras = {s: {"wiki": wiki_oneliner(vault, project, s), "findings": []} for s in graphs}
+    try:
+        for f in collect_findings(vault, project, graphs):
+            if f.get("feature") in extras:
+                extras[f["feature"]]["findings"].append(f["title"])
+    except Exception:
+        pass
+    return extras
+
+
+def build_index(graphs: dict, extras: dict = None) -> list:
     """One entry per feature, node and table: {kind,id,feature,label,fields}."""
     entries, tables = [], {}
+    extras = extras or {}
     for slug, g in sorted(graphs.items()):
+        ex = extras.get(slug) or {}
         entries.append({"kind": "feature", "id": slug, "feature": slug, "label": g.get("title") or slug,
-                        "fields": [(W_LABEL, g.get("title") or slug), (W_SUMMARY, g.get("summary") or "")]})
+                        "fields": [(W_LABEL, g.get("title") or slug), (W_SUMMARY, g.get("summary") or ""),
+                                   (W_SUMMARY, ex.get("wiki") or "")]
+                                  + [(W_SUMMARY, t) for t in ex.get("findings") or []]})
         for n in g["nodes"]:
             entries.append({"kind": "node", "id": f"{slug}--{n['id']}", "feature": slug, "node": n["id"],
                             "label": n["title"],
@@ -250,12 +281,46 @@ def _badge(n: dict) -> str:
     return f'<span class="runtime">{escape(n.get("runtime") or "unknown")}</span>'
 
 
-def render_trace_html(project: str, graphs: dict) -> str:
-    entries = build_index(graphs)
+def most_traced(graphs: dict, n: int = 5) -> list:
+    """Slugs of the n features with the most traced nodes (ties by slug)."""
+    return sorted(graphs, key=lambda s: (-len(graphs[s]["nodes"]), s))[:n]
+
+
+def render_trace_results(graphs: dict, query: str, extras: dict = None) -> str:
+    """Server-side answer to a symptom: matching-feature chips and the best match, or the empty state."""
+    q = (query or "").strip()
+    if not q:
+        return ""
+    hits = [r for r in search(build_index(graphs, extras), q, limit=100)]
+    feats = list(dict.fromkeys(r["feature"] for r in hits))
+    if not feats:
+        links = "".join(f'<li><a href="#trace-{escape(s)}">{escape(graphs[s].get("title") or s)}</a></li>'
+                        for s in most_traced(graphs))
+        return (f'<div class="trace-results empty" data-trace-results role="status"><p>No trace matches '
+                f'&ldquo;{escape(q)}&rdquo;. Try a feature, route, function or table name. '
+                f'The five most traced features:</p><ul class="trace-top">{links}</ul></div>')
+    chips = "".join(f'<a class="chip{" best" if i == 0 else ""}" href="#trace-{escape(s)}">'
+                    f'{escape(graphs[s].get("title") or s)}</a>' for i, s in enumerate(feats[:8]))
+    best = feats[0]
+    return (f'<div class="trace-results" data-trace-results data-best="{escape(best)}" role="status">'
+            f'<p>Best match: <a class="trace-best" href="#trace-{escape(best)}">'
+            f'{escape(graphs[best].get("title") or best)}</a></p><div class="chips">{chips}</div></div>')
+
+
+def _search_form(query: str) -> str:
+    return ('<form class="trace-search" role="search" action="index.html" method="get">'
+            f'<input type="search" name="q" value="{escape(query)}" data-trace-search '
+            'placeholder="Describe a symptom, e.g. duplicate activity after sync" aria-label="Symptom search">'
+            '<button type="submit">Trace</button></form>')
+
+
+def render_trace_html(project: str, graphs: dict, vault=None, query: str = "") -> str:
+    extras = search_extras(vault, project, graphs) if vault is not None else {}
+    entries = build_index(graphs, extras)
     out = [f'<section class="trace-view"><h1>Trace — {escape(project)}</h1>',
            '<p class="legend">Search a symptom (feature, node, symbol, file or table words). '
            'Each trace walks back from an endpoint to its sources.</p>',
-           '<input type="search" data-trace-search placeholder="e.g. strava stryd duplicate" aria-label="Symptom search">',
+           _search_form(query), render_trace_results(graphs, query, extras),
            '<ul class="trace-index">']
     anchors = _table_anchors(t for g in graphs.values() for n in g["nodes"]
                              for t in (n.get("reads") or []) + (n.get("writes") or []))
@@ -268,16 +333,34 @@ def render_trace_html(project: str, graphs: dict) -> str:
                    f'<a href="{escape(href)}">{escape(e["label"])}</a></li>')
     out.append("</ul>")
     tables = {}
+    findings, hist = [], {}
+    if vault is not None:
+        try:
+            findings = collect_findings(vault, project, graphs)
+            hist = (json.loads((Path(vault) / "projects" / project / "history.json").read_text())
+                    .get("nodes") or {})
+        except Exception:
+            pass
     for slug, g in sorted(graphs.items()):
         nodes = {n["id"]: n for n in g["nodes"]}
+        g = dict(g, slug=slug)
+        ctx = _ctx(project, vault, g)
+        extra = {"findings": findings, "history": hist.get(slug, {})}
         out.append(f'<section class="trace-feature" id="trace-{escape(slug)}"><h2>{escape(g.get("title") or slug)}</h2>')
+        try:
+            out.append(f'<figure class="trace-diagram" data-diagram="trace-{escape(slug)}">'
+                       f'{render_trace_svg(g, "", ctx)}</figure>' + render_trace_panel(g, "", ctx, extra))
+        except Exception as exc:  # the text list below still renders
+            print(f"trace_view: diagram skipped for {slug}: {exc}", file=sys.stderr)
+        out.append(f'<p><a class="trace-text-link" href="#trace-text-{escape(slug)}">Open as text list</a></p>'
+                   f'<div class="trace-text" id="trace-text-{escape(slug)}">')
         for s in start_nodes(g):
             out.append(f'<h3>From {escape(nodes[s]["title"])} {_badge(nodes[s])}</h3><ol class="trace-paths">')
             for path in trace_back(g, s):
                 out.append("<li>" + " → ".join(
                     f'{escape(nodes[i]["title"])} {_badge(nodes[i])}' for i in path) + "</li>")
             out.append("</ol>")
-        out.append("</section>")
+        out.append("</div></section>")
         for n in g["nodes"]:
             for t in (n.get("reads") or []) + (n.get("writes") or []):
                 tables.setdefault(t, set()).add(slug)
@@ -289,6 +372,188 @@ def render_trace_html(project: str, graphs: dict) -> str:
         out.append("</ul></section>")
     out.append("</section>")
     return "\n".join(out)
+
+
+# ----------------------------------------------------------- trace diagram (#177)
+
+STAGES = [("screen", "Screen"), ("route", "API route"), ("service", "Service"),
+          ("function", "Called functions"), ("table", "Tables")]
+
+
+def _focal_service(g: dict, services: list, symptom: str, kids: dict):
+    """The service that matches the symptom; else the one with the widest fan-out."""
+    nodes = {n["id"]: n for n in g["nodes"]}
+    qs = set(tokens(symptom))
+    best, best_s = None, (0, 0)
+    for sid in services:
+        n = nodes[sid]
+        hit = len(qs & set(tokens(" ".join([n["title"], n.get("symbol") or "", n.get("summary") or ""]))))
+        sc = (hit, len(kids.get(sid, [])))
+        if best is None or sc > best_s:
+            best, best_s = sid, sc
+    return best
+
+
+def build_trace_graph(g: dict, symptom: str = "") -> dict:
+    """Stage-column graph for diagram_render: screen -> route -> service -> functions -> tables.
+
+    Columns are stages (the renderer's zone key); each box carries its runtime as a badge.
+    Children of one caller that share a column are one fan-out (edge `fan`).
+    """
+    nodes = {n["id"]: n for n in g["nodes"]}
+    out = {}
+    for e in g.get("edges") or []:
+        if e["from"] in nodes and e["to"] in nodes and e["from"] != e["to"]:
+            out.setdefault(e["from"], []).append(e["to"])
+    screens = [n["id"] for n in g["nodes"] if n.get("type") == "ui"]
+    entries = [i for i in (g.get("entry_points") or []) if i in nodes and i not in screens] or \
+        [i for i in start_nodes(g) if i not in screens]
+    depth, frontier = {i: 0 for i in entries}, list(entries)
+    while frontier:
+        nxt = []
+        for i in frontier:
+            for c in out.get(i, []):
+                if c not in depth and c not in screens:
+                    depth[c] = depth[i] + 1
+                    nxt.append(c)
+        frontier = nxt
+    stage = {i: ("route", "service", "function")[min(d, 2)] for i, d in depth.items()}
+    for sc in screens:
+        stage[sc] = "screen"
+    services = [i for i, v in stage.items() if v == "service"]
+    kids = {i: [c for c in out.get(i, []) if stage.get(c) == "function"] for i in services}
+    focal = _focal_service(g, services, symptom, kids) if services else None
+
+    def mk(i, st):
+        n = nodes[i]
+        return {"id": i, "type": n.get("type") or "python", "title": n["title"], "runtime": st,
+                "badge": n.get("runtime") or "unknown", "summary": n.get("summary") or n["title"],
+                "focal": i == focal}
+    order = {"screen": 0, "route": 1, "service": 2, "function": 3}
+    outn = [mk(i, stage[i]) for i in sorted(stage, key=lambda i: (order[stage[i]], depth.get(i, 0)))]
+    edges = []
+    for a, cs in out.items():
+        if a not in stage:
+            continue
+        for c in cs:
+            if c in stage and c != a:
+                edges.append({"from": a, "to": c, "label": "starts" if a in screens else "calls"})
+    by_src = {}
+    for e in edges:
+        by_src.setdefault((e["from"], stage[e["to"]]), []).append(e)
+    for (src, st), es in by_src.items():
+        if len(es) > 1:
+            for e in es:
+                e["fan"] = f"{src}>{st}"
+    tabs = {}
+    for i in stage:
+        for t in nodes[i].get("writes") or []:
+            tabs.setdefault(t, []).append(i)
+    for t, ws in sorted(tabs.items()):
+        outn.append({"id": f"tbl:{t}", "type": "db", "title": t, "runtime": "table",
+                     "badge": nodes[ws[0]].get("runtime") or "database", "summary": f"Table {t}"})
+        for w in ws:
+            edges.append({"from": w, "to": f"tbl:{t}", "label": "writes"})
+    return {"title": f"{g.get('title') or g.get('slug') or 'Trace'} — trace",
+            "entry_points": screens or entries, "zone_order": [k for k, _ in STAGES], "nodes": outn, "edges": edges}
+
+
+def _ctx(project, vault, g) -> dict:
+    """Link and panel context: github repo, snapshot sha, wiki pages, history, findings."""
+    c = {"project": project, "github": "", "sha": g.get("commit_sha") or "HEAD", "vault": vault}
+    try:
+        c["github"] = map_view._runtime_labels(project, None)[2]
+    except Exception:
+        pass
+    return c
+
+
+def _page_href(ctx, slug, tail="") -> str:
+    """Wiki (else atlas) page for a feature, else the project discovery page."""
+    project, vault = ctx["project"], ctx.get("vault")
+    for sub in ("wiki", "atlas"):
+        if vault is not None and (Path(vault) / "projects" / project / sub / f"{slug}.md").is_file():
+            return f"../notes/projects/{project}/{sub}/{slug}.html{tail if sub == 'wiki' else ''}"
+    return ""
+
+
+def _link(ctx, g, n) -> dict:
+    """{href, kind, code, wiki}: where a box goes, plus its code and wiki buttons."""
+    project, slug = ctx["project"], g.get("slug") or ""
+    disc = f"../notes/projects/{project}/discovery.html"
+    code = ""
+    src = next((x for x in g.get("nodes", []) if x["id"] == n["id"]), {})
+    if ctx["github"] and src.get("file"):
+        ln = f'#L{src["line_start"]}' if src.get("line_start") else ""
+        code = f'https://github.com/{ctx["github"]}/blob/{ctx["sha"]}/{src["file"]}{ln}'
+    wiki = _page_href(ctx, slug) or disc
+    if n["runtime"] == "screen":
+        href = _page_href(ctx, slug, "#where-you-see-it") or disc
+    elif n["runtime"] == "table":
+        href = _page_href(ctx, slug, "#schema") or disc + "#module-map"
+    elif n["runtime"] == "route":
+        href = _page_href(ctx, slug, "#api-reference") or disc + "#api-map"
+    else:
+        href = code or wiki
+    return {"href": href or f"#trace-{slug}", "code": code, "wiki": wiki}
+
+
+def _panel_html(tg: dict, g: dict, ctx: dict, extra: dict) -> str:
+    esc = escape
+    nodes = {n["id"]: n for n in tg["nodes"]}
+    title = lambda i: nodes[i]["title"]
+    src = {n["id"]: n for n in g["nodes"]}
+    out = []
+    for n in tg["nodes"]:
+        i = n["id"]
+        callers = [e["from"] for e in tg["edges"] if e["to"] == i and e["label"] != "writes"]
+        callees = [e["to"] for e in tg["edges"] if e["from"] == i and e["label"] != "writes"]
+        writes = [e["to"] for e in tg["edges"] if e["from"] == i and e["label"] == "writes"]
+        writers = [e["from"] for e in tg["edges"] if e["to"] == i and e["label"] == "writes"]
+        orig = src.get(i, {})
+        lst = lambda ids: ", ".join(f'<a href="#" data-pick-node="{esc(x)}">{esc(title(x))}</a>' for x in ids) or "—"
+        kind = {"screen": "Screen", "route": "API route", "service": "Service",
+                "function": "Function", "table": "Table"}.get(n["runtime"], n["runtime"])
+        file = orig.get("file") or ""
+        fnd = [f for f in extra.get("findings", [])
+               if f.get("feature") == g.get("slug") and (not f.get("code_file") or f["code_file"] == file)]
+        hist = len((extra.get("history") or {}).get(i) or [])
+        settings = orig.get("settings") or []
+        links = n["links"]
+        btn = (f'<a class="tp-btn" data-act="code" href="{esc(links["code"])}">Open code on GitHub</a>' if links["code"] else "") + \
+              f'<a class="tp-btn" data-act="wiki" href="{esc(links["wiki"])}">Wiki</a>'
+        rows = [("Runs on", esc(n["badge"])), ("File", f"<code>{esc(file)}</code>" if file else "—"),
+                ("Called by", lst(callers)), ("Calls", lst(callees)),
+                ("Writes" if n["runtime"] != "table" else "Written by", lst(writes or writers)),
+                ("Related settings", ", ".join(esc(x) for x in settings) or "—"),
+                ("Findings", str(len(fnd))), ("History", f"{hist} change(s)")]
+        out.append(f'<div class="tp-panel" data-panel-node="{esc(i)}"{"" if n.get("focal") or (i == tg["_default"]) else " hidden"}>'
+                   f'<div class="tp-kicker">{esc(kind)}</div><b>{esc(n["title"])}</b>'
+                   f'<p>{esc(n["summary"])}</p><dl>'
+                   + "".join(f"<dt>{k}</dt><dd>{v}</dd>" for k, v in rows)
+                   + f'</dl><div class="tp-links">{btn}</div></div>')
+    return f'<aside class="tp" aria-label="Selected box">{"".join(out)}</aside>'
+
+
+def render_trace_svg(g: dict, symptom: str = "", ctx: dict = None) -> str:
+    import diagram_render as dr
+    tg = build_trace_graph(g, symptom)
+    if ctx:
+        for n in tg["nodes"]:
+            n["links"] = _link(ctx, g, n)
+            n["href"] = n["links"]["href"]
+            n["panel"] = n["id"]
+    used = {n["runtime"] for n in tg["nodes"]}
+    return dr.render_svg(tg, {k: v for k, v in STAGES if k in used}, tg["title"])
+
+
+def render_trace_panel(g: dict, symptom: str = "", ctx: dict = None, extra: dict = None) -> str:
+    tg = build_trace_graph(g, symptom)
+    for n in tg["nodes"]:
+        n["links"] = _link(ctx, g, n)
+    foc = [n["id"] for n in tg["nodes"] if n.get("focal")]
+    tg["_default"] = foc[0] if foc else tg["nodes"][0]["id"]
+    return _panel_html(tg, g, ctx, extra or {})
 
 
 def main(argv=None) -> int:
