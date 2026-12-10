@@ -33,15 +33,65 @@
     });
   });
 
-  // Resync: the top-bar link opens the panel in place; without JS it is a plain link to resync.html.
-  doc.querySelectorAll("[data-resync-toggle]").forEach(function (a) {
+  // Resync: the top-bar link opens the panel in place (dimmed backdrop, title and close button at the
+  // top, focus kept inside, Escape closes); without JS it is a plain link to resync.html.
+  (function () {
     var panel = doc.getElementById("resync-panel");
-    if (!panel) return;
-    a.addEventListener("click", function (e) {
-      e.preventDefault();
-      panel.classList.toggle("open");
+    var toggles = doc.querySelectorAll("[data-resync-toggle]");
+    if (!panel || !toggles.length) return;
+    var backdrop = doc.querySelector(".resync-backdrop");
+    var opener = null;
+    var FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
+    function isOpen() { return panel.classList.contains("open"); }
+    function setOpen(on) {
+      panel.classList.toggle("open", on);
+      if (backdrop) backdrop.classList.toggle("open", on);
+      toggles.forEach(function (t) { t.setAttribute("aria-expanded", String(on)); });
+      if (on) {
+        opener = doc.activeElement;
+        var close = panel.querySelector(".resync-close");
+        if (close) close.focus();
+      } else if (opener && opener.focus) {
+        opener.focus();
+      }
+    }
+    toggles.forEach(function (a) {
+      a.addEventListener("click", function (e) { e.preventDefault(); setOpen(!isOpen()); });
     });
-  });
+    doc.querySelectorAll("[data-resync-close]").forEach(function (b) {
+      b.addEventListener("click", function () { if (isOpen()) setOpen(false); });
+    });
+    doc.addEventListener("keydown", function (e) {
+      if (!isOpen()) return;
+      if (e.key === "Escape") { e.preventDefault(); setOpen(false); return; }
+      if (e.key !== "Tab") return;
+      var items = Array.prototype.filter.call(panel.querySelectorAll(FOCUSABLE),
+        function (el) { return el.offsetParent !== null; });
+      if (!items.length) return;
+      var first = items[0], last = items[items.length - 1];
+      if (!panel.contains(doc.activeElement)) { e.preventDefault(); first.focus(); }
+      else if (e.shiftKey && doc.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && doc.activeElement === last) { e.preventDefault(); first.focus(); }
+    });
+  })();
+
+  // Phone layout: the Features button opens the sidebar as a drawer (inline when JS is off).
+  (function () {
+    var btn = doc.querySelector("[data-sidebar-toggle]");
+    var side = doc.querySelector("aside.sidebar");
+    if (!btn || !side) return;
+    var back = doc.querySelector(".drawer-backdrop");
+    doc.documentElement.classList.add("js-drawer");
+    function set(on) {
+      side.classList.toggle("open", on);
+      if (back) back.classList.toggle("open", on);
+      btn.setAttribute("aria-expanded", String(on));
+    }
+    btn.addEventListener("click", function () { set(!side.classList.contains("open")); });
+    if (back) back.addEventListener("click", function () { set(false); });
+    doc.addEventListener("keydown", function (e) { if (e.key === "Escape") set(false); });
+    side.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("a")) set(false); });
+  })();
 
   // Highlight: mark the element targeted by the URL hash.
   function highlight() {
@@ -594,6 +644,7 @@ document.querySelectorAll('section.fp').forEach(function(sec){
         poll();
       });
     });
+    if (location.protocol === "file:") return; // opened from disk: there is no server to ask
     send("/resync/status", { headers: { Accept: "application/json" } }).then(function (r) { return r.json(); })
       .then(function (st) { if (st.running) { timer = setInterval(poll, 1000); paint(st); } }).catch(function () {});
   });

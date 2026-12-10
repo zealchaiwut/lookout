@@ -31,9 +31,7 @@ REPORT_LIMIT = 20
 
 # Browser-check failures owned by another ticket: check name -> ticket that fixes it.
 # Anything not listed here fails the run.
-EXPECTED_BROWSER: dict[str, str] = {
-    "nav_keeps_project": "Fix C (sprint-34 per-project nav tickets)",
-}
+EXPECTED_BROWSER: dict[str, str] = {}
 
 
 class _Page(HTMLParser):
@@ -235,7 +233,8 @@ def static_checks(root: Path) -> dict[str, list[str]]:
 # ---- browser checks (optional) -------------------------------------------------------------
 
 BROWSER_CHECKS = ("console_errors", "header_one_line", "no_hscroll", "fragment_visible",
-                  "nav_keeps_project")
+                  "nav_keeps_project", "right_gap", "resync_panel")
+MAX_RIGHT_GAP = 120
 VIEWPORTS = (("1440", 1440, 900), ("390", 390, 844))
 
 
@@ -280,6 +279,25 @@ def browser_checks(root: Path) -> dict[str, list[str]] | None:
                           return h.getBoundingClientRect().height <= 80; }""")
                         if not one:
                             res["header_one_line"].append(where)
+                    if w >= 1440:
+                        gap = pg.evaluate("""() => { const m = document.querySelector('main.content');
+                          if (!m) return 0; let r = 0;
+                          m.querySelectorAll('*').forEach(e => { const b = e.getBoundingClientRect();
+                            if (b.width > 0 && b.height > 0) r = Math.max(r, b.right); });
+                          return window.innerWidth - r; }""")
+                        if gap > MAX_RIGHT_GAP:
+                            res["right_gap"].append(f"{where}: {round(gap)} px empty on the right")
+                    if pg.query_selector("[data-resync-toggle]"):
+                        pg.click("[data-resync-toggle]")
+                        vis = pg.evaluate("""() => { const vp = [innerWidth, innerHeight];
+                          const ok = s => { const e = document.querySelector(s); if (!e) return false;
+                            const r = e.getBoundingClientRect();
+                            return r.width > 0 && r.height > 0 && r.top >= 0 && r.left >= 0
+                              && r.bottom <= vp[1] + 1 && r.right <= vp[0] + 1; };
+                          return ok('#resync-panel .resync-title') && ok('#resync-panel .resync-close'); }""")
+                        if not vis:
+                            res["resync_panel"].append(where)
+                        pg.keyboard.press("Escape")
                     if w <= 390 and pg.evaluate(
                             "() => document.documentElement.scrollWidth > window.innerWidth + 1"):
                         res["no_hscroll"].append(where)
