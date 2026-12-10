@@ -132,15 +132,30 @@ def _resolve(root: Path, page: Path, link: str):
     return rel is not None and (root / rel).is_file()
 
 
+def _resolve_legacy(root: Path, page: Path, link: str):
+    """#191 resolver, behaviour unchanged for crawl(): resolves against the
+    real filesystem, as the original crawler did."""
+    link, _ = urldefrag(link)
+    if not link or _is_external(link):
+        return True
+    path = unquote(urlparse(link).path)
+    base = root if path.startswith("/") else page.parent
+    target = (base / path.lstrip("/")).resolve()
+    if target.is_dir():
+        target = target / "index.html"
+    return target.is_file()
+
+
 def crawl(root: Path):
-    """Back-compat (#191): (broken links, placeholders)."""
+    """Back-compat (#191): (broken links, placeholders). Behaviour unchanged;
+    the stricter link check lives in static_checks()."""
     root = root.resolve()
     broken, placeholders = [], []
     for page in sorted(root.rglob("*.html")):
         p = _parse(page)
         rel = page.relative_to(root).as_posix()
         for link in p.links:
-            if not _resolve(root, page, link):
+            if not _resolve_legacy(root, page, link):
                 broken.append((rel, link))
         text = "".join(p.text)
         for rx in PLACEHOLDERS:
