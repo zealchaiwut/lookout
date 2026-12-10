@@ -36,7 +36,7 @@ BODY = "feature=est&question=Is+it+newer+or+calibrated%3F&answer=Calibrated+wins
 
 
 def _page(tmp_path):
-    return (tmp_path / "site/notes/projects/t/wiki/est.html").read_text()
+    return (tmp_path / "site/t/wiki/est.html").read_text()
 
 
 def test_183__question_has_answer_form(tmp_path):

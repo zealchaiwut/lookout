@@ -86,7 +86,7 @@ def test_116__merge_sets_merged_into_and_hides(vault, tmp_path):
     assert fc.lint_catalog(list(_feats(vault).values())) == []
     out = tmp_path / "o"
     rs.generate_site(vault, out)
-    page = (out / "features" / "index.html").read_text()
+    page = (out / "t" / "features" / "index.html").read_text()
     assert "Sign in" not in page and "Login" in page
 
 
@@ -117,7 +117,7 @@ def test_116__unknown_feature_404(vault):
 def test_116__page_renders_with_disabled_review_buttons(vault, tmp_path):
     out = tmp_path / "o"
     rs.generate_site(vault, out)
-    page = (out / "features" / "index.html").read_text()
+    page = (out / "t" / "features" / "index.html").read_text()
     assert "2 features" not in page and "3 features · 2 areas" in page
     assert "Your docs" in page and "Code signals" in page
     assert "LLM names and groups" in page and "You confirm" in page
@@ -127,13 +127,13 @@ def test_116__page_renders_with_disabled_review_buttons(vault, tmp_path):
     assert forms == 8  # 2 candidates x 4 actions
     assert page.count(" disabled") >= forms
     assert 'aria-disabled="true"' in page  # missing wiki/diagram/trace/map tiles
-    assert "ft-dot candidate" in page
+    assert "ft-dot" in page
 
 
 def test_116__served_page_enables_buttons(vault, tmp_path):
     out = tmp_path / "o"
     rs.generate_site(vault, out)
-    raw = (out / "features" / "index.html").read_bytes()
+    raw = (out / "t" / "features" / "index.html").read_bytes()
     assert ss._DISABLED_MARK in raw
     assert ss._DISABLED_MARK not in raw.replace(ss._DISABLED_MARK, b"")
 

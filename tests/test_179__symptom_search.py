@@ -55,10 +55,11 @@ def test_179__query_is_escaped():
 
 
 def test_179__server_answers_without_js(tmp_path):
-    out = tmp_path / "trace"
-    out.mkdir()
+    out = tmp_path / "perf-coach" / "trace"
+    out.mkdir(parents=True)
     (out / "index.html").write_text(tv.render_trace_html("perf-coach", _g(), VAULT))
     h = object.__new__(serve_site.SimpleHTTPRequestHandler)
+    h.valid_targets = ["perf-coach"]
     page = serve_site.Handler._trace_page(h, out / "index.html", "training load") \
         if hasattr(serve_site, "Handler") else None
     assert page is not None and b'data-best="training-load"' in page
