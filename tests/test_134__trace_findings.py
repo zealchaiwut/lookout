@@ -40,7 +40,9 @@ def test_trace_back_walks_to_sources():
 
 def test_trace_page_has_runtime_badges_and_search():
     html = tv.render_trace_html("perf-coach", _g())
-    assert 'class="runtime"' in html and "data-trace-search" in html and "<script" not in html
+    assert "data-trace-search" in html and "<script" not in html
+    one = tv.render_trace_feature("perf-coach", "race-finish-estimate", _g())  # one feature per page (#202)
+    assert 'class="runtime"' in one and "<script" not in one
 
 
 def test_findings_have_ids_kinds_evidence_and_wiki_links():
@@ -52,7 +54,7 @@ def test_findings_have_ids_kinds_evidence_and_wiki_links():
     for f in fs:
         assert f'id="{f["id"]}"' in html
     assert html.count('class="wiki-link"') == len(fs)
-    assert "notes/projects/perf-coach/wiki/race-finish-estimate.html#debug" in html
+    assert "wiki/race-finish-estimate.html#debug" in html
 
 
 def test_drift_flags_appear_with_ids(tmp_path):
@@ -78,6 +80,6 @@ def test_verify_snippet_when_graph_knows_tables(tmp_path):
 def test_site_writes_trace_and_findings_pages(tmp_path):
     import render_site
     render_site.generate_site(VAULT, tmp_path)
-    assert "data-trace-search" in (tmp_path / "trace" / "index.html").read_text()
-    assert re.search(r'id="F-[0-9a-f]{6}"', (tmp_path / "findings" / "index.html").read_text())
+    assert "data-trace-search" in (tmp_path / "perf-coach" / "trace" / "index.html").read_text()
+    assert re.search(r'id="F-[0-9a-f]{6}"', (tmp_path / "perf-coach" / "findings" / "index.html").read_text())
     assert "trace-index" in (Path(__file__).parent.parent / "site/assets/lookout.js").read_text()
