@@ -1185,7 +1185,11 @@ body {
 .tree details details { margin-left: .5rem; }
 .count { color: var(--text-muted); font-weight: 400; }
 .content { flex: 1 1 auto; min-width: 0; padding: 2rem 2.5rem 6rem; }
-.inner > *:not(.table-wrap) { max-width: 72ch; }
+.inner > *:not(.table-wrap):is(p, ul, ol, blockquote, h1, h2, h3) { max-width: 72ch; }
+.content { max-width: 1280px; }
+.inner > .table-wrap, .inner > table { max-width: 100%; }
+.sidebar-toggle { display: none; }
+.drawer-backdrop { display: none; }
 .crumb {
   font-family: var(--mono); font-size: 12.5px; color: var(--text-muted);
   margin-bottom: .35rem;
@@ -1282,6 +1286,22 @@ td code, th code { white-space: pre-wrap; word-break: break-word; }
     border-right: none; border-bottom: 1px solid var(--rule);
   }
   .content { padding: 1.25rem 1rem 4rem; }
+  .inner, .inner > * { max-width: 100%; min-width: 0; }
+  .inner img, .inner svg, .inner pre, .inner table { max-width: 100%; }
+  .inner { overflow-wrap: anywhere; }
+  /* With JS the sidebar becomes a drawer opened by the Features button; without JS it stays inline. */
+  .js-drawer .sidebar-toggle {
+    display: inline-flex; align-items: center; min-height: 44px; margin: 10px 12px 0; padding: 0 16px;
+    border: 1px solid var(--rule-solid); border-radius: 8px; background: var(--paper-2); color: var(--ink);
+    font: 600 14px var(--font-node); cursor: pointer;
+  }
+  .js-drawer .sidebar {
+    position: fixed; z-index: 40; top: 0; bottom: 0; left: 0; width: min(300px, 86vw); height: 100%;
+    overflow-y: auto; border-right: 1px solid var(--rule); transform: translateX(-102%); visibility: hidden;
+    transition: transform .18s ease, visibility 0s .18s;
+  }
+  .js-drawer .sidebar.open { transform: none; visibility: visible; transition: transform .18s ease; }
+  .js-drawer .drawer-backdrop.open { display: block; position: fixed; inset: 0; z-index: 35; background: color-mix(in srgb, var(--ink) 45%, transparent); }
 }
 """
 
@@ -1473,9 +1493,14 @@ def render_shell_header(page_type: str, prefix: str, config: dict, stamp: dict |
         f'data-search-index="{esc(prefix + project + "/search-index.json") if project else ""}" data-prefix="{esc(prefix)}">'
         f'{_SEARCH_ICON}<input type="search" name="q" placeholder="Search features, APIs, files, findings" '
         'aria-label="Search"></form>'
-        f'<a class="shell-resync" href="{esc(prefix)}resync.html" data-resync-toggle>{_RESYNC_ICON}Resync{_CARET}</a>'
+        f'<a class="shell-resync" href="{esc(prefix)}resync.html" aria-label="Resync" data-resync-toggle>'
+        f'{_RESYNC_ICON}<span class="shell-resync-label">Resync</span>{_CARET}</a>'
         '</div>'
-        f'<div class="resync-panel" id="resync-panel">{_resync_forms(project, len(targets))}'
+        '<div class="resync-backdrop" data-resync-close></div>'
+        '<div class="resync-panel" id="resync-panel" role="dialog" aria-modal="true" aria-labelledby="resync-title">'
+        '<span class="resync-head"><h2 id="resync-title" class="resync-title">Resync</h2>'
+        '<button type="button" class="resync-close" data-resync-close aria-label="Close Resync panel">&times;</button></span>'
+        f'{_resync_forms(project, len(targets))}'
         '<p class="resync-hint">Re-reads the code and the running app, then rebuilds these pages. Localhost only.</p></div>'
         '</header>'
     )
@@ -1595,6 +1620,13 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .rs-failed .rs-mark, .rs-needs_login .rs-mark { background: var(--paper-2); color: var(--accent); border: 2px solid var(--accent); }
 .rs-failed .rs-note, .rs-needs_login .rs-note { color: var(--accent); }
 .resync-panel:not(.open) { display: none; }
+.resync-backdrop { display: none; }
+.resync-backdrop.open { display: block; position: fixed; inset: 0; z-index: 19; background: color-mix(in srgb, var(--ink) 45%, transparent); }
+.resync-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.resync-title { font: 400 28px/1.1 var(--font-title); margin: 0; padding: 0; border: 0; }
+.resync-close { min-width: 44px; min-height: 44px; border: 1px solid var(--rule-solid); border-radius: 8px;
+  background: var(--paper-2); color: var(--ink); font-size: 24px; line-height: 1; cursor: pointer; }
+.shell-resync-label { display: inline; }
 .resync-hint { color: var(--muted); font-size: 13px; margin: 0; }
 .resync-page { display: flex; flex-wrap: wrap; gap: 8px; margin: 1rem 0; }
 .shell-footer { display: flex; justify-content: flex-end; padding: 12px 16px; border-top: 1px solid var(--rule); }
@@ -1609,9 +1641,18 @@ html, body { max-width: 100%; overflow-x: hidden; }
   .shell-resync { flex: none; }
 }
 @media (max-width: 720px) {
-  .shell { padding: 10px 12px; }
-  .shell-nav { flex-basis: 100%; }
-  .shell-tools { flex-basis: 100%; }
+  /* Row 1: brand, project switcher, Resync icon. Row 2: search, full width. Then the section strip. */
+  .shell { padding: 10px 12px; gap: 8px 10px; }
+  .shell-brand { order: 1; }
+  .shell-projects { order: 2; min-width: 0; flex: 1 1 auto; }
+  .shell-projects summary { min-height: 44px; padding: 0 10px; font-size: 15px; }
+  .shell-tools { flex-basis: 100%; display: contents; }
+  .shell-resync { order: 3; margin-left: auto; width: 44px; padding: 0; justify-content: center; }
+  .shell-resync-label, .shell-resync .caret { display: none; }
+  .shell-search { order: 4; flex: 1 1 100%; min-width: 0; }
+  .shell-nav { order: 5; flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; min-width: 0; }
+  .shell-nav a { white-space: nowrap; }
+  .resync-panel { padding: 16px; }
 }
 """
 
@@ -1830,6 +1871,8 @@ def _page(title: str, crumb: str, body: str, sidebar: str, css_href: str, home_h
 </head>
 <body>
 {header}
+<button type="button" class="sidebar-toggle" data-sidebar-toggle aria-expanded="false">Features</button>
+<div class="drawer-backdrop" data-sidebar-close></div>
 <div class="layout">
 <aside class="sidebar">
 <a class="brand" href="{html.escape(home_href)}">lookout</a>
