@@ -56,7 +56,7 @@ def test_168__four_runtime_boxes_in_order_with_counts(tmp_path):
     assert "workouts" in lives["database"] and "plans" in lives["database"]
     assert "nightly" in lives["worker"]
     h = ph.render_how_it_runs(v, "x", _ty(tmp_path))
-    assert h.count("→") == 3 and 'href="diagrams/index.html"' in h and "Open system diagram" in h
+    assert h.count("→") == 3 and 'href="diagrams/index.html#system"' in h and "Open system diagram" in h
 
 
 def test_168__no_runtimes_uses_index_or_hides(tmp_path):

@@ -212,7 +212,7 @@ def build(vault, project, targets_yaml=None, only=None):
         pages["system.html"] = (f"How {project} runs", system_diagram.render_html(vault, project, targets_yaml))
     grid.append(_card("System", f"How {project} runs",
                       ", ".join(b["title"] for b in boxes) or "Where each part runs",
-                      "system.html" if sysparts else "../index.html"))
+                      "system.html" if sysparts else "../index.html", cid="system"))
     nfeat = 0
     for f in fp.visible(fp.load(vault, project)):
         if f.get("status") != "confirmed":
