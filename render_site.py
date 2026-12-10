@@ -1672,6 +1672,9 @@ def render_feature_tree(project: str, entries: list, notes: list, current, vault
         if cur_slug not in {e["slug"] for e in entries}:
             cur_slug = None
 
+    if wiki_mode0 := (current is not None and current.out_rel.parts[:2] == (project, "wiki")):
+        cur_slug = current.out_rel.stem
+
     def href_to(note):
         return esc(_relative_href(current.out_rel, note.out_rel) if current else note.out_rel.as_posix())
 
@@ -1694,7 +1697,28 @@ def render_feature_tree(project: str, entries: list, notes: list, current, vault
                 out.append(f'<a class="ft-badge" href="{href_to(target)}" title="{label}">{letter}</a>')
         return "".join(out)
 
+    wiki_mode = current is not None and current.out_rel.parts[:2] == (project, "wiki")
+    wiki_stem = current.out_rel.stem if wiki_mode else None
+
+    def wiki_leaf(e):
+        wp = __import__("wiki_page")
+        slug, title = e["slug"], esc(str(e.get("title") or e["slug"]))
+        if wp.is_written(vault_dir, project, slug):
+            is_cur = slug == wiki_stem
+            cur = ' aria-current="page"' if is_cur else ""
+            return (f'<li class="{"ft-leaf current" if is_cur else "ft-leaf"}" data-slug="{esc(slug)}">'
+                    f'<span class="ft-dot" title="confirmed"></span><a class="ft-title" href="{esc(slug)}.html"{cur}>'
+                    f'{title}</a></li>')
+        return (f'<li class="ft-leaf ft-unwritten" data-slug="{esc(slug)}"><span class="ft-dot" title="confirmed"></span>'
+                f'<span class="ft-title">{title}</span>'
+                f'<span class="ft-reason">Not written yet: needs an LLM resync</span>'
+                f'<form class="wiki-write" method="post" action="/wiki/{esc(project)}/{esc(slug)}/write">'
+                f'<button type="submit" class="btn btn-sm" disabled data-needs-server="1" '
+                f'data-write-wiki="{esc(slug)}">Write it</button></form></li>')
+
     def leaf(e):
+        if wiki_mode:
+            return wiki_leaf(e)
         slug = e["slug"]
         is_cur = slug == cur_slug
         status = e.get("status", "confirmed")
@@ -1739,7 +1763,15 @@ def render_feature_tree(project: str, entries: list, notes: list, current, vault
 
     area_body = (f'<div class="ft-heading">Confirmed · {len(confirmed)}</div>' + group_details(area_groups)
                  if confirmed else empty_state())
-    if pending:
+    if wiki_mode:
+        review_page = esc(project_url(project, "features", rel_to=current.out_rel.as_posix()))
+        sug = __import__("wiki_page").suggested_topics(vault_dir, project)
+        if sug:
+            lis = "".join(f'<li><a href="{review_page}#d-{esc(project)}-{esc(f["id"])}">{esc(str(f.get("label") or f["id"]))}</a></li>'
+                          for f in sug)
+            area_body += (f'<div class="ft-heading ft-suggested-h">Suggested · {len(sug)}</div>'
+                          f'<p class="ft-none">Topics from docs/calculations. Review them on the Features page.</p><ul class="ft-suggested">{lis}</ul>')
+    elif pending:
         review = esc(("/".join([".."] * (len(current.out_rel.parts) - 1)) + "/" if current else "")
                      + project_url(project, "features"))
         area_body += (f'<div class="ft-pending"><b>{pending} suggested features</b> are waiting for review. '
@@ -1770,6 +1802,11 @@ FEATURE_TREE_CSS = """\
 .feature-tree .ft-heading { font: 500 12px var(--mono); text-transform: uppercase; letter-spacing: .06em; margin: 0 0 8px 4px; }
 .feature-tree .ft-pending { margin-top: 20px; padding: 12px; border: 1px dashed var(--accent); border-radius: 8px; font-size: 13px; line-height: 1.45; }
 .feature-tree .ft-empty, .feature-tree .ft-none { font-size: 13px; line-height: 1.45; }
+.feature-tree .ft-unwritten { flex-wrap: wrap; }
+.feature-tree .ft-reason { flex-basis: 100%; font-size: 12px; color: var(--text-muted); padding-left: 1rem; }
+.feature-tree .ft-suggested-h { margin-top: 16px; }
+.feature-tree .wiki-write { margin-left: auto; }
+.feature-tree .ft-title[aria-current] { color: var(--ink); }
 .ft-dot { width: .6rem; height: .6rem; border-radius: 50%; background: var(--accent); flex: none; }
 .ft-dot.candidate { background: transparent; border: 1.5px solid var(--accent); }
 .ft-badge { font-family: var(--mono); font-size: 11px; padding: 0 .3rem; border: 1px solid var(--rule); border-radius: 3px; text-decoration: none; }

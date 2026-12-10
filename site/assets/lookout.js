@@ -628,3 +628,22 @@ document.querySelectorAll("[data-capture]").forEach(function (a) {
     if (box) box.checked = true;
   });
 });
+
+/* #208: "Write it" in the wiki sidebar posts to the local server (wiki stages for one feature), then reloads. */
+document.querySelectorAll("button[data-write-wiki]").forEach(function (b) {
+  b.addEventListener("click", function (ev) {
+    var f = b.form;
+    if (!f || !window.fetch) return;
+    ev.preventDefault();
+    b.disabled = true; b.textContent = "Writing…";
+    fetch(f.getAttribute("action"), { method: "POST", headers: { "Accept": "application/json" } })
+      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+      .then(function (x) {
+        if (x.ok && x.d.ok) { location.href = x.d.id + ".html"; return; }
+        b.disabled = false; b.textContent = "Write it";
+        var li = b.closest("li"), m = li.querySelector(".ft-reason");
+        if (m) m.textContent = "Could not write: " + ((x.d && x.d.note) || "see the server log");
+      })
+      .catch(function () { b.disabled = false; b.textContent = "Write it"; });
+  });
+});
