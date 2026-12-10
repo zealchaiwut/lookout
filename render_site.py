@@ -52,6 +52,12 @@ import re
 import sys
 from pathlib import Path
 
+
+def project_url(*args, **kw) -> str:
+    """The one builder of tab links (project_urls.py); imported lazily like the other page modules."""
+    return __import__("project_urls").project_url(*args, **kw)
+
+
 REPO_ROOT = Path(__file__).parent
 
 # Project notes read in pipeline order, not alphabetical — that is the order a
@@ -1279,15 +1285,15 @@ td code, th code { white-space: pre-wrap; word-break: break-word; }
 # ---------------------------------------------------------------------------
 
 NAV_ITEMS = [
-    ("overview", "Overview", "index.html"),
-    ("features", "Features", "features/index.html"),
-    ("screens", "Screens", "screens/index.html"),
-    ("wiki", "Wiki", "wiki/index.html"),
-    ("diagrams", "Diagrams", "diagrams/index.html"),
-    ("map", "Map", "map/index.html"),
-    ("trace", "Trace", "trace/index.html"),
-    ("findings", "Findings", "findings/index.html"),
-]
+    ("overview", "Overview", ""),
+    ("features", "Features", ""),
+    ("screens", "Screens", ""),
+    ("wiki", "Wiki", ""),
+    ("diagrams", "Diagrams", ""),
+    ("map", "Map", ""),
+    ("trace", "Trace", ""),
+    ("findings", "Findings", ""),
+]  # tab paths come from project_urls.project_url
 # Shared pages of the previous layout; each now only redirects to the landing page.
 OLD_SHARED_PAGES = ["features", "screens", "map", "trace", "findings", "diagrams"]
 NAV_TYPES = [k for k, _, _ in NAV_ITEMS]
@@ -1368,7 +1374,7 @@ def build_section_map(vault_dir: Path, notes: list, tree: dict, config: dict) ->
     data for a tab still gets the page, with an empty state that says what to run.
     """
     projects = list(config.get("targets", [])) or sorted(tree["projects"])
-    return {(p, t): f"{p}/{path}" for p in projects for t, _, path in NAV_ITEMS}
+    return {(p, t): project_url(p, t) for p in projects for t, _, _ in NAV_ITEMS}
 
 
 _CARET = ('<svg class="caret" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">'
@@ -1423,8 +1429,6 @@ def render_shell_header(page_type: str, prefix: str, config: dict, stamp: dict |
     targets = list(config.get("targets", []))
     project = current_project  # taken from the page's own path; None outside any project
 
-    nav_paths = {k: h for k, _, h in NAV_ITEMS}
-
     def href(proj, ptype):
         """That project's page of this type (every project owns every tab)."""
         if not proj:
@@ -1433,7 +1437,7 @@ def render_shell_header(page_type: str, prefix: str, config: dict, stamp: dict |
             return prefix + sections[(proj, ptype)]
         if sections and (proj, "overview") in sections:  # no such tab page: that project's Overview
             return prefix + sections[(proj, "overview")]
-        return prefix + f"{proj}/" + nav_paths[ptype]
+        return prefix + project_url(proj, ptype)
 
     items = []
     for key, label, _ in NAV_ITEMS:
@@ -1731,7 +1735,7 @@ def render_feature_tree(project: str, entries: list, notes: list, current, vault
                  if confirmed else empty_state())
     if pending:
         review = esc(("/".join([".."] * (len(current.out_rel.parts) - 1)) + "/" if current else "")
-                     + f"{project}/features/index.html")
+                     + project_url(project, "features"))
         area_body += (f'<div class="ft-pending"><b>{pending} suggested features</b> are waiting for review. '
                       f'They show here once confirmed.<div><a href="{review}">Review suggestions →</a></div></div>')
     return (
@@ -1805,7 +1809,7 @@ def _landing_body(tree: dict, notes: list) -> str:
         discovery = next((n for n in proj["notes"] if n.stem == "discovery"), None)
         situation = next((n for n in proj["notes"] if n.stem == "situation"), None)
         entry = discovery or situation
-        href = f"{name}/index.html"
+        href = project_url(name, "overview")
         atlas_count = sum(1 for n in proj["atlas"] if n.stem != "index")
         cards.append(
             f'<a class="card" href="{html.escape(href)}">'

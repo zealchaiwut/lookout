@@ -21,6 +21,7 @@ import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
+from project_urls import project_url
 
 REPO_ROOT = Path(__file__).parent
 DEFAULT_PORT = 8899
@@ -151,7 +152,7 @@ class Handler(SimpleHTTPRequestHandler):
             self._send(200, json.dumps(body).encode("utf-8"), "application/json")
             return
         self.send_response(303)
-        self.send_header("Location", f"/{target}/features/index.html")
+        self.send_header("Location", project_url(target, "features", absolute=True))
         self.end_headers()
 
     def _decision(self, path: str) -> None:
@@ -262,7 +263,7 @@ class Handler(SimpleHTTPRequestHandler):
         if form.get("redirect"):  # plain form post (no JavaScript): rebuild the page, go back to it
             self._regen_features()
             self.send_response(303)
-            self.send_header("Location", f"/{project}/findings/index.html#{fid}")
+            self.send_header("Location", project_url(project, "findings", frag=fid, absolute=True))
             self.end_headers()
             return
         import json  # noqa: PLC0415
@@ -296,7 +297,7 @@ class Handler(SimpleHTTPRequestHandler):
             self._send(500, f"build failed: {exc}".encode("utf-8"), "text/plain; charset=utf-8")
             return
         self.send_response(303)
-        self.send_header("Location", f"/{proj}/diagrams/index.html#{kind}-{did}")
+        self.send_header("Location", project_url(proj, "diagrams", frag=f"{kind}-{did}", absolute=True))
         self.end_headers()
 
     def _back(self, target: str) -> str:
@@ -448,7 +449,7 @@ class Handler(SimpleHTTPRequestHandler):
             if m and m.group(1) in self.valid_targets:  # a missing diagram is a card, never a 404
                 frag = Path(rel).stem
                 self.send_response(302)
-                self.send_header("Location", f"/{m.group(1)}/diagrams/index.html#{frag}")
+                self.send_header("Location", project_url(m.group(1), "diagrams", frag=frag, absolute=True))
                 self.end_headers()
                 return
             self._send(404, b"not found")
