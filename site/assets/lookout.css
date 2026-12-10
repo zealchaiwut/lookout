@@ -167,7 +167,9 @@
 .findings-feature { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .findings-feature select { min-height: 40px; padding: 0 10px; border: 1px solid var(--rule-solid); border-radius: 8px; background: var(--paper-2); color: var(--ink); }
 .findings-table { background: var(--paper-2); border: 1px solid var(--rule); border-radius: 12px; overflow-x: auto; }
-.finding-head { display: grid; grid-template-columns: 150px minmax(0, 1fr) 170px 100px 260px; gap: 16px; padding: 14px 20px; align-items: start; min-width: 900px; }
+.finding-head { display: grid; grid-template-columns: 150px minmax(0, 1fr) 170px 100px 260px; gap: 16px; padding: 14px 20px; align-items: start; }
+.finding-head > * { min-width: 0; overflow-wrap: anywhere; }
+.finding-head .finding-actions { overflow-wrap: normal; }
 .finding-cols { font-family: var(--font-label); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); border-bottom: 1px solid var(--rule); }
 .finding-row { border-bottom: 1px solid var(--rule); }
 .finding-row[hidden] { display: none; }
@@ -181,6 +183,11 @@
 .finding-row.is-collapsed .finding-head { cursor: pointer; }
 .finding-commits { margin: 0 0 8px; padding-left: 18px; }
 .finding-links { margin: 4px 0 0; }
+@media (max-width: 899px) {
+  .finding-cols { display: none; }
+  .finding-head { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 14px 16px; }
+  .finding-more { padding: 0 16px 14px; }
+}
 .findings-foot { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; color: var(--muted); font-size: 14px; }
 .findings-export { margin-left: auto; }
 .mp-box .mp-shot { display: none; }
