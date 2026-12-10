@@ -196,7 +196,7 @@ def _where(vault, project, f):
     name = str(screens[0])
     shot = screen_capture(vault, project, name) if vault is not None else None
     if shot:
-        body = (f'<img class="shot" src="../{ESC(shot)}" alt="Screenshot of the {ESC(name)} screen" loading="lazy">'
+        body = (f'<img class="shot" src="../../{ESC(shot)}" alt="Screenshot of the {ESC(name)} screen" loading="lazy">'
                 f'<span class="shot-cap">{ESC(name)}</span>')
     else:
         body = f'<div class="screen-card"><b>{ESC(name)}</b><span>screen</span></div>'
@@ -216,15 +216,22 @@ def _form(project, fid, action, label, extra="", primary=False):
 
 def _actions(project, f, confirmed_ids, pre=None):
     fid = f["id"]
-    opts = "".join(f'<option value="{ESC(o)}"{" selected" if o == pre else ""}>{ESC(o)}</option>' for o in confirmed_ids if o != fid)
+    has_targets = any(o != fid for o in confirmed_ids)
+    pv = f' value="{ESC(pre)}"' if pre else ""
+    # One shared <datalist id="merge-targets-<project>"> per page keeps the page small (#202).
     merge = (_form(project, fid, "merge", "Merge into",
-                   f'<select name="into" aria-label="Merge {ESC(fid)} into"{DISABLED}>{opts}</select>')
-             if opts else "")
+                   f'<input name="into" list="merge-targets-{ESC(project)}"{pv} aria-label="Merge into">')
+             if has_targets else "")
     rename = _form(project, fid, "rename", "Rename",
                    f'<input name="label" value="{ESC(f.get("label") or fid)}" '
-                   f'aria-label="New name for {ESC(fid)}"{DISABLED}>')
+                   f'aria-label="New name">')
     return (f'<div class="rq-actions">{_form(project, fid, "confirm", "Confirm", primary=True)}{merge}{rename}'
             f'{_form(project, fid, "dismiss", "Dismiss")}</div>')
+
+
+def _evidence_block(title, items, ul) -> str:
+    """An evidence group; empty groups are left out so a per-project page stays small (#202)."""
+    return f"<h5>{title}</h5>{ul(items)}" if items else ""
 
 
 def _detail(project, f, by_rel, atlas_map=None, confirmed_ids=None, hint=None, where=""):
@@ -238,21 +245,26 @@ def _detail(project, f, by_rel, atlas_map=None, confirmed_ids=None, hint=None, w
                 diagram = wiki
         except OSError:
             pass
-    tiles = []
+    tiles, missing = [], []
     for label, note in (("Wiki", wiki), ("Diagram", diagram),
                         ("Logic wiki", by_rel.get(f"{base}/wiki/{fid}.md")),
                         ("Trace", by_rel.get(f"{base}/trace/{fid}.md")),
                         ("Map", by_rel.get(f"{base}/map/{fid}.md"))):
-        if note is not None:
-            tiles.append(f'<a class="tile" href="../{ESC(note.out_rel.as_posix())}">{label}</a>')
+        if note is not None and label == "Diagram" and wiki is not None and note is wiki:
+            tiles[-1] = tiles[-1].replace(">Wiki</a>", ">Wiki + diagram</a>")  # same page: one tile (#202)
+        elif note is not None:
+            tiles.append(f'<a class="tile" href="../../{ESC(note.out_rel.as_posix())}">{label}</a>')
         else:
-            tiles.append(f'<span class="tile off" aria-disabled="true">{label}</span>')
+            missing.append(label)
+    if missing:  # one grey tile, not one per gap: keeps a 150-feature page small
+        tiles.append(f'<span class="tile off" aria-disabled="true">No {ESC(" / ".join(missing))}</span>')
 
     def ul(items):
         return ("<ul>" + "".join(f"<li><code>{ESC(str(i))}</code></li>" for i in items) + "</ul>"
                 if items else "<p class=\"none\">none recorded</p>")
 
-    notes = (atlas_map or {}).get(fid) or []
+    notes = [n for n in ((atlas_map or {}).get(fid) or [])
+             if n.get("note") != fid and (n.get("title") or "") != (f.get("label") or "")]  # the Wiki tile already says it
     notes_html = ""
     if notes:
         notes_html = ("<h4>Atlas notes</h4><ul class=\"atlas-notes\">" + "".join(
@@ -261,7 +273,9 @@ def _detail(project, f, by_rel, atlas_map=None, confirmed_ids=None, hint=None, w
     status = f.get("status", "candidate")
     kind = "Suggested" if status == "candidate" else status.capitalize()
     area = f.get("area") or "Uncategorized"
-    summ = _summary(f)
+    summ = full_summ = _summary(f)
+    if summ and "feature table entry" in summ and (f.get("label") or fid) in summ:
+        summ = ""  # restates the label; keeps a 150-feature page small
     eps = f.get("entry_points") or []
     dup = (f'<div class="hint" data-hint="{ESC(hint["kind"])}"><b>Looks like part of {ESC(hint["into"])}.</b> '
            f'<span class="why">{ESC(hint["reason"])}</span></div>' if hint else "")
@@ -273,12 +287,11 @@ def _detail(project, f, by_rel, atlas_map=None, confirmed_ids=None, hint=None, w
         f'<h3>{ESC(f.get("label") or fid)} <span class="status {ESC(status)}">{ESC(status)}</span></h3>'
         + (f'<p class="summary">{ESC(summ)}</p>' if summ else "") + dup + actions + where +
         '<div class="evidence"><h4>Evidence</h4>'
-        f'<h5>Entry point</h5>{ul(eps[:1] if eps else [])}'
-        f'<h5>Files</h5>{ul(f.get("files") or [])}'
-        f'<h5>Found by</h5><p>{ESC(found_by(f))}</p>'
-        f'<h5>Evidence</h5>{ul(f.get("evidence") or [])}'
-        f'<h5>Screens</h5>{ul(f.get("screens") or [])}'
-        f'<h5>Linked to code</h5><div class="tiles">{"".join(tiles)}</div>{notes_html}</div></article>')
+        + _evidence_block("Entry point", eps[:1], ul) + _evidence_block("Files", f.get("files"), ul)
+        + f'<h5>Found by</h5><p>{ESC(found_by(f))}</p>'
+        + _evidence_block("Evidence", [e for e in (f.get("evidence") or []) if e != full_summ], ul) + _evidence_block("Screens", f.get("screens"), ul)
+        + (f'<h5>Linked to code</h5><div class="tiles">{"".join(tiles)}</div>' if tiles else "")
+        + f'{notes_html}</div></article>')
 
 
 def _row(project, f, dup, selected):
@@ -287,8 +300,8 @@ def _row(project, f, dup, selected):
     label = {"confirmed": "Confirmed", "dismissed": "Dismissed"}.get(status, "To review")
     flags = (" has-screen" if f.get("screens") else "") + (" dup" if fid in dup else "")
     return (f'<li class="fp-row{" sel" if selected else ""}{flags}" data-id="{ESC(fid)}" data-status="{ESC(status)}">'
-            f'<a href="#d-{ESC(project)}-{ESC(fid)}"><span class="rl"><b>{ESC(f.get("label") or fid)}</b>'
-            f'<span class="entry">{ESC(_entry(f))}</span></span>'
+            f'<a href="#d-{ESC(project)}-{ESC(fid)}"><span class="rl"><b>{ESC(f.get("label") or fid)}</b>' +
+            (f'<span class="entry">{ESC(_entry(f))}</span>' if _entry(f) else "") + '</span>' +
             f'<span class="badge {ESC(status)}">{label}</span></a></li>')
 
 
@@ -381,15 +394,18 @@ def _project_section(project, feats, by_rel, amap, vault=None):
         f'<li><b>{cs["code"]}</b> Code signals</li>'
         f'<li><b>{cs["llm"]}</b> LLM names and groups</li>'
         f'<li><b>{cs["confirmed"]}</b> You confirm</li></ol>')
-    return (f'<section class="fp" id="p-{ESC(project)}" data-project="{ESC(project)}"><h2>{ESC(project)}</h2>{head}{strip}'
+    dl = (f'<datalist id="merge-targets-{ESC(project)}">'
+          + "".join(f'<option value="{ESC(i)}">' for i in confirmed_ids) + "</datalist>")
+    return (f'<section class="fp" id="p-{ESC(project)}" data-project="{ESC(project)}"><h2>{ESC(project)}</h2>{head}{strip}{dl}'
             f'<div class="chips" aria-label="Filters">{chip_html}</div>'
             f'<h3 class="rq-h">Review queue <span class="count" data-c="pending">{c["pending"]}</span></h3>'
             f'<div class="fp-cols"><div class="fp-list">{"".join(area_html)}</div>'
             f'<div class="details">{details}</div></div>'
-            f'<details class="fp-all"><summary>All features by area</summary>{_tree(project, [f for f in live if f.get("status") != "dismissed"])}</details>')
+            f'<details class="fp-all"><summary>All features by area</summary>{_tree(project, [f for f in live if f.get("status") == "confirmed"])}</details>')
 
 
 def render_body(vault: Path, projects: list, notes: list) -> str:
+    """The Features page for the given projects (one project per page since #202)."""
     by_rel = {n.rel.as_posix(): n for n in notes}
     sections = []
     total = {"features": 0, "areas": 0}
@@ -408,7 +424,10 @@ def render_body(vault: Path, projects: list, notes: list) -> str:
                               for u in unm) + "</ul>") if unm else ""
         sections.append(_project_section(project, feats, by_rel, amap, vault) + unm_html + "</section>")
     if not sections:
-        sections.append("<p>No feature catalog yet. Run <code>python3 catalog_seed.py &lt;target&gt;</code>.</p>")
+        who = ESC(projects[0]) if len(projects) == 1 else "any project"
+        return ("<h1>Features</h1><div class=\"empty-state\">No feature catalog for "
+                f"<strong>{who}</strong> yet. Run <code>python3 catalog_seed.py "
+                f"{ESC(projects[0]) if len(projects) == 1 else '&lt;target&gt;'}</code> to suggest features.</div>")
     return (f"<h1>Features</h1><p class=\"fp-counts\">{total['features']} features · "
             f"{total['areas']} areas</p>"
             '<p class="fp-note">Review buttons work only while <code>serve_site.py</code> is running.</p>'

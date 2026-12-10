@@ -72,7 +72,7 @@ def test_164__by_area_confirmed_and_pending_box(tmp_path):
     assert "Confirmed · 2" in area
     assert "Sync data" in area and "Training load" in area and "Suggested one" not in area
     assert "2 suggested features" in area
-    assert 'href="../../../features/index.html"' in area and "ft-pending" in area
+    assert 'features/index.html"' in area and "ft-pending" in area
 
 
 def test_164__by_screen_lists_features_per_screen(tmp_path):

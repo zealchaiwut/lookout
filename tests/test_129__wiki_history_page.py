@@ -74,7 +74,7 @@ def build(tmp_path):
         "  entry_points: ['svc/a.py::f']\n  evidence:\n  - 'svc/a.py: x'\n")
     out = tmp_path / "site"
     rs.generate_site(v, out)
-    return out, (out / "notes/projects/t/wiki/est.html").read_text()
+    return out, (out / "t/wiki/est.html").read_text()
 
 
 def test_on_this_page_anchors_resolve(tmp_path):
@@ -137,7 +137,7 @@ def test_served_through_serve_site_buttons_enabled(tmp_path):
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:
         port = srv.server_address[1]
-        html_ = urllib.request.urlopen(f"http://127.0.0.1:{port}/notes/projects/t/wiki/est.html").read().decode()
+        html_ = urllib.request.urlopen(f"http://127.0.0.1:{port}/t/wiki/est.html").read().decode()
     finally:
         srv.shutdown()
     btn = re.search(r'<button[^>]*>Confirm</button>', html_).group(0)

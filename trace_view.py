@@ -19,6 +19,7 @@ import re
 import sys
 from html import escape
 from pathlib import Path
+from project_urls import project_url
 
 import map_view
 
@@ -255,7 +256,10 @@ def collect_findings(vault, project: str, graphs: dict) -> list:
 # -------------------------------------------------------------------- HTML
 
 def _wiki_href(f: dict, project: str) -> str:
-    return f"../notes/projects/{project}/{f['wiki']}.html" + (f"#{f['anchor']}" if f.get("anchor") else "")
+    tail = f"#{f['anchor']}" if f.get("anchor") else ""
+    if f["wiki"].startswith("wiki/"):  # wiki pages live in the project folder (#202)
+        return project_url(project, "wiki", f["wiki"][len("wiki/"):], rel_to=f"{project}/findings/index.html") + tail
+    return f"../../notes/projects/{project}/{f['wiki']}.html{tail}"
 
 
 def render_findings_html(project: str, findings: list) -> str:
@@ -294,16 +298,16 @@ def render_trace_results(graphs: dict, query: str, extras: dict = None) -> str:
     hits = [r for r in search(build_index(graphs, extras), q, limit=100)]
     feats = list(dict.fromkeys(r["feature"] for r in hits))
     if not feats:
-        links = "".join(f'<li><a href="#trace-{escape(s)}">{escape(graphs[s].get("title") or s)}</a></li>'
+        links = "".join(f'<li><a href="{escape(s)}.html">{escape(graphs[s].get("title") or s)}</a></li>'
                         for s in most_traced(graphs))
         return (f'<div class="trace-results empty" data-trace-results role="status"><p>No trace matches '
                 f'&ldquo;{escape(q)}&rdquo;. Try a feature, route, function or table name. '
                 f'The five most traced features:</p><ul class="trace-top">{links}</ul></div>')
-    chips = "".join(f'<a class="chip{" best" if i == 0 else ""}" href="#trace-{escape(s)}">'
+    chips = "".join(f'<a class="chip{" best" if i == 0 else ""}" href="{escape(s)}.html">'
                     f'{escape(graphs[s].get("title") or s)}</a>' for i, s in enumerate(feats[:8]))
     best = feats[0]
     return (f'<div class="trace-results" data-trace-results data-best="{escape(best)}" role="status">'
-            f'<p>Best match: <a class="trace-best" href="#trace-{escape(best)}">'
+            f'<p>Best match: <a class="trace-best" href="{escape(best)}.html">'
             f'{escape(graphs[best].get("title") or best)}</a></p><div class="chips">{chips}</div></div>')
 
 
@@ -314,7 +318,52 @@ def _search_form(query: str) -> str:
             '<button type="submit">Trace</button></form>')
 
 
+def _trace_context(project, graphs, vault):
+    findings, hist = [], {}
+    if vault is not None:
+        try:
+            findings = collect_findings(vault, project, graphs)
+            hist = (json.loads((Path(vault) / "projects" / project / "history.json").read_text())
+                    .get("nodes") or {})
+        except Exception:
+            pass
+    return findings, hist
+
+
+def _feature_section(project, slug, g, vault, findings, hist, heading="h2") -> str:
+    nodes = {n["id"]: n for n in g["nodes"]}
+    g = dict(g, slug=slug)
+    ctx = _ctx(project, vault, g)
+    extra = {"findings": findings, "history": hist.get(slug, {})}
+    out = [f'<section class="trace-feature" id="trace-{escape(slug)}">'
+           f'<{heading}>{escape(g.get("title") or slug)}</{heading}>']
+    try:
+        out.append(f'<figure class="trace-diagram" data-diagram="trace-{escape(slug)}">'
+                   f'{render_trace_svg(g, "", ctx)}</figure>' + render_trace_panel(g, "", ctx, extra))
+    except Exception as exc:  # the text list below still renders
+        print(f"trace_view: diagram skipped for {slug}: {exc}", file=sys.stderr)
+    out.append(f'<p><a class="trace-text-link" href="#trace-text-{escape(slug)}">Open as text list</a></p>'
+               f'<div class="trace-text" id="trace-text-{escape(slug)}">')
+    for s in start_nodes(g):
+        out.append(f'<h3>From {escape(nodes[s]["title"])} {_badge(nodes[s])}</h3><ol class="trace-paths">')
+        for path in trace_back(g, s):
+            out.append("<li>" + " -> ".join(
+                f'{escape(nodes[i]["title"])} {_badge(nodes[i])}' for i in path) + "</li>")
+        out.append("</ol>")
+    out.append("</div></section>")
+    return "\n".join(out).replace(" -> ", " → ")
+
+
+def render_trace_empty(project: str) -> str:
+    return (f'<section class="trace-view"><h1>Trace — {escape(project)}</h1><div class="empty-state">'
+            f'No traces for <strong>{escape(project)}</strong> yet. Traces are built from the feature graphs, '
+            f'so confirm features, then run <code>python3 trace_graph.py {escape(project)} &lt;feature-id&gt;</code> '
+            f'or Resync {escape(project)}.</div></section>')
+
+
 def render_trace_html(project: str, graphs: dict, vault=None, query: str = "") -> str:
+    """The per-project Trace index (#202): search, the index list, and a link to each feature's page.
+    Each feature's diagram lives on its own page, <project>/trace/<feature-id>.html."""
     extras = search_extras(vault, project, graphs) if vault is not None else {}
     entries = build_index(graphs, extras)
     out = [f'<section class="trace-view"><h1>Trace — {escape(project)}</h1>',
@@ -324,52 +373,38 @@ def render_trace_html(project: str, graphs: dict, vault=None, query: str = "") -
            '<ul class="trace-index">']
     anchors = _table_anchors(t for g in graphs.values() for n in g["nodes"]
                              for t in (n.get("reads") or []) + (n.get("writes") or []))
+    tables = {}
+    for slug, g in graphs.items():
+        for n in g["nodes"]:
+            for t in (n.get("reads") or []) + (n.get("writes") or []):
+                tables.setdefault(t, set()).add(slug)
     for e in entries:
         if e["kind"] == "node":
             continue
-        href = f"#trace-{e['feature']}" if e["kind"] == "feature" else "#" + anchors.get(e["label"], "table-" + anchor_slug(e["label"]))
+        href = f"{e['feature']}.html" if e["kind"] == "feature" else \
+            f"{sorted(tables.get(e['label']) or [''])[0]}.html#" + anchors.get(e["label"], "table-" + anchor_slug(e["label"]))
         out.append(f'<li data-index="{escape(" ".join(tokens(e["label"] + " " + " ".join(t for _, t in e["fields"]))))}" '
                    f'data-kind="{e["kind"]}"><span class="tag">{e["kind"].upper()}</span> '
                    f'<a href="{escape(href)}">{escape(e["label"])}</a></li>')
     out.append("</ul>")
-    tables = {}
-    findings, hist = [], {}
-    if vault is not None:
-        try:
-            findings = collect_findings(vault, project, graphs)
-            hist = (json.loads((Path(vault) / "projects" / project / "history.json").read_text())
-                    .get("nodes") or {})
-        except Exception:
-            pass
-    for slug, g in sorted(graphs.items()):
-        nodes = {n["id"]: n for n in g["nodes"]}
-        g = dict(g, slug=slug)
-        ctx = _ctx(project, vault, g)
-        extra = {"findings": findings, "history": hist.get(slug, {})}
-        out.append(f'<section class="trace-feature" id="trace-{escape(slug)}"><h2>{escape(g.get("title") or slug)}</h2>')
-        try:
-            out.append(f'<figure class="trace-diagram" data-diagram="trace-{escape(slug)}">'
-                       f'{render_trace_svg(g, "", ctx)}</figure>' + render_trace_panel(g, "", ctx, extra))
-        except Exception as exc:  # the text list below still renders
-            print(f"trace_view: diagram skipped for {slug}: {exc}", file=sys.stderr)
-        out.append(f'<p><a class="trace-text-link" href="#trace-text-{escape(slug)}">Open as text list</a></p>'
-                   f'<div class="trace-text" id="trace-text-{escape(slug)}">')
-        for s in start_nodes(g):
-            out.append(f'<h3>From {escape(nodes[s]["title"])} {_badge(nodes[s])}</h3><ol class="trace-paths">')
-            for path in trace_back(g, s):
-                out.append("<li>" + " → ".join(
-                    f'{escape(nodes[i]["title"])} {_badge(nodes[i])}' for i in path) + "</li>")
-            out.append("</ol>")
-        out.append("</div></section>")
-        for n in g["nodes"]:
-            for t in (n.get("reads") or []) + (n.get("writes") or []):
-                tables.setdefault(t, set()).add(slug)
+    out.append('<section class="trace-features"><h2>Features</h2><ul>' + "".join(
+        f'<li><a href="{escape(s)}.html">{escape(g.get("title") or s)}</a></li>'
+        for s, g in sorted(graphs.items())) + "</ul></section>")
+    out.append("</section>")
+    return "\n".join(out)
+
+
+def render_trace_feature(project: str, slug: str, graphs: dict, vault=None) -> str:
+    """One feature's trace page: only that feature, plus the tables it touches."""
+    g = graphs[slug]
+    findings, hist = _trace_context(project, graphs, vault)
+    anchors = _table_anchors(t for n in g["nodes"] for t in (n.get("reads") or []) + (n.get("writes") or []))
+    out = [f'<section class="trace-view"><p><a href="index.html">← Trace — {escape(project)}</a></p>',
+           _feature_section(project, slug, g, vault, findings, hist, "h1")]
+    tables = sorted({t for n in g["nodes"] for t in (n.get("reads") or []) + (n.get("writes") or [])})
     if tables:
-        out.append('<section class="trace-tables"><h2>Tables</h2><ul>')
-        for t, fs in sorted(tables.items()):
-            out.append(f'<li id="{anchors[t]}"><code>{escape(t)}</code> used by: ' + ", ".join(
-                f'<a href="#trace-{escape(s)}">{escape(s)}</a>' for s in sorted(fs)) + "</li>")
-        out.append("</ul></section>")
+        out.append('<section class="trace-tables"><h2>Tables</h2><ul>' + "".join(
+            f'<li id="{anchors[t]}"><code>{escape(t)}</code></li>' for t in tables) + "</ul></section>")
     out.append("</section>")
     return "\n".join(out)
 
@@ -473,14 +508,16 @@ def _page_href(ctx, slug, tail="") -> str:
     project, vault = ctx["project"], ctx.get("vault")
     for sub in ("wiki", "atlas"):
         if vault is not None and (Path(vault) / "projects" / project / sub / f"{slug}.md").is_file():
-            return f"../notes/projects/{project}/{sub}/{slug}.html{tail if sub == 'wiki' else ''}"
+            if sub == "wiki":
+                return project_url(project, "wiki", slug, rel_to=f"{project}/trace/{slug}.html") + tail
+            return f"../../notes/projects/{project}/{sub}/{slug}.html"
     return ""
 
 
 def _link(ctx, g, n) -> dict:
     """{href, kind, code, wiki}: where a box goes, plus its code and wiki buttons."""
     project, slug = ctx["project"], g.get("slug") or ""
-    disc = f"../notes/projects/{project}/discovery.html"
+    disc = f"../../notes/projects/{project}/discovery.html"
     code = ""
     src = next((x for x in g.get("nodes", []) if x["id"] == n["id"]), {})
     if ctx["github"] and src.get("file"):
@@ -535,7 +572,7 @@ def _panel_html(tg: dict, g: dict, ctx: dict, extra: dict) -> str:
             except Exception:
                 sp = None
             if sp:
-                shot = f'<img class="tp-shot" src="../{esc(sp)}" alt="Screenshot of {esc(n["title"])}" loading="lazy">'
+                shot = f'<img class="tp-shot" src="../../{esc(sp)}" alt="Screenshot of {esc(n["title"])}" loading="lazy">'
         out.append(f'<div class="tp-panel" data-panel-node="{esc(i)}"{"" if n.get("focal") or (i == tg["_default"]) else " hidden"}>'
                    f'<div class="tp-kicker">{esc(kind)}</div><b>{esc(n["title"])}</b>'
                    f'{shot}<p>{esc(n["summary"])}</p><dl>'

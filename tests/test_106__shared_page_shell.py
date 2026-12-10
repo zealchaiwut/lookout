@@ -37,7 +37,7 @@ def built(tmp_path_factory):
 
 
 def _pages(out):
-    return list(out.rglob("*.html"))
+    return [p for p in out.rglob("*.html") if "http-equiv=\"refresh\"" not in p.read_text()]  # redirects have no shell (#202)
 
 
 def _nav(text):
@@ -45,6 +45,8 @@ def _nav(text):
 
 
 def _norm(nav):
+    # the nav is per project (#202): normalise the project folder so only labels and tab targets compare
+    nav = re.sub(r'href="((?:\.\./)*)(?:alpha|beta|gamma)/', r'href="\1', nav)
     return re.sub(r'href="(\.\./)*', 'href="', re.sub(r' (class="active"|aria-current="true")', "", nav))
 
 
@@ -54,6 +56,9 @@ def test_106__every_page_renders_same_nav(built):
     navs = set()
     for p in pages:
         t = p.read_text()
+        if p.relative_to(built).parts[0] not in ("alpha", "beta", "gamma"):
+            assert ">Overview</a>" in _nav(t)  # outside any project: Overview only (#203)
+            continue
         nav = _nav(t)
         for lab in LABELS:
             assert f">{lab}</a>" in nav
@@ -64,11 +69,11 @@ def test_106__every_page_renders_same_nav(built):
 def test_106__active_item_matches_page_type(built):
     def active(p):
         return re.findall(r'<a class="active"[^>]*aria-current="true">(\w+)</a>', _nav(p.read_text()))
-    assert active(built / "notes/map.html") == ["Map"]
+    assert active(built / "alpha/map/index.html") == ["Map"]
     assert active(built / "notes/projects/alpha/situation.html") == ["Wiki"]
     assert active(built / "notes/projects/alpha/atlas/flow.html") == ["Diagrams"]
-    assert active(built / "index.html") == ["Wiki"]
-    assert "aria-current" in (built / "notes/map.html").read_text()
+    assert active(built / "index.html") == ["Overview"]
+    assert "aria-current" in (built / "alpha/map/index.html").read_text()
 
 
 def test_106__project_switcher_lists_all_targets(built):

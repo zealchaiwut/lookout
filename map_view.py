@@ -1,7 +1,7 @@
 """map_view.py — Map view (#133): one feature at a time.
 
 Reads vault/projects/<target>/features/*.json graphs and writes
-site/map/index.html. Each feature is a left-to-right diagram (columns = step
+the per-project map page. Each feature is a left-to-right diagram (columns = step
 rank, rows ordered by barycentre sweeps to minimise crossings), nodes carry a
 typed tag (FEATURE, API, PY, DB, EXT) instead of coloured borders, edges carry
 a verb. Written tables (node `writes`) become DB nodes.
@@ -15,6 +15,7 @@ import re
 import sys
 from html import escape
 from pathlib import Path
+from project_urls import project_url
 
 TAGS = {"ui": "FEATURE", "job": "FEATURE", "api": "API", "python": "PY",
         "llm": "EXT", "external": "EXT", "db": "DB"}
@@ -374,8 +375,9 @@ def _panel(n, code, wiki, trace) -> str:
             f'<span class="mp-links">{links}</span>')
 
 
-def render_map_page(project: str, graphs: dict, vault=None, targets_yaml=None) -> str:
-    """The #176 Map page. Every feature is in the HTML; lookout.js shows one at a time."""
+def render_map_page(project: str, graphs: dict, vault=None, targets_yaml=None, only=None) -> str:
+    """The Map pages (#176, per project since #202). only=None: the index, a picker linking to one page
+    per feature; only=<slug>: that feature alone (<project>/map/<slug>.html)."""
     esc = escape
     labels, zones, github = _runtime_labels(project, targets_yaml)
     meta = _features_meta(vault, project) if vault is not None else {}
@@ -402,8 +404,8 @@ def render_map_page(project: str, graphs: dict, vault=None, targets_yaml=None) -
             'aria-label="Filter features" data-mp-filter></label>']
     for a in sorted(groups):
         side.append(f'<div class="mp-area" data-area><div class="mp-area-name">{esc(a)}</div>')
-        side += [f'<a href="#feature-{esc(s)}" data-pick="{esc(s)}">{esc(feats[s]["title"])}</a>'
-                 for s in groups[a]]
+        side += [f'<a href="{esc(s)}.html"' + (' aria-current="true"' if s == only else "")
+                 + f'>{esc(feats[s]["title"])}</a>' for s in groups[a]]
         side.append("</div>")
     side.append("</nav>")
     def shot_for(n):
@@ -415,23 +417,25 @@ def render_map_page(project: str, graphs: dict, vault=None, targets_yaml=None) -
             shot = features_page.screen_capture(vault, project, n.get("file") or n.get("title") or "")
         except Exception:
             shot = None
-        return (f'<img class="mp-shot" src="../{esc(shot)}" alt="Screenshot of {esc(n["title"])}" loading="lazy">'
+        return (f'<img class="mp-shot" src="../../{esc(shot)}" alt="Screenshot of {esc(n["title"])}" loading="lazy">'
                 if shot else "")
     main = []
     for s, f in feats.items():
+        if only is None or s != only:
+            continue
         def code_href(n):
             if github and n.get("file"):
                 ln = f'#L{n["line_start"]}' if n.get("line_start") else ""
                 return f'https://github.com/{github}/blob/HEAD/{n["file"]}{ln}'
             return ""
-        trace_href = f"../trace/index.html#trace-{s}"
+        trace_href = project_url(project, "trace", s, rel_to=f"{project}/map/{s}.html")
         wiki = ""
         for sub in ("wiki", "atlas"):
             if vault is not None and (Path(vault) / "projects" / project / sub / f"{s}.md").is_file():
-                wiki = f"../notes/projects/{project}/{sub}/{s}.html"
+                wiki = project_url(project, "wiki", s, rel_to=f"{project}/map/{s}.html") if sub == "wiki" else f"../../notes/projects/{project}/{sub}/{s}.html"
                 break
         diagram, focal = _diagram(f, labels, zones, code_href, trace_href, shot_for)
-        chips = [f'<a class="mp-chip" href="#feature-{esc(o)}">{esc(n["title"])} → {esc(feats[o]["title"])}</a>'
+        chips = [f'<a class="mp-chip" href="{esc(o)}.html">{esc(n["title"])} → {esc(feats[o]["title"])}</a>'
                  for n in f["nodes"].values() for o in sorted(shared[_share_key(n)] - {s})]
         also = "".join(chips) or '<span class="mp-muted">No box here is used by another feature.</span>'
         main.append(
@@ -449,8 +453,21 @@ def render_map_page(project: str, graphs: dict, vault=None, targets_yaml=None) -
             '<section class="mp-also" aria-label="Also part of"><b>Also part of</b>'
             '<span class="mp-muted">Boxes here that other features use too.</span>'
             f'<span class="mp-chips">{also}</span></section></div></section>')
-    return (f'<section class="map-view mp" data-mp><h1 class="mp-title">Map — {esc(project)}</h1>'
+    if only is None:
+        intro = ('<p class="mp-muted">Pick a feature to see its map, one feature per page.</p>'
+                 if feats else "")
+        return (f'<section class="map-view mp" data-mp><h1 class="mp-title">Map — {esc(project)}</h1>{intro}'
+                f'<div class="mp-layout">{"".join(side)}<div class="mp-main"></div></div></section>')
+    return (f'<section class="map-view mp" data-mp><p><a href="index.html">← Map — {esc(project)}</a></p>'
             f'<div class="mp-layout">{"".join(side)}<div class="mp-main">{"".join(main)}</div></div></section>')
+
+
+def render_map_empty(project: str) -> str:
+    esc = escape
+    return (f'<section class="map-view mp"><h1 class="mp-title">Map — {esc(project)}</h1><div class="empty-state">'
+            f'No map for <strong>{esc(project)}</strong> yet. The map is drawn from the feature graphs, so confirm '
+            f'features, then run <code>python3 trace_graph.py {esc(project)} &lt;feature-id&gt;</code> '
+            f'or Resync {esc(project)}.</div></section>')
 
 
 def generate(vault, project, out) -> Path | None:

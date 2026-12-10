@@ -66,7 +66,7 @@ def test_172__race_calibration_hints_race_finish_estimate_with_shared_files(vaul
     d = _detail(h, "race-calibration")
     assert "Looks like part of race-finish-estimate" in d
     assert "shares 2 files" in d and "race_finish_estimate.py" in d
-    assert re.search(r'<option value="race-finish-estimate" selected>', d)
+    assert re.search(r'name="into"[^>]*value="race-finish-estimate"', d)
 
 
 def test_172__called_by_entry_point_hint(vault):

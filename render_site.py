@@ -52,6 +52,12 @@ import re
 import sys
 from pathlib import Path
 
+
+def project_url(*args, **kw) -> str:
+    """The one builder of tab links (project_urls.py); imported lazily like the other page modules."""
+    return __import__("project_urls").project_url(*args, **kw)
+
+
 REPO_ROOT = Path(__file__).parent
 
 # Project notes read in pipeline order, not alphabetical — that is the order a
@@ -410,6 +416,11 @@ class Note:
         self.path = path
         self.rel = path.relative_to(vault_dir)          # e.g. projects/crux/situation.md
         self.out_rel = Path("notes") / self.rel.with_suffix(".html")
+        p = self.rel.parts
+        if len(p) == 4 and p[0] == "projects" and p[2] == "wiki" and p[3].endswith(".md") and path.stem != "index":
+            # Wiki pages live in the project's own folder; notes/.../wiki/ gets a redirect.
+            self.old_out_rel = self.out_rel
+            self.out_rel = Path(p[1]) / "wiki" / f"{path.stem}.html"
         self.stem = path.stem
         self._frontmatter = None
 
@@ -1027,6 +1038,11 @@ def _details(summary: str, body: str, open_: bool, count=None) -> str:
     )
 
 
+def _scoped_tree(tree: dict, project: str) -> dict:
+    """The tree with only one project, so a project's pages never link to another project."""
+    return dict(tree, projects={k: v for k, v in tree["projects"].items() if k == project})
+
+
 def render_sidebar(tree: dict, current, from_note) -> str:
     """Render the full tree, expanding only the current page's ancestors.
 
@@ -1253,6 +1269,12 @@ td code, th code { white-space: pre-wrap; word-break: break-word; }
 .card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .card h3 { margin: 0 0 .3rem; color: var(--accent); }
 .card p { margin: 0; color: var(--text-muted); font-size: 13px; }
+.fleet-cards .fleet-desc { margin-bottom: .6rem; }
+.fleet-facts { margin: 0; display: grid; gap: .15rem; font-size: 13px; }
+.fleet-facts div { display: flex; justify-content: space-between; gap: 1rem; }
+.fleet-facts dt { color: var(--text-muted); }
+.fleet-facts dd { margin: 0; font-variant-numeric: tabular-nums; }
+.fleet-vault { margin-top: 1.5rem; font-size: 13px; }
 @media (max-width: 720px) {
   .layout { display: block; }
   .sidebar {
@@ -1269,15 +1291,17 @@ td code, th code { white-space: pre-wrap; word-break: break-word; }
 # ---------------------------------------------------------------------------
 
 NAV_ITEMS = [
-    ("overview", "Overview", "index.html"),
-    ("features", "Features", "features/index.html"),
-    ("screens", "Screens", "screens/index.html"),
-    ("wiki", "Wiki", "index.html"),
-    ("diagrams", "Diagrams", "diagrams/index.html"),
-    ("map", "Map", "map/index.html"),
-    ("trace", "Trace", "trace/index.html"),
-    ("findings", "Findings", "findings/index.html"),
-]
+    ("overview", "Overview", ""),
+    ("features", "Features", ""),
+    ("screens", "Screens", ""),
+    ("wiki", "Wiki", ""),
+    ("diagrams", "Diagrams", ""),
+    ("map", "Map", ""),
+    ("trace", "Trace", ""),
+    ("findings", "Findings", ""),
+]  # tab paths come from project_urls.project_url
+# Shared pages of the previous layout; each now only redirects to the landing page.
+OLD_SHARED_PAGES = ["features", "screens", "map", "trace", "findings", "diagrams"]
 NAV_TYPES = [k for k, _, _ in NAV_ITEMS]
 NAV_LABELS = {k: label for k, label, _ in NAV_ITEMS}
 TARGETS_YAML = REPO_ROOT / "targets.yaml"
@@ -1341,11 +1365,6 @@ def version_stamp_parts(vault_dir: Path, project: str | None, config: dict) -> d
     }
 
 
-def go_path(project: str, page_type: str) -> str:
-    """Site-relative path of the explanatory fallback for a page type a project lacks."""
-    return f"go/{project}/{page_type}.html"
-
-
 def _diagrams_index():
     return __import__("diagrams_index")
 
@@ -1357,679 +1376,11 @@ def _screens_page():
 def build_section_map(vault_dir: Path, notes: list, tree: dict, config: dict) -> dict:
     """{(project, page_type): site-relative path} for every target x nav item.
 
-    Pages that exist map to themselves; the rest map to a generated `go/` page that
-    explains the gap and links to the project's index, so no nav link can 404.
+    Every project owns every tab: /<project>/<tab>/index.html. A project without
+    data for a tab still gets the page, with an empty state that says what to run.
     """
-    by_rel = {n.rel.as_posix(): n for n in notes}
     projects = list(config.get("targets", [])) or sorted(tree["projects"])
-    graph_project = None
-    try:
-        mv = __import__("map_view")
-        for proj in sorted(tree["projects"]):
-            if mv.load_graphs(vault_dir, proj):
-                graph_project = proj
-                break
-    except Exception:
-        pass
-    sections: dict = {}
-    for p in projects:
-        base = f"projects/{p}"
-        def note_path(*names):
-            for nm in names:
-                n = by_rel.get(f"{base}/{nm}.md")
-                if n is not None:
-                    return n.out_rel.as_posix()
-            return None
-        atlas = sorted(r for r in by_rel if r.startswith(f"{base}/atlas/"))
-        found = {
-            "overview": f"{p}/index.html",
-            "wiki": note_path("situation", "discovery"),
-            "diagrams": (f"{p}/diagrams/index.html" if _diagrams_index().has_content(vault_dir, p) else None)
-            or note_path("atlas/index") or (by_rel[atlas[0]].out_rel.as_posix() if atlas else None),
-            "features": "features/index.html" if (vault_dir / base / "features.yaml").is_file() else None,
-            "screens": f"{p}/screens/index.html" if _screens_page().has_content(vault_dir, p) else None,
-            "map": "map/index.html" if p == graph_project else None,
-            "trace": "trace/index.html" if p == graph_project else None,
-            "findings": "findings/index.html" if p == graph_project else None,
-        }
-        for t in NAV_TYPES:
-            sections[(p, t)] = found.get(t) or go_path(p, t)
-    return sections
-
-
-_CARET = ('<svg class="caret" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">'
-          '<path d="M3 5 L7 9 L11 5"/></svg>')
-_RESYNC_ICON = ('<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">'
-                '<path d="M13 8 A5 5 0 1 1 11.5 4.5"/><path d="M12 1.5 L12 5 L8.5 5"/></svg>')
-_SEARCH_ICON = ('<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">'
-                '<circle cx="7" cy="7" r="5"/><path d="M11 11 L14 14"/></svg>')
-
-
-def _resync_forms(project: str | None) -> str:
-    """The two existing resync actions; live only under serve_site (it strips the marker)."""
-    esc = html.escape
-    marker = ' disabled data-needs-server="1"'
-    out = [f'<form method="post" action="/resync"><button type="submit" class="btn btn-secondary"{marker}>'
-           'Resync all</button></form>']
-    if project:
-        out.append(f'<form method="post" action="/resync/{esc(project)}">'
-                   f'<label class="resync-capture"><input type="checkbox" name="capture" value="1" data-resync-capture> '
-                   f'Capture screens</label>'
-                   f'<button type="submit" class="btn btn-secondary"{marker}>Resync {esc(project)}</button></form>')
-    return "".join(out)
-
-
-def render_shell_header(page_type: str, prefix: str, config: dict, stamp: dict | None = None,
-                        current_project: str | None = None, sections: dict | None = None) -> str:
-    """Top bar (TopBar.dc.html). `stamp` is accepted for compatibility; it renders in the footer."""
-    esc = html.escape
-    targets = list(config.get("targets", []))
-    project = current_project or (targets[0] if targets else None)
-
-    nav_paths = {k: h for k, _, h in NAV_ITEMS}
-
-    def href(proj, ptype):
-        """Switcher target: that project's page of this type, or its explanatory page."""
-        if sections and proj and (proj, ptype) in sections:
-            return prefix + sections[(proj, ptype)]
-        return prefix + nav_paths[ptype]
-
-    items = []
-    for key, label, _ in NAV_ITEMS:
-        target = prefix + nav_paths[key]
-        if key == page_type:
-            items.append(f'<a class="active" href="{esc(target)}" aria-current="true">{esc(label)}</a>')
-        else:
-            items.append(f'<a href="{esc(target)}">{esc(label)}</a>')
-    projects = "".join(
-        f'<li><a href="{esc(href(t, page_type))}"'
-        + (' aria-current="true"' if t == project else "")
-        + f">{esc(t)}</a></li>"
-        for t in targets
-    )
-    return (
-        '<header class="shell">'
-        f'<a class="shell-brand" href="{esc(prefix)}index.html">lookout</a>'
-        '<details class="shell-projects"><summary class="shell-projects-toggle" '
-        f'aria-label="Switch project, current {esc(project or "none")}">'
-        f'<span class="dot"></span><span>{esc(project or "Projects")}</span>{_CARET}</summary>'
-        f'<ul>{projects}</ul></details>'
-        f'<nav class="shell-nav" aria-label="Sections">{"".join(items)}</nav>'
-        '<div class="shell-tools">'
-        f'<form class="shell-search" role="search" action="{esc(prefix)}search.html" method="get" '
-        f'data-search-index="{esc(prefix + project + "/search-index.json") if project else ""}" data-prefix="{esc(prefix)}">'
-        f'{_SEARCH_ICON}<input type="search" name="q" placeholder="Search features, APIs, files, findings" '
-        'aria-label="Search"></form>'
-        f'<a class="shell-resync" href="{esc(prefix)}resync.html" data-resync-toggle>{_RESYNC_ICON}Resync{_CARET}</a>'
-        '</div>'
-        f'<div class="resync-panel" id="resync-panel">{_resync_forms(project, len(targets))}'
-        '<p class="resync-hint">Re-reads the code and the running app, then rebuilds these pages. Localhost only.</p></div>'
-        '</header>'
-    )
-
-
-def render_shell_footer(stamp: dict) -> str:
-    esc = html.escape
-    parts = [stamp.get("branch") or "—", stamp.get("sha") or "—", stamp.get("date") or "—"]
-    return ('<footer class="shell-footer"><span class="version-stamp" title="branch · sha · snapshot date">'
-            f'{esc(parts[0])} · {esc(parts[1])} · {esc(parts[2])}</span></footer>')
-
-
-def _shell(page_type, prefix, config, vault_dir, project, sections):
-    stamp = version_stamp_parts(vault_dir, project, config)
-    return (render_shell_header(page_type, prefix, config, stamp, project, sections),
-            render_shell_footer(stamp))
-
-
-def render_resync_page_body(project: str | None, n_projects: int = 1) -> str:
-    return ('<h1>Resync</h1><p>Re-reads the code and the running app, then rebuilds these pages.</p>'
-            f'<div class="resync-page">{_resync_forms(project, n_projects)}</div>'
-            '<p class="resync-hint">These buttons work when the site is served with '
-            '<code>serve_site.py</code> (localhost only); on a static copy they stay disabled.</p>')
-
-
-def render_go_body(project: str, page_type: str, index_href: str) -> str:
-    label = NAV_LABELS[page_type]
-    return (f'<h1>{html.escape(label)}</h1><div class="empty-state">'
-            f'There is no {html.escape(label)} page for <strong>{html.escape(project)}</strong> yet.<br>'
-            f'<a href="{html.escape(index_href)}">Go to the {html.escape(project)} index</a></div>')
-
-
-def page_type_for(note) -> str:
-    parts = note.rel.parts
-    if note.rel.as_posix() == "map.md":
-        return "map"
-    if len(parts) == 3 and parts[0] == "projects" and parts[2] == "discovery.md":
-        return "overview"
-    if len(parts) > 2 and parts[0] == "projects" and parts[2] == "atlas":
-        return "diagrams"
-    return "wiki"
-
-
-SHELL_CSS = """\
-html, body { max-width: 100%; overflow-x: hidden; }
-.shell {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;
-  padding: 12px 24px; border-bottom: 1px solid var(--rule);
-  background: var(--paper-2); font-family: var(--font-node); color: var(--ink); position: relative;
-}
-.shell svg { fill: none; stroke: currentColor; stroke-width: 1.6; flex: none; }
-.shell-brand { font-family: var(--font-title); font-size: 26px; color: var(--ink); text-decoration: none; }
-.shell-projects { position: relative; }
-.shell-projects summary {
-  list-style: none; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px;
-  border: 1.5px solid var(--accent); border-radius: var(--radius); background: var(--accent-tint);
-  font-weight: 600; font-size: 16px; cursor: pointer;
-}
-.shell-projects summary::-webkit-details-marker { display: none; }
-.shell-projects .dot { width: 10px; height: 10px; border-radius: 5px; background: var(--accent); }
-.shell-projects ul {
-  position: absolute; z-index: 10; margin: 4px 0 0; padding: 6px; min-width: 100%;
-  list-style: none; background: var(--paper-2); border: 1px solid var(--rule);
-  border-radius: var(--radius);
-}
-.shell-projects li a { display: block; padding: 8px 10px; color: var(--ink); text-decoration: none; border-radius: 6px; white-space: nowrap; }
-.shell-projects li a:hover, .shell-projects li a[aria-current] { background: var(--accent-tint); }
-.shell-nav { display: flex; flex-wrap: wrap; gap: 4px; flex: 1 1 520px; }
-.shell-nav a {
-  display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px;
-  font-size: 15px; font-weight: 500; text-decoration: none; color: var(--ink);
-}
-.shell-nav a.active { background: var(--ink); color: var(--on-ink); font-weight: 600; }
-.shell-tools { display: flex; align-items: center; gap: 8px; flex: 0 1 460px; min-width: min(280px, 100%); }
-.shell-search { position: relative; }
-.search-results { position: absolute; top: 100%; left: 0; right: 0; z-index: 30; max-height: 70vh; overflow: auto;
-  background: var(--paper); border: 1px solid var(--rule); border-radius: 6px; padding: 4px; }
-.search-kind { font-size: 11px; text-transform: uppercase; opacity: .6; padding: 6px 8px 2px; }
-.search-hit { display: block; padding: 4px 8px; border-radius: 4px; text-decoration: none; color: inherit; }
-.search-hit.active, a.search-hit:hover { background: var(--accent-tint); }
-.shell-search {
-  flex: 1 1 auto; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px;
-  border: 1px solid var(--rule-solid); border-radius: var(--radius); background: var(--paper); color: var(--muted);
-}
-.shell-search input {
-  flex: 1; min-width: 0; max-width: 100%; border: 0; background: transparent;
-  font: 15px var(--font-node); color: var(--ink); outline: none;
-}
-.shell-resync {
-  display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; white-space: nowrap;
-  border: 1px solid var(--rule-solid); border-radius: var(--radius); background: var(--paper-2);
-  color: var(--ink); font-size: 15px; font-weight: 500; text-decoration: none;
-}
-.resync-panel {
-  position: fixed; right: 0; top: 0; bottom: 0; z-index: 20; width: min(520px, 100%); overflow-y: auto;
-  box-sizing: border-box; padding: 28px; background: var(--paper-2); border-left: 1px solid var(--rule);
-  display: flex; flex-direction: column; gap: 16px;
-}
-.rs-form { display: flex; flex-direction: column; gap: 18px; }
-.rs-form fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.rs-form legend { font-weight: 600; margin-bottom: 8px; }
-.rs-opt { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; }
-.rs-indent { padding-left: 26px; }
-.rs-est, .rs-sub { color: var(--muted); font-size: 13px; }
-.rs-est { margin-left: auto; }
-.rs-signin { display: flex; flex-direction: column; gap: 8px; margin-left: 26px; padding: 12px 14px;
-  border: 1px solid var(--rule); border-radius: var(--radius); font-size: 13px; }
-.rs-start { min-height: 48px; }
-.rs-steps { list-style: none; margin: 0; padding: 0; }
-.rs-step { display: flex; align-items: center; gap: 12px; min-height: 40px; border-bottom: 1px solid var(--rule); }
-.rs-label { flex: 1; }
-.rs-note { font-family: var(--font-label); font-size: 12px; color: var(--muted); }
-.rs-mark { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px;
-  border-radius: 12px; background: var(--rule); font-size: 12px; font-weight: 600; }
-.rs-running .rs-mark { background: var(--accent); color: var(--paper-2); }
-.rs-done .rs-mark { background: var(--ink); color: var(--paper-2); }
-.rs-failed .rs-mark, .rs-needs_login .rs-mark { background: var(--paper-2); color: var(--accent); border: 2px solid var(--accent); }
-.rs-failed .rs-note, .rs-needs_login .rs-note { color: var(--accent); }
-.resync-panel:not(.open) { display: none; }
-.resync-hint { color: var(--muted); font-size: 13px; margin: 0; }
-.resync-page { display: flex; flex-wrap: wrap; gap: 8px; margin: 1rem 0; }
-.shell-footer { display: flex; justify-content: flex-end; padding: 12px 16px; border-top: 1px solid var(--rule); }
-.version-stamp { font-family: var(--font-label); font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
-@media (max-width: 720px) {
-  .shell { padding: 10px 12px; }
-  .shell-nav { flex-basis: 100%; }
-  .shell-tools { flex-basis: 100%; }
-}
-"""
-
-
-def load_feature_entries(vault_dir: Path, project: str) -> list:
-    """features/index.json entries for a project ([] if absent or malformed)."""
-    path = vault_dir / "projects" / project / "features" / "index.json"
-    try:
-        text = path.read_text(encoding="utf-8")
-    except OSError:
-        return []
-    # Flat objects of scalar fields; regex keeps render_site.py within its import allowlist.
-    entries = []
-    for obj in re.findall(r"\{[^{}]*\}", text):
-        e = {k: _json_unescape(v) for k, v in re.findall(r'"(\w+)"\s*:\s*"((?:[^"\\]|\\.)*)"', obj)}
-        if e.get("slug"):
-            entries.append(e)
-    return entries
-
-
-def _catalog_entries(vault_dir: Path, project: str) -> list:
-    """Entries from features.yaml (issue 116); features_page owns the YAML dependency."""
-    if not (vault_dir / "projects" / project / "features.yaml").is_file():
-        return []
-    try:
-        # __import__ keeps this module's import allowlist stdlib-only (see tests).
-        return __import__("features_page").catalog_entries(vault_dir, project)
-    except Exception:
-        return []
-
-
-def _index_screens(vault_dir: Path, project: str) -> list:
-    """Screen names from the latest code index `screens` map ([] when there is none)."""
-    try:
-        idx = __import__("feature_catalog").latest_code_index(vault_dir, project) or {}
-        return [str(s["screen"]) for s in idx.get("screens") or [] if s.get("screen")]
-    except Exception:
-        return []
-
-
-def _json_unescape(v: str) -> str:
-    return re.sub(r"\\u([0-9a-fA-F]{4})", lambda m: chr(int(m.group(1), 16)),
-                  v.replace('\\"', '"').replace("\\\\", "\\"))
-
-
-def render_feature_tree(project: str, entries: list, notes: list, current, vault_dir: Path,
-                        code_tree: str = "", screens=None) -> str:
-    """No-JS feature sidebar: By area / By screen / By code, all present as <details> (area open).
-
-    Only confirmed features are listed; the rest are counted in the pending box.
-    Badges W/D/T/M link only to pages that exist.
-    """
-    esc = html.escape
-    by_rel = {n.rel.as_posix(): n for n in notes}
-    cur_slug = None
-    if current is not None and current.rel.parts[:2] == ("projects", project):
-        cur_slug = current.stem if "atlas" in current.rel.parts else None
-        if cur_slug not in {e["slug"] for e in entries}:
-            cur_slug = None
-
-    def href_to(note):
-        return esc(_relative_href(current.out_rel, note.out_rel) if current else note.out_rel.as_posix())
-
-    def badges(slug):
-        base = f"projects/{project}"
-        wiki = by_rel.get(f"{base}/atlas/{slug}.md")
-        diagram = None
-        if wiki is not None:
-            try:
-                if "```mermaid" in wiki.path.read_text(encoding="utf-8", errors="replace"):
-                    diagram = wiki
-            except OSError:
-                pass
-        trace = by_rel.get(f"{base}/trace/{slug}.md")
-        fmap = by_rel.get(f"{base}/map/{slug}.md")
-        out = []
-        for letter, label, target in (("W", "Wiki", wiki), ("D", "Diagram", diagram),
-                                      ("T", "Trace", trace), ("M", "Map", fmap)):
-            if target is not None:
-                out.append(f'<a class="ft-badge" href="{href_to(target)}" title="{label}">{letter}</a>')
-        return "".join(out)
-
-    def leaf(e):
-        slug = e["slug"]
-        is_cur = slug == cur_slug
-        status = e.get("status", "confirmed")
-        dot = "ft-dot" if status == "confirmed" else "ft-dot candidate"
-        title = esc(str(e.get("title") or slug))
-        cur_attr = ' aria-current="page"' if is_cur else ""
-        cls = "ft-leaf current" if is_cur else "ft-leaf"
-        return (f'<li class="{cls}" data-slug="{esc(slug)}"><span class="{dot}" '
-                f'title="{esc(status)}"></span><span class="ft-title"{cur_attr}>{title}</span>'
-                f'{badges(slug)}</li>')
-
-    confirmed = [e for e in entries if e.get("status", "confirmed") == "confirmed"]
-    pending = len(entries) - len(confirmed)
-
-    def group_details(groups):
-        body = []
-        for name in sorted(groups):
-            items = groups[name]
-            open_ = any(e["slug"] == cur_slug for e in items)
-            inner = "<ul>" + "".join(leaf(e) for e in items) + "</ul>" if items else '<p class="ft-none">No features yet.</p>'
-            body.append(_details(name, inner, open_, count=len(items)))
-        return "".join(body)
-
-    def empty_state():
-        resync = esc(_relative_href(current.out_rel, Path("resync.html")) if current else "resync.html")
-        return ('<p class="ft-empty">No confirmed features yet. Lookout suggests features from your docs '
-                'and code each time it syncs; confirm the ones you want and they show here. '
-                f'<a href="{resync}">Resync</a> to get suggestions.</p>')
-
-    area_groups: dict = {}
-    for e in confirmed:
-        area_groups.setdefault(str(e.get("area") or "Uncategorized"), []).append(e)
-    screen_groups: dict = {n: [] for n in (screens or [])}
-    for e in confirmed:
-        names = e.get("screens") or ([e["screen"]] if e.get("screen") else [])
-        for n in names or ["Unassigned"]:
-            screen_groups.setdefault(str(n), []).append(e)
-
-    def tab(vid, label, body, open_):
-        return (f'<details id="{vid}" class="ft-variant" data-tab="{vid}"{" open" if open_ else ""}>'
-                f'<summary>{label}</summary>{body}</details>')
-
-    area_body = (f'<div class="ft-heading">Confirmed · {len(confirmed)}</div>' + group_details(area_groups)
-                 if confirmed else empty_state())
-    if pending:
-        review = esc("/".join([".."] * (len(current.out_rel.parts) - 1) + ["features", "index.html"])
-                     if current else "features/index.html")
-        area_body += (f'<div class="ft-pending"><b>{pending} suggested features</b> are waiting for review. '
-                      f'They show here once confirmed.<div><a href="{review}">Review suggestions →</a></div></div>')
-    return (
-        '<div class="feature-tree" data-sidebar-tabs data-project="' + esc(project) + '"><nav aria-label="Features">'
-        '<div class="ft-tabs" role="tablist">'
-        '<button type="button" role="tab" data-ft-tab="ft-logic">By area</button>'
-        '<button type="button" role="tab" data-ft-tab="ft-screen">By screen</button>'
-        '<button type="button" role="tab" data-ft-tab="ft-code">By code</button></div>'
-        + tab("ft-logic", "By area", area_body, True)
-        + tab("ft-screen", "By screen", group_details(screen_groups) or '<p class="ft-none">No screens found.</p>', False)
-        + tab("ft-code", "By code", code_tree, False)
-        + "</nav></div>"
-    )
-
-
-FEATURE_TREE_CSS = """\
-.feature-tree { margin: .6rem 0; font-size: 13px; }
-.feature-tree ul { list-style: none; margin: 0; padding-left: .8rem; }
-.feature-tree .ft-leaf { display: flex; align-items: center; gap: .4rem; padding: .1rem 0; }
-.feature-tree .ft-leaf.current { background: var(--accent-tint); font-weight: 600; }
-.feature-tree .ft-tabs { display: none; gap: 4px; margin-bottom: 16px; background: var(--accent-tint); border-radius: 8px; padding: 3px; }
-.feature-tree.ft-js .ft-tabs { display: flex; }
-.feature-tree .ft-tabs button { flex: 1; min-height: 36px; border: 0; border-radius: 6px; background: transparent; font: 500 13px var(--sans, inherit); cursor: pointer; }
-.feature-tree .ft-tabs button[aria-selected="true"] { background: var(--paper); font-weight: 600; }
-.feature-tree.ft-js .ft-variant > summary { display: none; }
-.feature-tree .ft-heading { font: 500 12px var(--mono); text-transform: uppercase; letter-spacing: .06em; margin: 0 0 8px 4px; }
-.feature-tree .ft-pending { margin-top: 20px; padding: 12px; border: 1px dashed var(--accent); border-radius: 8px; font-size: 13px; line-height: 1.45; }
-.feature-tree .ft-empty, .feature-tree .ft-none { font-size: 13px; line-height: 1.45; }
-.ft-dot { width: .6rem; height: .6rem; border-radius: 50%; background: var(--accent); flex: none; }
-.ft-dot.candidate { background: transparent; border: 1.5px solid var(--accent); }
-.ft-badge { font-family: var(--mono); font-size: 11px; padding: 0 .3rem; border: 1px solid var(--rule); border-radius: 3px; text-decoration: none; }
-"""
-
-
-def _page(title: str, crumb: str, body: str, sidebar: str, css_href: str, home_href: str,
-          header: str = "", footer: str = "") -> str:
-    return f"""<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{html.escape(title)}</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="{FONTS_URL}">
-<link rel="stylesheet" href="{html.escape(css_href.replace("style.css", "assets/lookout.css"))}">
-<link rel="stylesheet" href="{html.escape(css_href)}">
-<script src="{html.escape(css_href.replace("style.css", "assets/lookout.js"))}" defer></script>
-</head>
-<body>
-{header}
-<div class="layout">
-<aside class="sidebar">
-<a class="brand" href="{html.escape(home_href)}">lookout</a>
-{sidebar}
-</aside>
-<main class="content"><div class="inner">
-<div class="crumb">{html.escape(crumb)}</div>
-{body}
-</div></main>
-</div>
-{footer}
-</body>
-</html>
-"""
-
-
-def _landing_body(tree: dict, notes: list) -> str:
-    cards = []
-    for name, proj in tree["projects"].items():
-        discovery = next((n for n in proj["notes"] if n.stem == "discovery"), None)
-        situation = next((n for n in proj["notes"] if n.stem == "situation"), None)
-        entry = discovery or situation
-        href = f"{name}/index.html" if entry else "#"
-        atlas_count = sum(1 for n in proj["atlas"] if n.stem != "index")
-        cards.append(
-            f'<a class="card" href="{html.escape(href)}">'
-            f"<h3>{html.escape(name)}</h3>"
-            f'<p>{len(proj["notes"])} notes · {atlas_count} atlas</p></a>'
-        )
-    return (
-        "<h1>lookout</h1>"
-        f"<p>{len(notes)} notes across {len(tree['projects'])} projects. "
-        "Pick a project, or use the tree.</p>"
-        '<h2>Projects</h2><div class="cards">' + "".join(cards) + "</div>"
-    )
-
-
-def _styleguide_body() -> str:
-    badges = "".join(f'<span class="badge badge-{c}">{t}</span> ' for c, t in (
-        ("to-review", "To review"), ("confirmed", "Confirmed"), ("dismissed", "Dismissed"),
-        ("verified", "Verified"), ("docs-disagree", "Docs disagree")))
-    kinds = "".join(f'<span class="kind kind-{c}">{t}</span> ' for c, t in (
-        ("doc", "Doc out of date"), ("bug", "Possible bug"), ("contradiction", "Code contradicts doc")))
-    return f"""<h1 class="page-title">Style guide</h1>
-<p class="mono-label">every shared component, from assets/lookout.css</p>
-<h2>Cards and panels</h2>
-<div class="card">Card</div><br><div class="panel">Panel</div>
-<h2>Chips</h2>
-<span class="chip">Chip</span> <a class="filter-chip" href="#">Filter</a>
-<a class="filter-chip filter-chip--active" href="#">Active</a>
-<a class="filter-chip filter-chip--warning" href="#">Warning</a>
-<h2>Buttons</h2>
-<button class="btn btn-primary" type="button">Primary</button>
-<button class="btn btn-secondary" type="button">Secondary</button>
-<h2>Status badges</h2>
-<p>{badges}</p>
-<h2>Kind badges</h2>
-<p>{kinds}</p>
-<h2>Empty state</h2>
-<div class="empty-state">Nothing to show yet.</div>
-<h2>Missing source</h2>
-<p class="missing-source">Source not found. Check the path in targets.yaml.</p>
-<h2>Mono label</h2>
-<p class="mono-label">MONO LABEL</p>
-<h2>Footer stamp</h2>
-<div class="footer-stamp">main · abc1234 · 2026-01-01 00:00</div>
-"""
-
-
-def rel_prefix(rel: str) -> str:
-    return "../" * (len(Path(rel).parts) - 1)
-
-
-def _write_fallback_pages(out_dir: Path, vault_dir: Path, config: dict, sections: dict) -> None:
-    """resync.html plus a go/<project>/<type>.html for every nav item a project lacks."""
-    def put(rel: str, title: str, body: str, project: str | None, page_type: str) -> None:
-        dest = out_dir / rel
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        prefix = "../" * (len(Path(rel).parts) - 1)
-        header, footer = _shell(page_type, prefix, config, vault_dir, project, sections)
-        page = _page(title, rel, body, "", prefix + "style.css", prefix + "index.html", header, footer)
-        dest.write_text(page.replace("<body>", "<body data-shell-fallback>", 1), encoding="utf-8")
-
-    targets = list(config.get("targets", []))
-    put("resync.html", "Resync — lookout", render_resync_page_body(targets[0] if targets else None, len(targets)),
-        targets[0] if targets else None, "overview")
-    # Nav targets are project-independent section indexes: any not rendered above gets
-    # an explanatory page that links on to each project's own page of that type.
-    for ptype, label, path in NAV_ITEMS:
-        if (out_dir / path).exists():
-            continue
-        rows = "".join(
-            f'<li><a href="{html.escape(rel_prefix(path) + sections[(t, ptype)])}">{html.escape(t)}</a></li>'
-            for t in targets)
-        body = (f'<h1>{html.escape(label)}</h1><div class="empty-state">No {html.escape(label)} index '
-                'has been generated yet.<br><a href="%s">Go to the overview</a></div>'
-                % html.escape(rel_prefix(path) + "index.html"))
-        if rows:
-            body += f"<h2>By project</h2><ul>{rows}</ul>"
-        put(path, f"{label} — lookout", body, None, ptype)
-    for (proj, ptype), path in sections.items():
-        if not path.startswith("go/"):
-            continue
-        index = sections.get((proj, "overview"), "index.html")
-        if index.startswith("go/"):
-            index = "index.html"
-        put(path, f"{NAV_LABELS[ptype]} — {proj} — lookout",
-            render_go_body(proj, ptype, "../../" + index), proj, ptype)
-
-
-class _HomeStub:
-    """Stands in for `current` when rendering <project>/index.html (not a vault note)."""
-
-    def __init__(self, project: str):
-        self.rel = Path("projects") / project / "index.md"
-        self.out_rel = Path(project) / "index.html"
-
-
-def write_diagrams(vault_dir, out_dir, config, sections, proj, targets_yaml=None, only=None) -> bool:
-    """Write <proj>/diagrams/: the index plus every page, or with only=(kind, id) the
-    index plus that one diagram page."""
-    di = _diagrams_index()
-    if not di.has_content(vault_dir, proj):
-        return False
-    dbody, dpages = di.build(vault_dir, proj, targets_yaml, only=only)
-    ddir = out_dir / proj / "diagrams"
-    ddir.mkdir(parents=True, exist_ok=True)
-    shell = _shell("diagrams", "../../", config, vault_dir, proj, sections)
-    for fname, (ptitle, pbody) in [("index.html", ("Diagrams", dbody))] + sorted(dpages.items()):
-        if fname != "index.html":
-            pbody = (f'<p><a href="index.html">← Diagrams</a></p><h1>{html.escape(ptitle)}</h1>' + pbody)
-        (ddir / fname).write_text(_page(
-            f"{ptitle} — {proj} — lookout", "diagrams", pbody, "",
-            "../../style.css", "../../index.html", *shell), encoding="utf-8")
-    return True
-
-
-def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = None) -> int:
-    """Render the vault to `out_dir`. Returns the number of HTML files written."""
-    notes = collect_notes(vault_dir)
-    link_index = build_link_index(notes, vault_dir)
-    tree = build_tree(notes)
-    config = load_targets_config(targets_yaml)
-    sections = build_section_map(vault_dir, notes, tree, config)
-
-    out_dir.mkdir(parents=True, exist_ok=True)
-    try:
-        features_css = __import__("features_page").CSS
-    except Exception:
-        features_css = ""
-    wiki_css = __import__("wiki_page").CSS
-    home_css = __import__("project_home").CSS + __import__("diagrams_index").CSS + __import__("screens_page").CSS
-    (out_dir / "style.css").write_text(CSS + SHELL_CSS + FEATURE_TREE_CSS + features_css + wiki_css + home_css,
-                                       encoding="utf-8")
-    tokens_dest = out_dir / "assets" / "lookout.css"
-    tokens_dest.parent.mkdir(parents=True, exist_ok=True)
-    if tokens_dest.resolve() != TOKENS_SRC.resolve():
-        tokens_dest.write_text(TOKENS_SRC.read_text(encoding="utf-8"), encoding="utf-8")
-
-    js_src = TOKENS_SRC.with_name("lookout.js")
-    js_dest = out_dir / "assets" / "lookout.js"
-    if js_dest.resolve() != js_src.resolve():
-        js_dest.write_text(js_src.read_text(encoding="utf-8"), encoding="utf-8")
-
-    written = 0
-    for note in notes:
-        text = note.path.read_text(encoding="utf-8", errors="replace")
-        wp = __import__("wiki_page")
-        if wp.is_wiki_note(note):
-            try:
-                _gh = str(__import__("project_home")._target(note.rel.parts[1], targets_yaml).get("github") or "")
-            except Exception:
-                _gh = ""
-            body = wp.render_page(vault_dir, note, lambda t: render_markdown(t, note, link_index), _gh)
-        else:
-            body = render_markdown(text, note, link_index)
-        sidebar = render_sidebar(tree, note, note)
-        crumb = " / ".join(note.rel.with_suffix("").parts)
-        project = note.rel.parts[1] if note.rel.parts[0] == "projects" else None
-        title = f"{note.title} — {project} — lookout" if project else f"{note.title} — lookout"
-        if project:
-            entries = _catalog_entries(vault_dir, project) or load_feature_entries(vault_dir, project)
-            sidebar = render_feature_tree(project, entries, notes, note, vault_dir,
-                                          code_tree=sidebar, screens=_index_screens(vault_dir, project))
-        depth = len(note.out_rel.parts) - 1
-        css_href = "../" * depth + "style.css"
-        home_href = "../" * depth + "index.html"
-        ownership = resolve_ownership(note, text)
-        html_dir = out_dir / note.out_rel.parent
-        source_href = os.path.relpath(note.path, html_dir).replace("\\", "/")
-        badge = _render_ownership_badge(ownership, source_href)
-        extra = _idea_belongs_banner(note, link_index)
-        prefix = "../" * depth
-        header, footer = _shell(page_type_for(note), prefix, config, vault_dir, project, sections)
-        page = _page(
-            title, crumb,
-            body if wp.is_wiki_note(note) else f"<h1>{html.escape(note.title)}</h1>\n{badge}\n{extra}{body}",
-            sidebar, css_href, home_href, header, footer,
-        )
-        dest = out_dir / note.out_rel
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_text(page, encoding="utf-8")
-        written += 1
-
-    try:
-        fp = __import__("features_page")
-        projects = sorted(tree["projects"])
-        has_catalog = any((vault_dir / "projects" / p / "features.yaml").is_file() for p in projects)
-        fbody = fp.render_body(vault_dir, projects, notes) if has_catalog else None
-        if fbody is not None:
-            fdest = out_dir / "features" / "index.html"
-            fdest.parent.mkdir(parents=True, exist_ok=True)
-            fdest.write_text(_page(
-                "Features — lookout", "features", fbody, "",
-                "../style.css", "../index.html",
-                *_shell("features", "../", config, vault_dir, None, sections),
-            ), encoding="utf-8")  # not counted in `written`: it is not a vault note
-    except Exception as exc:  # a broken catalog must not cost the site
-        print(f"render_site: features page skipped: {exc}", file=sys.stderr)
-
-    try:
-        di = _diagrams_index()
-        for proj in config.get("targets", []) or sorted(tree["projects"]):
-            write_diagrams(vault_dir, out_dir, config, sections, proj, targets_yaml)
-    except Exception as exc:  # a broken diagram must not cost the site
-        print(f"render_site: diagrams index skipped: {exc}", file=sys.stderr)
-
-    try:
-        mv = __import__("map_view")
-        for proj in sorted(tree["projects"]):
-            if mv.load_graphs(vault_dir, proj):
-                graph_project = proj
-                break
-    except Exception:
-        pass
-    sections: dict = {}
-    for p in projects:
-        base = f"projects/{p}"
-        def note_path(*names):
-            for nm in names:
-                n = by_rel.get(f"{base}/{nm}.md")
-                if n is not None:
-                    return n.out_rel.as_posix()
-            return None
-        atlas = sorted(r for r in by_rel if r.startswith(f"{base}/atlas/"))
-        found = {
-            "overview": f"{p}/index.html",
-            "wiki": note_path("situation", "discovery"),
-            "diagrams": (f"{p}/diagrams/index.html" if _diagrams_index().has_content(vault_dir, p) else None)
-            or note_path("atlas/index") or (by_rel[atlas[0]].out_rel.as_posix() if atlas else None),
-            "features": "features/index.html" if (vault_dir / base / "features.yaml").is_file() else None,
-            "screens": f"{p}/screens/index.html" if _screens_page().has_content(vault_dir, p) else None,
-            "map": "map/index.html" if p == graph_project else None,
-            "trace": "trace/index.html" if p == graph_project else None,
-            "findings": "findings/index.html" if p == graph_project else None,
-        }
-        for t in NAV_TYPES:
-            sections[(p, t)] = found.get(t) or go_path(p, t)
-    return sections
+    return {(p, t): project_url(p, t) for p in projects for t, _, _ in NAV_ITEMS}
 
 
 _CARET = ('<svg class="caret" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">'
@@ -2082,19 +1433,23 @@ def render_shell_header(page_type: str, prefix: str, config: dict, stamp: dict |
     """Top bar (TopBar.dc.html). `stamp` is accepted for compatibility; it renders in the footer."""
     esc = html.escape
     targets = list(config.get("targets", []))
-    project = current_project or (targets[0] if targets else None)
-
-    nav_paths = {k: h for k, _, h in NAV_ITEMS}
+    project = current_project  # taken from the page's own path; None outside any project
 
     def href(proj, ptype):
-        """Switcher target: that project's page of this type, or its explanatory page."""
-        if sections and proj and (proj, ptype) in sections:
+        """That project's page of this type (every project owns every tab)."""
+        if not proj:
+            return prefix + "index.html"
+        if sections and (proj, ptype) in sections:
             return prefix + sections[(proj, ptype)]
-        return prefix + nav_paths[ptype]
+        if sections and (proj, "overview") in sections:  # no such tab page: that project's Overview
+            return prefix + sections[(proj, "overview")]
+        return prefix + project_url(proj, ptype)
 
     items = []
     for key, label, _ in NAV_ITEMS:
-        target = prefix + nav_paths[key]
+        if project is None and key != "overview":
+            continue
+        target = href(project, key)
         if key == page_type:
             items.append(f'<a class="active" href="{esc(target)}" aria-current="true">{esc(label)}</a>')
         else:
@@ -2109,8 +1464,8 @@ def render_shell_header(page_type: str, prefix: str, config: dict, stamp: dict |
         '<header class="shell">'
         f'<a class="shell-brand" href="{esc(prefix)}index.html">lookout</a>'
         '<details class="shell-projects"><summary class="shell-projects-toggle" '
-        f'aria-label="Switch project, current {esc(project or "none")}">'
-        f'<span class="dot"></span><span>{esc(project or "Projects")}</span>{_CARET}</summary>'
+        f'aria-label="Switch project, current {esc(project) if project else "none chosen"}">'
+        f'<span class="dot"></span><span>{esc(project or "Choose a project")}</span>{_CARET}</summary>'
         f'<ul>{projects}</ul></details>'
         f'<nav class="shell-nav" aria-label="Sections">{"".join(items)}</nav>'
         '<div class="shell-tools">'
@@ -2244,6 +1599,15 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .resync-page { display: flex; flex-wrap: wrap; gap: 8px; margin: 1rem 0; }
 .shell-footer { display: flex; justify-content: flex-end; padding: 12px 16px; border-top: 1px solid var(--rule); }
 .version-stamp { font-family: var(--font-label); font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+@media (min-width: 1100px) {
+  .shell { flex-wrap: nowrap; gap: 10px 12px; }
+  .shell-brand, .shell-projects { flex: none; }
+  .shell-nav { flex: 0 0 auto; flex-wrap: nowrap; gap: 2px; }
+  .shell-nav a { padding: 0 10px; font-size: 14px; white-space: nowrap; }
+  .shell-tools { flex: 1 1 200px; min-width: 0; }
+  .shell-search { min-width: 0; }
+  .shell-resync { flex: none; }
+}
 @media (max-width: 720px) {
   .shell { padding: 10px 12px; }
   .shell-nav { flex-basis: 100%; }
@@ -2376,8 +1740,8 @@ def render_feature_tree(project: str, entries: list, notes: list, current, vault
     area_body = (f'<div class="ft-heading">Confirmed · {len(confirmed)}</div>' + group_details(area_groups)
                  if confirmed else empty_state())
     if pending:
-        review = esc("/".join([".."] * (len(current.out_rel.parts) - 1) + ["features", "index.html"])
-                     if current else "features/index.html")
+        review = esc(("/".join([".."] * (len(current.out_rel.parts) - 1)) + "/" if current else "")
+                     + project_url(project, "features"))
         area_body += (f'<div class="ft-pending"><b>{pending} suggested features</b> are waiting for review. '
                       f'They show here once confirmed.<div><a href="{review}">Review suggestions →</a></div></div>')
     return (
@@ -2445,24 +1809,76 @@ def _page(title: str, crumb: str, body: str, sidebar: str, css_href: str, home_h
 """
 
 
-def _landing_body(tree: dict, notes: list) -> str:
+def _fleet_card_facts(vault_dir: Path, project: str, targets_yaml: Path | None) -> dict:
+    """Real numbers for one project card; every field degrades to a plain 'none yet'."""
+    facts = {"desc": "", "confirmed": 0, "pending": 0, "triage": 0, "capture": "", "resync": "Not run yet"}
+    try:
+        ph = __import__("project_home")
+        facts["desc"] = ph.description(vault_dir, project, targets_yaml)[0]
+    except Exception:
+        ph = None
+    try:
+        feats = __import__("features_page").visible(__import__("features_page").load(vault_dir, project))
+        facts["confirmed"] = sum(1 for f in feats if f.get("status") == "confirmed")
+        facts["pending"] = len(feats) - facts["confirmed"]
+    except Exception:
+        pass
+    try:
+        fd = __import__("findings")
+        loc = (ph._target(project, targets_yaml) or {}).get("local") if ph else None
+        found = fd.load(vault_dir, project, Path(str(loc)).expanduser() if loc else None)
+        facts["triage"] = sum(1 for f in found if f.get("status") == "new")
+    except Exception:
+        pass
+    try:
+        cap = __import__("screens_page").latest_capture(vault_dir, project)
+        t = __import__("capture")._stamp_time(cap[0]) if cap else None
+        facts["capture"] = t.strftime("%Y-%m-%d") if t else ""
+    except Exception:
+        pass
+    try:
+        snap = ph._latest_snap(vault_dir, project) if ph else None
+        if snap:
+            rs = __import__("json").loads(ph._read(snap / "manifest.json")).get("resync") or {}
+            failed = [k for k, v in rs.items() if isinstance(v, dict) and v.get("status") == "failed"]
+            facts["resync"] = f"Failed: {', '.join(sorted(failed))}" if failed else "OK"
+    except Exception:
+        pass
+    return facts
+
+
+def _landing_body(tree: dict, notes: list, vault_dir: Path | None = None, projects: list | None = None,
+                  targets_yaml: Path | None = None, vault_href: str = "") -> str:
+    esc = html.escape
+    names = projects if projects is not None else list(tree["projects"])
     cards = []
-    for name, proj in tree["projects"].items():
-        discovery = next((n for n in proj["notes"] if n.stem == "discovery"), None)
-        situation = next((n for n in proj["notes"] if n.stem == "situation"), None)
-        entry = discovery or situation
-        href = f"{name}/index.html" if entry else "#"
-        atlas_count = sum(1 for n in proj["atlas"] if n.stem != "index")
+    for name in names:
+        href = project_url(name, "overview")
+        f = _fleet_card_facts(vault_dir, name, targets_yaml) if vault_dir else \
+            {"desc": "", "confirmed": 0, "pending": 0, "triage": 0, "capture": "", "resync": "Not run yet"}
+        proj = tree["projects"].get(name)
+        notes_line = ""
+        if proj:
+            n_atlas = sum(1 for n in proj["atlas"] if n.stem != "index")
+            notes_line = f'<p>{len(proj["notes"])} notes · {n_atlas} atlas</p>'
         cards.append(
-            f'<a class="card" href="{html.escape(href)}">'
-            f"<h3>{html.escape(name)}</h3>"
-            f'<p>{len(proj["notes"])} notes · {atlas_count} atlas</p></a>'
+            f'<a class="card" href="{esc(href)}">'
+            f"<h3>{esc(name)}</h3>"
+            + notes_line
+            + (f'<p class="fleet-desc">{esc(f["desc"])}</p>' if f["desc"] else "")
+            + '<dl class="fleet-facts">'
+            f'<div><dt>Confirmed features</dt><dd>{f["confirmed"]}</dd></div>'
+            f'<div><dt>Pending features</dt><dd>{f["pending"]}</dd></div>'
+            f'<div><dt>Findings to triage</dt><dd>{f["triage"]}</dd></div>'
+            f'<div><dt>Last capture</dt><dd>{esc(f["capture"] or "none yet")}</dd></div>'
+            f'<div><dt>Last resync</dt><dd>{esc(f["resync"])}</dd></div>'
+            "</dl></a>"
         )
+    vault = f'<p class="fleet-vault"><a href="{esc(vault_href)}">Vault</a></p>' if vault_href else ""
     return (
         "<h1>lookout</h1>"
-        f"<p>{len(notes)} notes across {len(tree['projects'])} projects. "
-        "Pick a project, or use the tree.</p>"
-        '<h2>Projects</h2><div class="cards">' + "".join(cards) + "</div>"
+        "<p>Pick a project to open its overview.</p>"
+        '<div class="cards fleet-cards">' + "".join(cards) + "</div>" + vault
     )
 
 
@@ -2502,49 +1918,84 @@ def rel_prefix(rel: str) -> str:
     return "../" * (len(Path(rel).parts) - 1)
 
 
-def _write_fallback_pages(out_dir: Path, vault_dir: Path, config: dict, sections: dict) -> None:
-    """resync.html plus a go/<project>/<type>.html for every nav item a project lacks."""
-    def put(rel: str, title: str, body: str, project: str | None, page_type: str) -> None:
-        dest = out_dir / rel
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        prefix = "../" * (len(Path(rel).parts) - 1)
-        header, footer = _shell(page_type, prefix, config, vault_dir, project, sections)
-        page = _page(title, rel, body, "", prefix + "style.css", prefix + "index.html", header, footer)
-        dest.write_text(page.replace("<body>", "<body data-shell-fallback>", 1), encoding="utf-8")
+def _redirect_page(to_href: str, label: str) -> str:
+    """A tiny page that sends old bookmarks on: meta refresh plus a plain link (works without JS)."""
+    esc = html.escape(to_href)
+    return ('<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'
+            f'<meta http-equiv="refresh" content="0; url={esc}"><title>Moved — lookout</title>'
+            f'<link rel="canonical" href="{esc}"></head><body>'
+            f'<p>This page moved. <a href="{esc}">{html.escape(label)}</a></p></body></html>\n')
 
+
+def _write_redirect(out_dir: Path, rel: str, to_rel: str, label: str) -> None:
+    dest = out_dir / rel
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    href = os.path.relpath(out_dir / to_rel, dest.parent).replace("\\", "/")
+    dest.write_text(_redirect_page(href, label), encoding="utf-8")
+
+
+def _write_fallback_pages(out_dir: Path, vault_dir: Path, config: dict, sections: dict) -> None:
+    """resync.html, plus a redirect at each old shared URL (the landing page) so bookmarks work."""
     targets = list(config.get("targets", []))
-    put("resync.html", "Resync — lookout", render_resync_page_body(targets[0] if targets else None, len(targets)),
-        targets[0] if targets else None, "overview")
-    # Nav targets are project-independent section indexes: any not rendered above gets
-    # an explanatory page that links on to each project's own page of that type.
-    for ptype, label, path in NAV_ITEMS:
-        if (out_dir / path).exists():
-            continue
-        rows = "".join(
-            f'<li><a href="{html.escape(rel_prefix(path) + sections[(t, ptype)])}">{html.escape(t)}</a></li>'
-            for t in targets)
-        body = (f'<h1>{html.escape(label)}</h1><div class="empty-state">No {html.escape(label)} index '
-                'has been generated yet.<br><a href="%s">Go to the overview</a></div>'
-                % html.escape(rel_prefix(path) + "index.html"))
-        if rows:
-            body += f"<h2>By project</h2><ul>{rows}</ul>"
-        put(path, f"{label} — lookout", body, None, ptype)
-    for (proj, ptype), path in sections.items():
-        if not path.startswith("go/"):
-            continue
-        index = sections.get((proj, "overview"), "index.html")
-        if index.startswith("go/"):
-            index = "index.html"
-        put(path, f"{NAV_LABELS[ptype]} — {proj} — lookout",
-            render_go_body(proj, ptype, "../../" + index), proj, ptype)
+    dest = out_dir / "resync.html"
+    header, footer = _shell("overview", "", config, vault_dir, targets[0] if targets else None, sections)
+    page = _page("Resync — lookout", "resync",
+                 render_resync_page_body(targets[0] if targets else None, len(targets)), "",
+                 "style.css", "index.html", header, footer)
+    dest.write_text(page.replace("<body>", "<body data-shell-fallback>", 1), encoding="utf-8")
+    for name in OLD_SHARED_PAGES:
+        old = out_dir / name
+        if old.is_dir():  # a stale shared page from an earlier build
+            for f in old.rglob("*.html"):
+                f.unlink()
+        _write_redirect(out_dir, f"{name}/index.html", "index.html", "Go to the project picker")
+    go = out_dir / "go"
+    if go.is_dir():
+        for f in go.rglob("*.html"):
+            f.unlink()
 
 
 class _HomeStub:
     """Stands in for `current` when rendering <project>/index.html (not a vault note)."""
 
-    def __init__(self, project: str):
+    def __init__(self, project: str, out_rel: str | None = None):
         self.rel = Path("projects") / project / "index.md"
-        self.out_rel = Path(project) / "index.html"
+        self.out_rel = Path(out_rel) if out_rel else Path(project) / "index.html"
+
+
+def make_sidebar_fn(vault_dir: Path, notes: list, tree: dict):
+    """sidebar_for(project, out_rel): the By area / By screen / By code sidebar for a project page."""
+    cache: dict = {}
+
+    def sidebar_for(proj, out_rel):
+        if proj not in cache:
+            cache[proj] = (_catalog_entries(vault_dir, proj) or load_feature_entries(vault_dir, proj),
+                           _index_screens(vault_dir, proj), _scoped_tree(tree, proj))
+        entries, screens, scoped = cache[proj]
+        stub = _HomeStub(proj, out_rel)
+        return render_feature_tree(proj, entries, notes, stub, vault_dir,
+                                   code_tree=render_sidebar(scoped, stub, stub), screens=screens)
+    return sidebar_for
+
+
+def write_diagrams(vault_dir, out_dir, config, sections, proj, targets_yaml=None, only=None, sidebar_fn=None) -> bool:
+    """Write <proj>/diagrams/: the index plus every page, or with only=(kind, id) the
+    index plus that one diagram page."""
+    di = _diagrams_index()
+    if not di.has_content(vault_dir, proj):
+        return False
+    dbody, dpages = di.build(vault_dir, proj, targets_yaml, only=only)
+    ddir = out_dir / proj / "diagrams"
+    ddir.mkdir(parents=True, exist_ok=True)
+    shell = _shell("diagrams", "../../", config, vault_dir, proj, sections)
+    for fname, (ptitle, pbody) in [("index.html", ("Diagrams", dbody))] + sorted(dpages.items()):
+        if fname != "index.html":
+            pbody = (f'<p><a href="index.html">← Diagrams</a></p><h1>{html.escape(ptitle)}</h1>' + pbody)
+        (ddir / fname).write_text(_page(
+            f"{ptitle} — {proj} — lookout", "diagrams", pbody,
+            sidebar_fn(proj, f"{proj}/diagrams/{fname}") if sidebar_fn else "",
+            "../../style.css", "../../index.html", *shell), encoding="utf-8")
+    return True
 
 
 def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = None) -> int:
@@ -2593,7 +2044,7 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
         if project:
             entries = _catalog_entries(vault_dir, project) or load_feature_entries(vault_dir, project)
             sidebar = render_feature_tree(project, entries, notes, note, vault_dir,
-                                          code_tree=sidebar, screens=_index_screens(vault_dir, project))
+                                          code_tree=render_sidebar(_scoped_tree(tree, project), note, note), screens=_index_screens(vault_dir, project))
         depth = len(note.out_rel.parts) - 1
         css_href = "../" * depth + "style.css"
         home_href = "../" * depth + "index.html"
@@ -2613,118 +2064,116 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text(page, encoding="utf-8")
         written += 1
+        if getattr(note, "old_out_rel", None):  # old notes/projects/<p>/wiki/<id>.html bookmarks
+            _write_redirect(out_dir, note.old_out_rel.as_posix(), note.out_rel.as_posix(), "Go to the wiki page")
+
+    all_projects = list(config.get("targets", [])) + [p for p in sorted(tree["projects"]) if p not in config.get("targets", [])]
+
+    sidebar_for = make_sidebar_fn(vault_dir, notes, tree)
+
+    def write_tab(proj, tab, fname, title, body, depth_extra=0):
+        """<proj>/<tab>/<fname>: one page of one project's tab, on the shared shell."""
+        dest = out_dir / proj / tab / fname
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        pre = "../" * (2 + depth_extra)
+        dest.write_text(_page(f"{title} — {proj} — lookout", tab, body, sidebar_for(proj, f"{proj}/{tab}/{fname}"), pre + "style.css", pre + "index.html",
+                              *_shell(tab, pre, config, vault_dir, proj, sections)), encoding="utf-8")
+
+    def empty(label, proj, what):
+        return (f'<h1>{html.escape(label)}</h1><div class="empty-state">No {html.escape(label)} data for '
+                f'<strong>{html.escape(proj)}</strong> yet. {what}</div>')
+
+    for proj in all_projects:
+        try:
+            fp = __import__("features_page")
+            fbody = fp.render_body(vault_dir, [proj], notes) if fp.load(vault_dir, proj) else empty(
+                "Features", proj, f"Run <code>python3 catalog_seed.py {html.escape(proj)}</code> to suggest features.")
+            write_tab(proj, "features", "index.html", "Features", fbody)
+        except Exception as exc:  # a broken catalog must not cost the site
+            print(f"render_site: features page skipped for {proj}: {exc}", file=sys.stderr)
+
+        try:
+            wp = __import__("wiki_page")
+            write_tab(proj, "wiki", "index.html", "Wiki", wp.render_index(vault_dir, proj))
+        except Exception as exc:
+            print(f"render_site: wiki index skipped for {proj}: {exc}", file=sys.stderr)
+
+    for proj in all_projects:
+        try:
+            if not write_diagrams(vault_dir, out_dir, config, sections, proj, targets_yaml,
+                                sidebar_fn=sidebar_for):
+                write_tab(proj, "diagrams", "index.html", "Diagrams", empty(
+                    "Diagrams", proj, "Diagrams are drawn from screens and confirmed features. Confirm features, "
+                    f"then run <code>python3 trace_graph.py {html.escape(proj)} &lt;feature-id&gt;</code>."))
+        except Exception as exc:  # a broken diagram must not cost the site
+            print(f"render_site: diagrams index skipped for {proj}: {exc}", file=sys.stderr)
 
     try:
-        fp = __import__("features_page")
-        projects = sorted(tree["projects"])
-        has_catalog = any((vault_dir / "projects" / p / "features.yaml").is_file() for p in projects)
-        fbody = fp.render_body(vault_dir, projects, notes) if has_catalog else None
-        if fbody is not None:
-            fdest = out_dir / "features" / "index.html"
-            fdest.parent.mkdir(parents=True, exist_ok=True)
-            fdest.write_text(_page(
-                "Features — lookout", "features", fbody, "",
-                "../style.css", "../index.html",
-                *_shell("features", "../", config, vault_dir, None, sections),
-            ), encoding="utf-8")  # not counted in `written`: it is not a vault note
-    except Exception as exc:  # a broken catalog must not cost the site
-        print(f"render_site: features page skipped: {exc}", file=sys.stderr)
-
-    try:
-        di = _diagrams_index()
-        for proj in config.get("targets", []) or sorted(tree["projects"]):
-            if not di.has_content(vault_dir, proj):
-                continue
-            dbody, dpages = di.build(vault_dir, proj, targets_yaml)
-            ddir = out_dir / proj / "diagrams"
-            ddir.mkdir(parents=True, exist_ok=True)
-            shell = _shell("diagrams", "../../", config, vault_dir, proj, sections)
-            for fname, (ptitle, pbody) in [("index.html", ("Diagrams", dbody))] + sorted(dpages.items()):
-                if fname != "index.html":
-                    pbody = (f'<p><a href="index.html">← Diagrams</a></p><h1>{html.escape(ptitle)}</h1>' + pbody)
-                (ddir / fname).write_text(_page(
-                    f"{ptitle} — {proj} — lookout", "diagrams", pbody, "",
-                    "../../style.css", "../../index.html", *shell), encoding="utf-8")
-    except Exception as exc:  # a broken diagram must not cost the site
-        print(f"render_site: diagrams index skipped: {exc}", file=sys.stderr)
-
-    try:
-        for proj in config.get("targets", []) or sorted(tree["projects"]):
+        for proj in all_projects:
             _screens_page().publish(vault_dir, proj, out_dir)
     except Exception as exc:  # screenshots are optional
         print(f"render_site: screenshot copy skipped: {exc}", file=sys.stderr)
 
-    try:
-        sp = _screens_page()
-        for proj in config.get("targets", []) or sorted(tree["projects"]):
-            if not sp.has_content(vault_dir, proj, targets_yaml):
-                continue
-            sdir = out_dir / proj / "screens"
-            sdir.mkdir(parents=True, exist_ok=True)
-            (sdir / "index.html").write_text(_page(
-                f"Screens — {proj} — lookout", "screens", sp.build(vault_dir, proj, sdir, targets_yaml), "",
-                "../../style.css", "../../index.html",
-                *_shell("screens", "../../", config, vault_dir, proj, sections)), encoding="utf-8")
-    except Exception as exc:  # a broken capture must not cost the site
-        print(f"render_site: screens page skipped: {exc}", file=sys.stderr)
+    for proj in all_projects:
+        try:
+            sp = _screens_page()
+            if sp.has_content(vault_dir, proj, targets_yaml):
+                sdir = out_dir / proj / "screens"
+                sdir.mkdir(parents=True, exist_ok=True)
+                write_tab(proj, "screens", "index.html", "Screens", sp.build(vault_dir, proj, sdir, targets_yaml))
+            else:
+                write_tab(proj, "screens", "index.html", "Screens", empty(
+                    "Screens", proj, f"Add a <code>uat:</code> block to {html.escape(proj)} in targets.yaml, then run "
+                    f"<code>python3 capture.py {html.escape(proj)}</code>."))
+        except Exception as exc:  # a broken capture must not cost the site
+            print(f"render_site: screens page skipped for {proj}: {exc}", file=sys.stderr)
 
-    try:
-        mv = __import__("map_view")
-        for proj in sorted(tree["projects"]):
-            graphs = mv.load_graphs(vault_dir, proj)
-            if not graphs:
-                continue
-            mdest = out_dir / "map" / "index.html"
-            mdest.parent.mkdir(parents=True, exist_ok=True)
-            mdest.write_text(_page(
-                "Map — lookout", "map", mv.render_map_page(proj, graphs, vault_dir, targets_yaml), "",
-                "../style.css", "../index.html",
-                *_shell("map", "../", config, vault_dir, proj, sections),
-            ), encoding="utf-8")
-            break  # one project per page, like the features page
-    except Exception as exc:  # a broken graph must not cost the site
-        print(f"render_site: map page skipped: {exc}", file=sys.stderr)
-
-    try:
-        tv = __import__("trace_view")
-        for proj in sorted(tree["projects"]):
-            graphs = tv.map_view.load_graphs(vault_dir, proj)
-            if not graphs:
-                continue
+    graph_projects = set()
+    for proj in all_projects:
+        try:
+            mv = __import__("map_view")
+            tv = __import__("trace_view")
             fd = __import__("findings")
+            graphs = mv.load_graphs(vault_dir, proj)
             _tc = __import__("project_home")._target(proj, targets_yaml)
             _loc = Path(str(_tc["local"])).expanduser() if _tc.get("local") else None
-            for sub, body in (("trace", tv.render_trace_html(proj, graphs, vault_dir)),
-                              ("findings", fd.render_page(
-                                  proj, fd.load(vault_dir, proj, _loc), str(_tc.get("github") or ""),
-                                  tv.render_findings_html(proj, tv.collect_findings(vault_dir, proj, graphs))))):
-                dest = out_dir / sub / "index.html"
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                dest.write_text(_page(
-                    f"{sub.title()} — lookout", sub, body, "", "../style.css", "../index.html",
-                    *_shell(sub, "../", config, vault_dir, proj, sections),
-                ), encoding="utf-8")
-            break  # one project per page, like the map page
-    except Exception as exc:  # a broken graph must not cost the site
-        print(f"render_site: trace/findings pages skipped: {exc}", file=sys.stderr)
+            found = fd.load(vault_dir, proj, _loc)
+            if graphs:
+                graph_projects.add(proj)
+                write_tab(proj, "map", "index.html", "Map", mv.render_map_page(proj, graphs, vault_dir, targets_yaml))
+                for slug in sorted(graphs):
+                    write_tab(proj, "map", f"{slug}.html", f"Map — {graphs[slug].get('title') or slug}",
+                              mv.render_map_page(proj, graphs, vault_dir, targets_yaml, only=slug))
+                write_tab(proj, "trace", "index.html", "Trace", tv.render_trace_html(proj, graphs, vault_dir))
+                for slug in sorted(graphs):
+                    write_tab(proj, "trace", f"{slug}.html", f"Trace — {graphs[slug].get('title') or slug}",
+                              tv.render_trace_feature(proj, slug, graphs, vault_dir))
+                notes_html = tv.render_findings_html(proj, tv.collect_findings(vault_dir, proj, graphs))
+            else:
+                write_tab(proj, "map", "index.html", "Map", mv.render_map_empty(proj))
+                write_tab(proj, "trace", "index.html", "Trace", tv.render_trace_empty(proj))
+                notes_html = ""
+            write_tab(proj, "findings", "index.html", "Findings",
+                      fd.render_page(proj, found, str(_tc.get("github") or ""), notes_html))
+        except Exception as exc:  # a broken graph must not cost the site
+            print(f"render_site: map/trace/findings pages skipped for {proj}: {exc}", file=sys.stderr)
 
     try:
         ph = __import__("project_home")
         _mv = __import__("map_view")
-        trace_proj = next((q for q in sorted(tree["projects"]) if _mv.load_graphs(vault_dir, q)), None)
-        for proj in config.get("targets", []) or sorted(tree["projects"]):
+        for proj in all_projects:
             sit = next((n for n in notes if n.rel.as_posix() == f"projects/{proj}/situation.md"), None)
             stub = _HomeStub(proj)
             sit_href = _relative_href(stub.out_rel, sit.out_rel) if sit else None
             entries = _catalog_entries(vault_dir, proj) or load_feature_entries(vault_dir, proj)
             side = render_feature_tree(proj, entries, notes, stub, vault_dir,
-                                       code_tree=render_sidebar(tree, stub, stub),
+                                       code_tree=render_sidebar(_scoped_tree(tree, proj), stub, stub),
                                        screens=_index_screens(vault_dir, proj))
             hdest = out_dir / proj / "index.html"
             hdest.parent.mkdir(parents=True, exist_ok=True)
             hdest.write_text(_page(
                 f"{proj} — lookout", proj, ph.render_body(vault_dir, proj, sit_href, targets_yaml,
-                                                   trace_page=(proj == trace_proj)),
+                                                   trace_page=bool(_mv.load_graphs(vault_dir, proj))),
                 side, "../style.css", "../index.html",
                 *_shell("overview", "../", config, vault_dir, proj, sections),
             ).replace("<body>", "<body data-shell-fallback>", 1), encoding="utf-8")
@@ -2751,12 +2200,14 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
 
     _write_fallback_pages(out_dir, vault_dir, config, sections)
 
+    _vi = next((n for n in notes if n.rel.as_posix() == "index.md"), None)
+    _vault_href = _vi.out_rel.as_posix() if _vi else ""
     landing = _page(
         "lookout", "index",
-        _landing_body(tree, notes),
-        render_sidebar(tree, None, None),
+        _landing_body(tree, notes, vault_dir, all_projects, targets_yaml, _vault_href),
+        "",
         "style.css", "index.html",
-        *_shell("wiki", "", config, vault_dir, None, sections),
+        *_shell("overview", "", config, vault_dir, None, sections),
     )
     (out_dir / "index.html").write_text(landing, encoding="utf-8")
     written += 1

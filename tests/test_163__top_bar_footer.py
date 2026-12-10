@@ -38,7 +38,7 @@ def _hrefs(text, cls):
 
 
 def test_163__nav_order(built):
-    t = (built / "index.html").read_text()
+    t = (built / "alpha/index.html").read_text()  # the landing shows only Overview (#203)
     nav = re.search(r'<nav class="shell-nav".*?</nav>', t, re.S).group(0)
     assert re.findall(r">(\w+)</a>", nav) == LABELS
 
@@ -52,7 +52,7 @@ def test_163__header_layout_and_no_resync_bar(built):
 
 
 def test_163__footer_on_every_page(built):
-    pages = list(built.rglob("*.html"))
+    pages = [p for p in built.rglob("*.html") if 'http-equiv="refresh"' not in p.read_text()]  # redirects: no shell
     assert len(pages) > 5
     for p in pages:
         t = p.read_text()
@@ -69,9 +69,9 @@ def test_163__switcher_lists_all_targets_same_page_type(built):
     for name in ("alpha", "beta", "gamma"):
         assert f">{name}</a>" in sw
     # on a Wiki page, switching lands on the other project's Wiki page
-    assert 'href="../../../notes/projects/beta/situation.html"' in sw
-    # a project with no wiki page lands on an explanatory page, same type
-    assert 'href="../../../go/gamma/wiki.html"' in sw
+    assert 'href="../../../beta/wiki/index.html"' in sw
+    # every project owns every tab, so a project with no wiki still has the page (#202)
+    assert 'href="../../../gamma/wiki/index.html"' in sw
 
 
 def test_163__nav_links_never_404(built):
@@ -83,20 +83,20 @@ def test_163__nav_links_never_404(built):
 
 
 def test_163__missing_section_index_explains(built):
-    t = (built / "screens/index.html").read_text()
-    assert "No Screens index" in t and 'href="../go/alpha/screens.html"' in t
+    t = (built / "alpha/screens/index.html").read_text()
+    assert "No Screens data" in t and "empty-state" in t
 
 
 def test_163__missing_page_explains_and_links_index(built):
-    t = (built / "go/gamma/map.html").read_text()
-    assert "no Map page for" in t and "gamma" in t
-    link = re.search(r'<a href="([^"]+)">Go to the gamma index', t).group(1)
-    assert (built / "go/gamma" / link).resolve().is_file()
+    assert not (built / "go").exists()
+    t = (built / "gamma/map/index.html").read_text()
+    assert "No map for" in t and "gamma" in t
+    assert 'href="../index.html"' in t or 'href="../../index.html"' in t
 
 
 def test_163__no_js_resync_is_link_and_panel_has_actions(built):
-    t = (built / "index.html").read_text()
-    assert re.search(r'<a class="shell-resync" href="resync\.html"', t)
+    t = (built / "alpha/index.html").read_text()
+    assert re.search(r'<a class="shell-resync" href="(?:\.\./)*resync\.html"', t)
     assert (built / "resync.html").is_file()
     panel = re.search(r'<div class="resync-panel".*?</div>', t, re.S).group(0)
     assert 'action="/resync"' in panel and 'action="/resync/alpha"' in panel

@@ -5,6 +5,12 @@ sprint finishes. Dated per-sprint files live under [docs/changelog/](docs/change
 
 ## Unreleased
 
+- Site crawler (sprint-34): `scripts/uat_crawl.py` adds static checks (links,
+  fragments, header, cross-project links, tabs, size, placeholders) and optional
+  Playwright browser checks at 1440 and 390 px, and writes a report to
+  `vault/inbox/site-crawl-<date>.md` (#206). Changelog:
+  [docs/changelog/sprint-34.md](docs/changelog/sprint-34.md).
+
 - Screenshots (sprint-32): `capture.py` shoots a target's routes at desktop and
   phone sizes (#184) with a token or saved-session UAT login, `bin/lookout login
   <project>` (#185) and before/after change detection (#186); `screens_page.py`
