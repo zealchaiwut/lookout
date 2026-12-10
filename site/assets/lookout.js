@@ -136,7 +136,6 @@
     var best = doc.querySelector("[data-trace-results][data-best]");
     var m = /[?&]q=([^&]*)/.exec(location.search);
     if (m && !box.value) { try { box.value = decodeURIComponent(m[1].replace(/\+/g, " ")); } catch (e) {} }
-    if (best && !location.hash) location.hash = "trace-" + best.getAttribute("data-best");
     box.addEventListener("input", function () {
       var qs = box.value.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
       items.forEach(function (li) {
@@ -146,6 +145,13 @@
     });
   });
 
+  // Trace text list is a closed <details>; a link to it opens it.
+  function openTextList() {
+    var t = location.hash.length > 1 && doc.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (t && t.tagName === "DETAILS") t.open = true;
+  }
+  window.addEventListener("hashchange", openTextList);
+  openTextList();
   window.addEventListener("hashchange", highlight);
   highlight();
   // Feature sidebar: By area / By screen / By code. Without JS all three lists are
