@@ -1,63 +1,144 @@
 #!/usr/bin/env python3
-"""uat_crawl.py — crawl a built site for broken links and board placeholders (#191).
+"""uat_crawl.py — site crawler for a built lookout site (#191, extended by #206).
 
-Usage: python3 scripts/uat_crawl.py [site_dir]
-Exit 1 if any internal link (href/src) does not resolve to a file in site_dir,
-or any page contains a board placeholder such as [N], [UAT url], [value].
-Pure filesystem: no HTTP calls.
+Usage: python3 scripts/uat_crawl.py [site_dir] [--no-browser] [--no-report]
+
+Static checks (standard library, always run):
+  links, fragments, header, cross_project, tabs, shared_tabs, size, placeholders
+Browser checks (only when Playwright is installed; skipped otherwise): every tab page of every
+target at 1440 and 390 px — console/page errors, one-line header, no horizontal scroll,
+fragment targets visible, nav clicks keep the project.
+Failures that belong to Fix B / Fix C are listed in the report marked "expected" with the ticket
+that fixes them (EXPECTED_BROWSER below); they are never silently skipped.
+
+Exit 1 on any static failure or any unexpected browser failure. Pure filesystem + optional
+local headless browser on file:// URLs: no HTTP calls. When run as a script, writes a markdown
+report to <repo>/vault/inbox/site-crawl-<date>.md.
 """
+import datetime
+import posixpath
 import re
 import sys
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urldefrag, urlparse
 
-PLACEHOLDERS = [re.compile(p) for p in (r"\[N\]", r"\[UAT url\]", r"\[value\]")]
+TABS = ("features", "screens", "wiki", "diagrams", "map", "trace", "findings")
+NON_PROJECT_DIRS = set(TABS) | {"assets", "notes", "go"}
+MAX_PAGE_BYTES = 400 * 1024
+PLACEHOLDERS = [re.compile(p) for p in (r"\[N\]", r"\[UAT url\]", r"\[value\]", r"\[YOUR")]
+REPORT_LIMIT = 20
+
+# Browser-check failures owned by another ticket: check name -> ticket that fixes it.
+# Anything not listed here fails the run.
+EXPECTED_BROWSER: dict[str, str] = {
+    "fragment_visible": "Fix B (sprint-34 anchor/section visibility tickets)",
+    "nav_keeps_project": "Fix C (sprint-34 per-project nav tickets)",
+}
 
 
-class _Links(HTMLParser):
+class _Page(HTMLParser):
     def __init__(self):
         super().__init__()
-        self.links, self.text, self._skip = [], [], 0
+        self.links, self.text, self.ids = [], [], set()
+        self.refresh = False
+        self.header_html_nav: list[str] = []      # hrefs in <header> nav
+        self.switcher_summary = ""                # aria-label of the switcher toggle
+        self.outside_switcher: list[str] = []     # hrefs not inside the switcher menu
+        self._skip = 0
+        self._in_nav = 0
+        self._in_switcher = 0
+        self._in_header = 0
 
     def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
         if tag in ("script", "style"):
             self._skip += 1
-        for k, v in attrs:
-            if k in ("href", "src") and v:
+        if tag == "meta" and (a.get("http-equiv") or "").lower() == "refresh":
+            self.refresh = True
+        if tag == "header":
+            self._in_header += 1
+        if tag == "details" and "shell-projects" in (a.get("class") or ""):
+            self._in_switcher = 1
+        elif self._in_switcher and tag == "details":
+            self._in_switcher += 1
+        if tag == "summary" and self._in_switcher:
+            self.switcher_summary = a.get("aria-label") or ""
+        if tag == "nav" and self._in_header and "shell-nav" in (a.get("class") or ""):
+            self._in_nav = 1
+        if a.get("id"):
+            self.ids.add(a["id"])
+        if tag == "a" and a.get("name"):
+            self.ids.add(a["name"])
+        for k in ("href", "src"):
+            v = a.get(k)
+            if v:
                 self.links.append(v)
+                if k == "href" and not self._in_switcher:
+                    self.outside_switcher.append(v)
+                if k == "href" and self._in_nav:
+                    self.header_html_nav.append(v)
 
     def handle_endtag(self, tag):
         if tag in ("script", "style") and self._skip:
             self._skip -= 1
+        if tag == "header" and self._in_header:
+            self._in_header -= 1
+        if tag == "nav":
+            self._in_nav = 0
+        if tag == "details" and self._in_switcher:
+            self._in_switcher -= 1
 
     def handle_data(self, data):
         if not self._skip:
             self.text.append(data)
 
 
-def _resolve(root: Path, page: Path, link: str):
-    link, _ = urldefrag(link)
-    if not link:
-        return True
+def _parse(path: Path) -> _Page:
+    p = _Page()
+    p.feed(path.read_text(encoding="utf-8", errors="replace"))
+    return p
+
+
+def _is_external(link: str) -> bool:
     u = urlparse(link)
-    if u.scheme or u.netloc or link.startswith(("mailto:", "javascript:", "data:")):
-        return True  # external: not crawled (no live HTTP)
-    path = unquote(u.path)
-    base = root if path.startswith("/") else page.parent
-    target = (base / path.lstrip("/")).resolve()
-    if target.is_dir():
-        target = target / "index.html"
-    return target.is_file()
+    return bool(u.scheme or u.netloc or link.startswith(("mailto:", "javascript:", "data:")))
+
+
+def _site_path(root: Path, page: Path, link: str):
+    """Link -> site-relative posix path (file), or None for external/empty/escaping links."""
+    link, _ = urldefrag(link)
+    if not link or _is_external(link):
+        return None
+    path = unquote(urlparse(link).path)
+    if path.startswith("/"):
+        rel = posixpath.normpath(path.lstrip("/"))
+    else:
+        base = page.parent.relative_to(root).as_posix()
+        rel = posixpath.normpath(posixpath.join(base, path))
+    if rel.startswith(".."):
+        return None
+    if rel == ".":
+        rel = ""
+    if path.endswith("/") or (root / rel).is_dir():
+        rel = posixpath.join(rel, "index.html")
+    return rel
+
+
+def _resolve(root: Path, page: Path, link: str):
+    if not urldefrag(link)[0] or _is_external(link):
+        return True
+    rel = _site_path(root, page, link)
+    return rel is not None and (root / rel).is_file()
 
 
 def crawl(root: Path):
+    """Back-compat (#191): (broken links, placeholders)."""
     root = root.resolve()
     broken, placeholders = [], []
     for page in sorted(root.rglob("*.html")):
-        p = _Links()
-        p.feed(page.read_text(encoding="utf-8", errors="replace"))
-        rel = str(page.relative_to(root))
+        p = _parse(page)
+        rel = page.relative_to(root).as_posix()
         for link in p.links:
             if not _resolve(root, page, link):
                 broken.append((rel, link))
@@ -68,15 +149,215 @@ def crawl(root: Path):
     return broken, placeholders
 
 
+def projects(root: Path) -> list[str]:
+    return sorted(d.name for d in root.iterdir()
+                  if d.is_dir() and d.name not in NON_PROJECT_DIRS and (d / "index.html").is_file())
+
+
+def tab_pages(root: Path, project: str) -> list[str]:
+    """The eight tab URLs of a project (site-relative)."""
+    return [f"{project}/index.html"] + [f"{project}/{t}/index.html" for t in TABS]
+
+
+STATIC_CHECKS = ("links", "fragments", "header", "cross_project", "tabs", "shared_tabs", "size",
+                 "placeholders")
+
+
+def static_checks(root: Path) -> dict[str, list[str]]:
+    root = root.resolve()
+    res: dict[str, list[str]] = {k: [] for k in STATIC_CHECKS}
+    projs = projects(root)
+    parsed: dict[str, _Page] = {}
+    for page in sorted(root.rglob("*.html")):
+        rel = page.relative_to(root).as_posix()
+        parsed[rel] = _parse(page)
+        if page.stat().st_size > MAX_PAGE_BYTES:
+            res["size"].append(f"{rel}: {page.stat().st_size // 1024} KB > {MAX_PAGE_BYTES // 1024} KB")
+
+    for rel, p in parsed.items():
+        page = root / rel
+        for link in p.links:
+            if not _resolve(root, page, link):
+                res["links"].append(f"{rel} -> {link}")
+                continue
+            base, frag = urldefrag(link)
+            if frag and not _is_external(link):
+                target = rel if not base else _site_path(root, page, link)
+                if target in parsed and frag not in parsed[target].ids:
+                    res["fragments"].append(f"{rel} -> {link}")
+        text = "".join(p.text)
+        for rx in PLACEHOLDERS:
+            if rx.search(text):
+                res["placeholders"].append(f"{rel}: {rx.pattern}")
+
+        proj = rel.split("/")[0] if "/" in rel or rel.endswith("/index.html") else ""
+        if proj in projs and rel != "index.html":
+            if p.refresh:
+                continue
+            if f"current {proj}" not in p.switcher_summary:
+                res["header"].append(f"{rel}: switcher says {p.switcher_summary!r}, want current {proj}")
+            if not p.header_html_nav:
+                res["header"].append(f"{rel}: no header nav")
+            for h in p.header_html_nav:
+                t = _site_path(root, page, h)
+                if t is None or t.split("/")[0] != proj:
+                    res["header"].append(f"{rel}: nav link {h} leaves {proj}")
+            for h in p.outside_switcher:
+                t = _site_path(root, page, h)
+                if t and t.split("/")[0] in projs and t.split("/")[0] != proj:
+                    res["cross_project"].append(f"{rel} -> {h}")
+
+    for proj in projs:
+        for url in tab_pages(root, proj):
+            if not (root / url).is_file():
+                res["tabs"].append(f"missing {url}")
+    for tab in TABS:
+        rel = f"{tab}/index.html"
+        if rel in parsed and not parsed[rel].refresh:
+            res["shared_tabs"].append(f"{rel} is a shared page, not a redirect")
+    return res
+
+
+# ---- browser checks (optional) -------------------------------------------------------------
+
+BROWSER_CHECKS = ("console_errors", "header_one_line", "no_hscroll", "fragment_visible",
+                  "nav_keeps_project")
+VIEWPORTS = (("1440", 1440, 900), ("390", 390, 844))
+
+
+def playwright_available() -> bool:
+    try:
+        import playwright.sync_api  # noqa: F401
+        return True
+    except Exception:
+        return False
+
+
+def browser_checks(root: Path) -> dict[str, list[str]] | None:
+    """None when Playwright (or its browser) is unavailable."""
+    if not playwright_available():
+        return None
+    from playwright.sync_api import sync_playwright
+    root = root.resolve()
+    res: dict[str, list[str]] = {k: [] for k in BROWSER_CHECKS}
+    with sync_playwright() as pw:
+        try:
+            browser = pw.chromium.launch()
+        except Exception:
+            return None
+        for label, w, h in VIEWPORTS:
+            ctx = browser.new_context(viewport={"width": w, "height": h})
+            for proj in projects(root):
+                for url in tab_pages(root, proj):
+                    if not (root / url).is_file():
+                        continue
+                    pg = ctx.new_page()
+                    errs: list[str] = []
+                    pg.on("console", lambda m, e=errs: m.type == "error" and e.append(m.text))
+                    pg.on("pageerror", lambda x, e=errs: e.append(str(x)))
+                    where = f"{url} @{label}"
+                    pg.goto((root / url).as_uri())
+                    pg.wait_for_load_state("load")
+                    for e in errs:
+                        res["console_errors"].append(f"{where}: {e[:200]}")
+                    if w >= 1440:
+                        one = pg.evaluate("""() => { const h = document.querySelector('header.shell');
+                          if (!h) return true;
+                          return h.getBoundingClientRect().height <= 80; }""")
+                        if not one:
+                            res["header_one_line"].append(where)
+                    if w <= 390 and pg.evaluate(
+                            "() => document.documentElement.scrollWidth > window.innerWidth + 1"):
+                        res["no_hscroll"].append(where)
+                    frags = pg.evaluate("""() => [...document.querySelectorAll('a[href^="#"]')]
+                        .map(a => a.getAttribute('href').slice(1)).filter(Boolean)""")
+                    for f in sorted(set(frags)):
+                        pg.goto((root / url).as_uri() + "#" + f)
+                        ok = pg.evaluate("""(id) => { const e = document.getElementById(id);
+                          if (!e) return false; const r = e.getBoundingClientRect();
+                          return getComputedStyle(e).display !== 'none' && r.width > 0 && r.height > 0; }""", f)
+                        if not ok:
+                            res["fragment_visible"].append(f"{where}#{f}")
+                    pg.goto((root / url).as_uri())
+                    navs = pg.evaluate("""() => [...document.querySelectorAll('header.shell .shell-nav a')]
+                        .map(a => a.getAttribute('href'))""")
+                    for n in navs:
+                        pg.goto((root / url).as_uri())
+                        try:
+                            pg.click(f'header.shell .shell-nav a[href="{n}"]')
+                            pg.wait_for_load_state("load")
+                        except Exception as ex:
+                            res["nav_keeps_project"].append(f"{where}: click {n}: {str(ex)[:80]}")
+                            continue
+                        if f"/{proj}/" not in pg.url:
+                            res["nav_keeps_project"].append(f"{where}: {n} -> {pg.url}")
+                    pg.close()
+            ctx.close()
+        browser.close()
+    return res
+
+
+# ---- report --------------------------------------------------------------------------------
+
+def _section(name: str, fails: list[str], note: str = "") -> list[str]:
+    out = [f"## {name} — {len(fails)} failure(s){note}"]
+    out += [f"- {f}" for f in fails[:REPORT_LIMIT]]
+    if len(fails) > REPORT_LIMIT:
+        out.append(f"- … and {len(fails) - REPORT_LIMIT} more")
+    return out + [""]
+
+
+def build_report(root: Path, static: dict, browser: dict | None, date: str) -> str:
+    lines = [f"# Site crawl {date}", "", f"Site: `{root}`", "", "## Counts per check", "",
+             "| check | kind | failures |", "|---|---|---|"]
+    for k in STATIC_CHECKS:
+        lines.append(f"| {k} | static | {len(static[k])} |")
+    if browser is None:
+        lines.append("| (all) | browser | skipped: Playwright not installed |")
+    else:
+        for k in BROWSER_CHECKS:
+            tag = f" (expected: {EXPECTED_BROWSER[k]})" if k in EXPECTED_BROWSER else ""
+            lines.append(f"| {k} | browser | {len(browser[k])}{tag} |")
+    lines.append("")
+    for k in STATIC_CHECKS:
+        lines += _section(k, static[k])
+    for k in BROWSER_CHECKS if browser else ():
+        note = f" — expected, fixed by {EXPECTED_BROWSER[k]}" if k in EXPECTED_BROWSER and browser[k] else ""
+        lines += _section(k, browser[k], note)
+    return "\n".join(lines) + "\n"
+
+
+def run(root: Path, use_browser: bool = True):
+    static = static_checks(root)
+    browser = browser_checks(root) if use_browser else None
+    failed = any(static[k] for k in STATIC_CHECKS)
+    if browser:
+        failed = failed or any(browser[k] for k in BROWSER_CHECKS if k not in EXPECTED_BROWSER)
+    return static, browser, failed
+
+
 def main(argv):
-    root = Path(argv[1]) if len(argv) > 1 else Path(__file__).resolve().parent.parent / "site"
-    broken, ph = crawl(root)
-    for page, link in broken:
-        print(f"404  {page} -> {link}")
-    for page, pat in ph:
-        print(f"placeholder  {page}: {pat}")
-    print(f"{len(broken)} broken link(s), {len(ph)} placeholder(s)")
-    return 1 if broken or ph else 0
+    args = [a for a in argv[1:] if not a.startswith("--")]
+    repo = Path(__file__).resolve().parent.parent
+    root = Path(args[0]) if args else repo / "site"
+    static, browser, failed = run(root, "--no-browser" not in argv)
+    for k in STATIC_CHECKS:
+        for f in static[k][:REPORT_LIMIT]:
+            print(f"{k}  {f}")
+    print(", ".join(f"{len(static[k])} {k}" for k in STATIC_CHECKS))
+    if browser is None:
+        print("browser checks skipped (Playwright not installed)")
+    else:
+        for k in BROWSER_CHECKS:
+            exp = " (expected: %s)" % EXPECTED_BROWSER[k] if k in EXPECTED_BROWSER else ""
+            print(f"browser {k}: {len(browser[k])}{exp}")
+    if "--no-report" not in argv:
+        date = datetime.date.today().isoformat()
+        out = repo / "vault" / "inbox" / f"site-crawl-{date}.md"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(build_report(root.resolve(), static, browser, date), encoding="utf-8")
+        print(f"report: {out}")
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":
