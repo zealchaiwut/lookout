@@ -15,6 +15,7 @@ import shutil
 from pathlib import Path
 
 import capture
+from project_urls import project_url
 
 ESC = html.escape
 VPS = ("desktop", "phone")
@@ -246,9 +247,9 @@ def build(vault, project, out_dir, targets_yaml=None) -> str:
             links = []
             if e.get("changed"):
                 links.append(f'<a href="#cmp-{ESC(capture.route_slug(r))}">Before / after</a>')
-            links.append('<a href="../diagrams/index.html">Diagram</a>')
+            links.append(f'<a href="{project_url(project, "diagrams", rel_to=f"{project}/screens/index.html")}">Diagram</a>')
             if feats:
-                links.append(f'<a href="../../features/index.html">'
+                links.append(f'<a href="{project_url(project, "features", rel_to=f"{project}/screens/index.html")}">'
                              f'{ESC(feats[0] if len(feats) == 1 else str(len(feats)) + " features")}</a>')
             badge = '<span class="sc-badge">Changed</span>' if flag == "changed" else ""
             cards.append(

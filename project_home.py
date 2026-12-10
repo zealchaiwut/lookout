@@ -8,6 +8,13 @@ from pathlib import Path
 
 import yaml
 
+from project_urls import project_url
+
+
+def _HOME(project: str) -> str:
+    """Site path of the page these links are written on: the project home."""
+    return f"{project}/index.html"
+
 REPO_ROOT = Path(__file__).parent
 _LOG_LINE_RE = re.compile(r"^([0-9a-f]{7,})\s+")
 
@@ -141,7 +148,7 @@ def next_actions(vault_dir: Path, project: str) -> list[dict]:
     n = sum(1 for f in feats if isinstance(f, dict) and f.get("status") in ("candidate", "suggested"))
     if n:
         acts.append({"n": n, "text": f"Review {n} suggested feature{'s' * (n != 1)}",
-                     "href": "../features/index.html"})
+                     "href": project_url(project, "features", rel_to=_HOME(project))})
     n = _count_flags(_read(pdir / "drift.md"))
     if n:
         acts.append({"n": n, "text": f"Triage {n} finding{'s' * (n != 1)}",
@@ -150,7 +157,7 @@ def next_actions(vault_dir: Path, project: str) -> list[dict]:
     if pages:
         n = len(pages)
         acts.append({"n": n, "text": f"Check {n} wiki page{'s' * (n != 1)} with unverified steps or open questions",
-                     "href": f"../notes/projects/{project}/wiki/{pages[0]}.html"})
+                     "href": project_url(project, "wiki", pages[0], rel_to=_HOME(project))})
     n = _missing_sources(vault_dir, project)
     if n:
         acts.append({"n": n, "text": f"Fix {n} missing source{'s' * (n != 1)}",
@@ -171,7 +178,7 @@ def _screens_changed(vault_dir: Path, project: str) -> str:
     img = (f'<img class="ph-shot" src="../{html.escape(shot)}" alt="Screenshot of {html.escape(ch[0][0])}" '
            f'loading="lazy">' if shot else "")
     n = len(ch)
-    return (f'<li class="ph-card ph-screens"><a href="screens/index.html">{img}'
+    return (f'<li class="ph-card ph-screens"><a href="{project_url(project, "screens", rel_to=_HOME(project))}">{img}'
             f'<span class="ph-text">{n} screen{"s" * (n != 1)} changed since the last capture</span></a></li>')
 
 
@@ -275,16 +282,18 @@ def runtime_boxes(vault_dir: Path, project: str, targets_yaml: Path | None = Non
 
 
 def render_how_it_runs(vault_dir: Path, project: str, targets_yaml: Path | None = None,
-                       diagrams_href: str = "../diagrams/index.html") -> str:
+                       diagrams_href: str | None = None) -> str:
     boxes = runtime_boxes(vault_dir, project, targets_yaml)
     if not boxes:
         return ""
+    if diagrams_href is None:
+        diagrams_href = project_url(project, "diagrams", frag="system", rel_to=_HOME(project))
     esc = html.escape
     sys_link = ""
     try:
         import system_diagram
         if system_diagram.build_graph(vault_dir, project, targets_yaml)["graph"]["nodes"]:
-            sys_link = (f' · <a href="diagrams/system.html">'
+            sys_link = (f' · <a href="{project_url(project, "diagrams", "system", rel_to=_HOME(project))}">'
                         'How it runs diagram</a>')
     except Exception:
         pass
@@ -324,12 +333,12 @@ def feature_cards(vault_dir: Path, project: str, trace_page: bool = True) -> lis
         page = wiki if wiki.is_file() else (atlas if atlas.is_file() else None)
         if page is not None:
             sub = "wiki" if page is wiki else "atlas"
-            href = f"../notes/projects/{project}/{sub}/{fid}.html"
+            href = project_url(project, "wiki", fid, rel_to=_HOME(project)) if sub == "wiki" else f"../notes/projects/{project}/{sub}/{fid}.html"
             links.append(("Wiki", href))
             if "```mermaid" in _read(page):
                 links.append(("Diagram", href))
         if trace_page and (pdir / "features" / f"{fid}.json").is_file():
-            links.append(("Trace", f"../trace/index.html#trace-{fid}"))
+            links.append(("Trace", project_url(project, "trace", fid, rel_to=_HOME(project))))
         cards.append({"id": fid, "label": label, "summary": _feature_summary(vault_dir, project, fid, label),
                       "links": links})
     return cards

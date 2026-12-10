@@ -226,13 +226,13 @@ def _step_for_finding(steps: list, f: dict):
     return max(before, key=lambda s: s["line"]) if before else None
 
 
-def _step_card(s: dict, finding, github: str, prefix: str) -> str:
+def _step_card(s: dict, finding, github: str, prefix: str, project: str = "") -> str:
     bad = finding is not None
     cite = f'{s["file"]}:{s["line"]}'
     url = _gh(github, s["file"], s["line"])
     code = f'<a class="step-code" href="{ESC(url)}">{ESC(cite)}</a>' if url else f'<code class="step-code">{ESC(cite)}</code>'
     why = f'<span class="step-plain">Reads {ESC(s["reads"])}.</span>' if s["reads"] else ""
-    link = (f' · <a href="{ESC(prefix)}findings/index.html#{ESC(finding["id"])}">See finding</a>' if bad else "")
+    link = (f' · <a href="{ESC(prefix)}{ESC(project)}/findings/index.html#{ESC(finding["id"])}">See finding</a>' if bad else "")
     badge = ('<span class="badge-step badge-disagree">Docs disagree</span>' if bad
              else '<span class="badge-step badge-verified">Verified</span>')
     return (f'<li class="step-card{" step-bad" if bad else ""}" id="step-{s["n"]}">'
@@ -350,6 +350,27 @@ def _nav(vault, project, slug, cat, counts) -> str:
             + "".join(f'<a href="#{i}">{ESC(t)}</a>' for i, t in items) + "</nav>")
 
 
+def render_index(vault: Path, project: str) -> str:
+    """<project>/wiki/index.html: every confirmed feature, with its page when one is written."""
+    vault = Path(vault)
+    feats = [f for f in _catalog(vault, project) if f.get("status") == "confirmed" and not f.get("merged_into")]
+    if not feats:
+        return (f'<h1>Wiki — {ESC(project)}</h1><div class="empty-state">No confirmed features for '
+                f'<strong>{ESC(project)}</strong> yet, so there is nothing to document. Confirm features on the '
+                f'Features page, then run <code>python3 wiki_sections.py {ESC(project)}</code>.</div>')
+    rows = []
+    for f in sorted(feats, key=lambda f: str(f.get("label") or f["id"]).lower()):
+        label = ESC(f.get("label") or f["id"])
+        if (vault / "projects" / project / "wiki" / f'{f["id"]}.md').is_file():
+            rows.append(f'<li class="wiki-entry"><a href="{ESC(f["id"])}.html">{label}</a></li>')
+        else:
+            rows.append(f'<li class="wiki-entry wiki-missing"><span>{label}</span> '
+                        f'<span class="muted">Not written yet. Run <code>python3 wiki_sections.py '
+                        f'{ESC(project)} {ESC(f["id"])}</code>.</span></li>')
+    return (f'<h1>Wiki — {ESC(project)}</h1><p>{len(feats)} confirmed features. '
+            f'Each page explains how one feature works.</p><ul class="wiki-index">{"".join(rows)}</ul>')
+
+
 def render_page(vault: Path, note, render_md, github: str = "") -> str:
     project, slug = note.rel.parts[1], note.rel.stem
     vault = Path(vault)
@@ -416,13 +437,13 @@ def render_page(vault: Path, note, render_md, github: str = "") -> str:
         f'<p class="wiki-summary">{ESC(summary)}</p>'
         '<div class="wiki-chips">' + "".join(f'<span class="chip">{ESC(c)}</span>' for c in chips) + "</div>"
         '<div class="wiki-links">'
-        f'<a href="{prefix}map/index.html#feature-{ESC(slug)}">Map</a>'
+        f'<a href="{prefix}{ESC(project)}/map/{ESC(slug)}.html">Map</a>'
         f'<a href="{prefix}{ESC(project)}/diagrams/index.html">Diagram</a>'
-        f'<a href="{prefix}trace/index.html#trace-{ESC(slug)}">Trace</a></div></div>'
+        f'<a href="{prefix}{ESC(project)}/trace/{ESC(slug)}.html">Trace</a></div></div>'
         f'<div class="wiki-where"><div class="wiki-where-cap">Where it shows · {ESC(screen or "no screen")}</div>{slot}</div>'
         "</header>")
 
-    calc = "".join(_step_card(s, flagged.get(s["n"]), github, prefix) for s in steps) \
+    calc = "".join(_step_card(s, flagged.get(s["n"]), github, prefix, project) for s in steps) \
         or "<li>No calculation steps recorded yet.</li>"
     calc_sec = ('<section class="wiki-section" id="calc" aria-labelledby="calc-h"><h2 id="calc-h">How it is calculated</h2>'
                 '<p class="muted">Each step was checked against the code. A step that couldn\'t be checked becomes an open question.</p>'
@@ -441,7 +462,7 @@ def render_page(vault: Path, note, render_md, github: str = "") -> str:
     issues = "".join(
         f'<li><span class="kind-tag">{ESC(f["kind"])}</span> <b>{ESC(f["title"])}</b><br>'
         f'<span class="muted">{ESC(f["detail"])}</span> '
-        f'<a href="{ESC(prefix)}findings/index.html#{ESC(f["id"])}">Open the finding</a></li>' for f in findings)
+        f'<a href="{ESC(prefix)}{ESC(project)}/findings/index.html#{ESC(f["id"])}">Open the finding</a></li>' for f in findings)
     i_sec = ('<section class="wiki-section" id="issues" aria-labelledby="i-h"><h2 id="i-h">Known issues</h2>'
              + (f'<ul class="issue-list">{issues}</ul>' if issues else "<p>None.</p>") + "</section>")
     return (f'<div class="wiki-layout">{_nav(vault, project, slug, cat, counts)}'

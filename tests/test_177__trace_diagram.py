@@ -50,7 +50,7 @@ def test_177__focal_follows_symptom():
 
 
 def test_177__text_list_still_reachable():
-    html = tv.render_trace_html("perf-coach", _g())
+    html = tv.render_trace_feature("perf-coach", SLUG, _g())
     assert 'Open as text list' in html and f'href="#trace-text-{SLUG}"' in html
     assert f'id="trace-text-{SLUG}"' in html and 'class="trace-paths"' in html
     assert '<svg' in html

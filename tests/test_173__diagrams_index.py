@@ -102,6 +102,5 @@ def test_173__nav_diagrams_link_resolves_for_every_project(site):
     nav_href = re.search(r'<a[^>]*href="([^"]*diagrams/index.html)"[^>]*>Diagrams</a>', _html(site)).group(1)
     root = (site / "proj" / "diagrams" / nav_href).resolve()
     assert root.is_file()
-    t = root.read_text()
-    assert "proj/diagrams/index.html" in t and "other" in t
-    assert (site / "go" / "other" / "diagrams.html").is_file()
+    assert (site / "other" / "diagrams" / "index.html").is_file()  # every project owns its Diagrams page (#202)
+    assert not (site / "go").exists()

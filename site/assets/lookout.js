@@ -351,6 +351,7 @@ document.querySelectorAll('section.fp').forEach(function(sec){
   if (!root) return;
   root.classList.add("mp-js");
   var feats = root.querySelectorAll("[data-mp-feature]");
+  if (!feats.length) return;
   var picks = root.querySelectorAll("[data-pick]");
   function show(slug) {
     feats.forEach(function (s) { s.hidden = s.getAttribute("data-mp-feature") !== slug; });

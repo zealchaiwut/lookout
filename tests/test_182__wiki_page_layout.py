@@ -95,7 +95,7 @@ def build(tmp_path, wiki=WIKI):
         "  entry_points: ['svc/a.py::h']\n  evidence:\n  - 'svc/a.py: z'\n")
     out = tmp_path / "site"
     rs.generate_site(v, out)
-    return (out / "notes/projects/t/wiki/est.html").read_text()
+    return (out / "t/wiki/est.html").read_text()
 
 
 def _section(page, sid):
@@ -139,7 +139,7 @@ def test_182__step_cards_verified_and_docs_disagree_linked(tmp_path):
     for n, body in cards[:3]:
         assert "Verified" in body and "Docs disagree" not in body
     assert "Docs disagree" in cards[3][1]
-    assert re.search(r'href="(\.\./)+findings/index\.html#f-[0-9a-f]{10}"', cards[3][1])
+    assert re.search(r'href="(\.\./)+(t/)?findings/index\.html#f-[0-9a-f]{10}"', cards[3][1])
     assert "svc/c.py:25" in cards[3][1] and "Choose which wins" in cards[3][1]
 
 
@@ -190,7 +190,7 @@ def test_182__real_perf_coach_pages_render_real_values(tmp_path, slug):
     (d / "situation.md").write_text("# S\n")
     out = tmp_path / "site"
     rs.generate_site(v, out)
-    page = (out / f"notes/projects/perf-coach/wiki/{slug}.html").read_text()
+    page = (out / f"perf-coach/wiki/{slug}.html").read_text()
     assert not re.search(r"\[value\]|\bTODO\b|lorem|\{\{", page, re.I)
     assert re.search(r'class="step-card', page) and 'id="calc"' in page
     assert "Used by" in page and ("No LLM" in page or "LLM" in page)

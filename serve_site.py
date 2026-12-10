@@ -21,6 +21,7 @@ import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
+from project_urls import project_url
 
 REPO_ROOT = Path(__file__).parent
 DEFAULT_PORT = 8899
@@ -151,7 +152,7 @@ class Handler(SimpleHTTPRequestHandler):
             self._send(200, json.dumps(body).encode("utf-8"), "application/json")
             return
         self.send_response(303)
-        self.send_header("Location", "/features/index.html")
+        self.send_header("Location", project_url(target, "features", absolute=True))
         self.end_headers()
 
     def _decision(self, path: str) -> None:
@@ -262,7 +263,7 @@ class Handler(SimpleHTTPRequestHandler):
         if form.get("redirect"):  # plain form post (no JavaScript): rebuild the page, go back to it
             self._regen_features()
             self.send_response(303)
-            self.send_header("Location", f"/findings/index.html#{fid}")
+            self.send_header("Location", project_url(project, "findings", frag=fid, absolute=True))
             self.end_headers()
             return
         import json  # noqa: PLC0415
@@ -290,18 +291,20 @@ class Handler(SimpleHTTPRequestHandler):
             tree = rs.build_tree(notes)
             config = rs.load_targets_config(self.targets_yaml)
             sections = rs.build_section_map(self.vault_dir, notes, tree, config)
-            rs.write_diagrams(self.vault_dir, self.out_dir, config, sections, proj, self.targets_yaml, only=(kind, did))
+            rs.write_diagrams(self.vault_dir, self.out_dir, config, sections, proj, self.targets_yaml, only=(kind, did),
+                             sidebar_fn=rs.make_sidebar_fn(self.vault_dir, notes, tree))
         except Exception as exc:
             self._send(500, f"build failed: {exc}".encode("utf-8"), "text/plain; charset=utf-8")
             return
         self.send_response(303)
-        self.send_header("Location", f"/{proj}/diagrams/index.html#{kind}-{did}")
+        self.send_header("Location", project_url(proj, "diagrams", frag=f"{kind}-{did}", absolute=True))
         self.end_headers()
 
     def _back(self, target: str) -> str:
         """Return to the page the form was on when the Referer is local, else /."""
         ref = urlparse(self.headers.get("Referer") or "")
-        if ref.path.startswith("/notes/projects/") and "//" not in ref.path:
+        own = ref.path.startswith(f"/{target}/wiki/") and ref.path.endswith(".html")  # per-project wiki (#202)
+        if (ref.path.startswith("/notes/projects/") or own) and "//" not in ref.path:
             return ref.path + ("#" + ref.fragment if ref.fragment else "")
         return "/"
 
@@ -400,13 +403,12 @@ class Handler(SimpleHTTPRequestHandler):
         self._send(202, b"login window opening")
 
     def _trace_page(self, fs_path: Path, q: str):
-        """trace/index.html with the server-side symptom answer for ?q= (None: serve the static page)."""
+        """<project>/trace/index.html with the server-side symptom answer for ?q= (None: serve the static page)."""
         try:
             import trace_view as tv
             vault = getattr(self, "vault_dir", None) or REPO_ROOT / "vault"
-            proj = next((p.name for p in sorted((vault / "projects").iterdir())
-                         if tv.map_view.load_graphs(vault, p.name)), None)
-            if proj is None:
+            proj = fs_path.parent.parent.name
+            if proj not in self.valid_targets:
                 return None
             graphs = tv.map_view.load_graphs(vault, proj)
             results = tv.render_trace_results(graphs, q, tv.search_extras(vault, proj, graphs))
@@ -447,13 +449,13 @@ class Handler(SimpleHTTPRequestHandler):
             if m and m.group(1) in self.valid_targets:  # a missing diagram is a card, never a 404
                 frag = Path(rel).stem
                 self.send_response(302)
-                self.send_header("Location", f"/{m.group(1)}/diagrams/index.html#{frag}")
+                self.send_header("Location", project_url(m.group(1), "diagrams", frag=frag, absolute=True))
                 self.end_headers()
                 return
             self._send(404, b"not found")
             return
 
-        if rel.rstrip("/") in ("trace", "trace/index.html") and "q" in parse_qs(parsed.query):
+        if re.fullmatch(r"[^/]+/trace(/index\.html)?/?", rel) and "q" in parse_qs(parsed.query):
             page = self._trace_page(fs_path, parse_qs(parsed.query)["q"][0])
             if page is not None:
                 self._send(200, page)
