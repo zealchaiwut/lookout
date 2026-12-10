@@ -38,7 +38,7 @@ def _hrefs(text, cls):
 
 
 def test_163__nav_order(built):
-    t = (built / "index.html").read_text()
+    t = (built / "alpha/index.html").read_text()  # the landing shows only Overview (#203)
     nav = re.search(r'<nav class="shell-nav".*?</nav>', t, re.S).group(0)
     assert re.findall(r">(\w+)</a>", nav) == LABELS
 
@@ -95,8 +95,8 @@ def test_163__missing_page_explains_and_links_index(built):
 
 
 def test_163__no_js_resync_is_link_and_panel_has_actions(built):
-    t = (built / "index.html").read_text()
-    assert re.search(r'<a class="shell-resync" href="resync\.html"', t)
+    t = (built / "alpha/index.html").read_text()
+    assert re.search(r'<a class="shell-resync" href="(?:\.\./)*resync\.html"', t)
     assert (built / "resync.html").is_file()
     panel = re.search(r'<div class="resync-panel".*?</div>', t, re.S).group(0)
     assert 'action="/resync"' in panel and 'action="/resync/alpha"' in panel
