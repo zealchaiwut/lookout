@@ -124,8 +124,8 @@ def test_182__where_it_shows_screen_name_card(tmp_path):
 def test_182__left_nav_siblings_and_counts(tmp_path):
     page = build(tmp_path)
     nav = re.search(r'<nav class="on-this-page".*?</nav>', page, re.S).group(0)
-    assert "Racing" in nav and "Sibling feature" in nav and "Other area" not in nav
-    assert 'aria-current="page"' in nav
+    # #208: the feature list moved to the sidebar; On this page is only the page's own sections.
+    assert "Sibling feature" not in nav and "Other area" not in nav and "On this page" in nav
     assert "Open questions · 2" in nav and "Known issues · 2" in nav
     for t in re.findall(r'href="#([^"]+)"', nav):
         assert f'id="{t}"' in page, t

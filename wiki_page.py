@@ -330,24 +330,33 @@ def _summary(pre: str) -> str:
 
 
 def _nav(vault, project, slug, cat, counts) -> str:
-    me = next((f for f in cat if f["id"] == slug), {})
-    area = me.get("area") or ""
-    sibs = [f for f in cat if (f.get("area") or "") == area and f.get("status") != "dismissed"
-            and not f.get("merged_into")] if me else []
-    sib_html = ""
-    if sibs:
-        sib_html = f'<div class="nav-label">{ESC(area or "Features")}</div>' + "".join(
-            f'<a href="{ESC(f["id"])}.html"' + (' aria-current="page" class="nav-current"' if f["id"] == slug else "")
-            + f'>{ESC(f.get("label") or f["id"])}</a>'
-            if (vault / "projects" / project / "wiki" / f'{f["id"]}.md').is_file() or f["id"] == slug
-            else f'<span class="nav-off">{ESC(f.get("label") or f["id"])}</span>' for f in sibs)
     items = [("calc", "How it is calculated"), ("settings", "Settings"), ("api", "API and data"),
              ("history", "History and decisions"),
              ("questions", f'Open questions · {counts["questions"]}'),
              ("issues", f'Known issues · {counts["issues"]}')]
-    return ('<nav class="on-this-page" aria-label="On this page">' + sib_html
-            + '<div class="nav-label nav-label-gap">On this page</div>'
+    return ('<nav class="on-this-page" aria-label="On this page">'
+            + '<div class="nav-label">On this page</div>'
             + "".join(f'<a href="#{i}">{ESC(t)}</a>' for i, t in items) + "</nav>")
+
+
+def is_written(vault: Path, project: str, fid: str) -> bool:
+    return (Path(vault) / "projects" / project / "wiki" / f"{fid}.md").is_file()
+
+
+def confirmed_features(vault: Path, project: str) -> list:
+    feats = [f for f in _catalog(Path(vault), project) if f.get("status") == "confirmed" and not f.get("merged_into")]
+    return sorted(feats, key=lambda f: str(f.get("label") or f["id"]).lower())
+
+
+def suggested_topics(vault: Path, project: str) -> list:
+    """docs/calculations topics that are not confirmed features (still review items on the Features page)."""
+    out = []
+    for f in _catalog(Path(vault), project):
+        if f.get("status") in ("confirmed", "dismissed") or f.get("merged_into"):
+            continue
+        if any(str(e).startswith("docs/calculations/") for e in f.get("evidence") or []):
+            out.append(f)
+    return sorted(out, key=lambda f: str(f.get("label") or f["id"]).lower())
 
 
 def render_index(vault: Path, project: str) -> str:
@@ -358,17 +367,11 @@ def render_index(vault: Path, project: str) -> str:
         return (f'<h1>Wiki — {ESC(project)}</h1><div class="empty-state">No confirmed features for '
                 f'<strong>{ESC(project)}</strong> yet, so there is nothing to document. Confirm features on the '
                 f'Features page, then run <code>python3 wiki_sections.py {ESC(project)}</code>.</div>')
-    rows = []
-    for f in sorted(feats, key=lambda f: str(f.get("label") or f["id"]).lower()):
-        label = ESC(f.get("label") or f["id"])
-        if (vault / "projects" / project / "wiki" / f'{f["id"]}.md').is_file():
-            rows.append(f'<li class="wiki-entry"><a href="{ESC(f["id"])}.html">{label}</a></li>')
-        else:
-            rows.append(f'<li class="wiki-entry wiki-missing"><span>{label}</span> '
-                        f'<span class="muted">Not written yet. Run <code>python3 wiki_sections.py '
-                        f'{ESC(project)} {ESC(f["id"])}</code>.</span></li>')
-    return (f'<h1>Wiki — {ESC(project)}</h1><p>{len(feats)} confirmed features. '
-            f'Each page explains how one feature works.</p><ul class="wiki-index">{"".join(rows)}</ul>')
+    written = sum(1 for f in feats if is_written(vault, project, f["id"]))
+    todo = len(feats) - written
+    note = f" {todo} not written yet; use Write it in the sidebar." if todo else ""
+    return (f'<h1>Wiki — {ESC(project)}</h1><p>{len(feats)} confirmed features, {written} written.{note} '
+            f'Pick a feature in the By area list on the left; each page explains how one feature works.</p>')
 
 
 def render_page(vault: Path, note, render_md, github: str = "") -> str:

@@ -300,6 +300,38 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Location", project_url(proj, "diagrams", frag=f"{kind}-{did}", absolute=True))
         self.end_headers()
 
+    def _wiki_write(self, path: str) -> None:
+        """POST /wiki/<project>/<feature>/write (localhost only): run only the wiki stages for one feature."""
+        import json  # noqa: PLC0415
+        parts = path.split("/")
+        if len(parts) != 5 or parts[4] != "write":
+            self._send(404, b"not found")
+            return
+        proj, fid = parts[2], parts[3]
+        if proj not in self.valid_targets:
+            self._send(404, b"unknown target")
+            return
+        try:
+            import wiki_page  # noqa: PLC0415
+            if not any(f["id"] == fid for f in wiki_page.confirmed_features(self.vault_dir, proj)):
+                self._send(404, b"not a confirmed feature")
+                return
+            import resync  # noqa: PLC0415
+            ok, note = resync.write_wiki(proj, fid, self.vault_dir, self.targets_yaml)
+            if ok:
+                import render_site  # noqa: PLC0415
+                render_site.generate_site(self.vault_dir, self.out_dir, self.targets_yaml)
+        except Exception as exc:
+            self._send(500, f"write failed: {exc}".encode("utf-8"), "text/plain; charset=utf-8")
+            return
+        if "application/json" in (self.headers.get("Accept") or ""):
+            self._send(200 if ok else 422, json.dumps({"ok": ok, "id": fid, "note": note}).encode("utf-8"),
+                       "application/json")
+            return
+        self.send_response(303)
+        self.send_header("Location", project_url(proj, "wiki", fid if ok else None, absolute=True))
+        self.end_headers()
+
     def _back(self, target: str) -> str:
         """Return to the page the form was on when the Referer is local, else /."""
         ref = urlparse(self.headers.get("Referer") or "")
@@ -332,6 +364,9 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if path.startswith("/decisions/"):
             self._decision(path)
+            return
+        if path.startswith("/wiki/"):
+            self._wiki_write(path)
             return
         if path.startswith("/findings/"):
             self._finding(path)
