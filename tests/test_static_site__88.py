@@ -70,8 +70,13 @@ def test_ac1_generates_one_page_per_note_plus_landing(built, mini_vault):
     notes = len(list(mini_vault.rglob("*.md")))
     assert count == notes + 1
     # #163: the shell adds resync/explanatory pages (marked data-shell-fallback); they are not notes.
+    tabs = {"features", "screens", "diagrams", "map", "trace", "findings"}
     pages = [p for p in out.rglob("*.html") if p.name != "_styleguide.html"
-             and "data-shell-fallback" not in p.read_text(encoding="utf-8")]
+             and "data-shell-fallback" not in p.read_text(encoding="utf-8")
+             and 'http-equiv="refresh"' not in p.read_text(encoding="utf-8")
+             and not (len(p.relative_to(out).parts) > 1 and p.relative_to(out).parts[0] != "notes" and p.relative_to(out).parts[1] in tabs)  # #202 tab pages
+             and not (len(p.relative_to(out).parts) == 2 and p.name == "index.html" and p.relative_to(out).parts[0] != "notes")  # <project>/index.html
+             and p.name != "search.html" and p.relative_to(out).parts[-2:] != ("wiki", "index.html")]
     assert len(pages) == notes + 1
 
 

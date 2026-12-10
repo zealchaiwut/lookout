@@ -48,7 +48,7 @@ def test_fonts_named():
 
 
 def test_every_page_links_lookout_css_and_fonts(built):
-    pages = list(built.rglob("*.html"))
+    pages = [p for p in built.rglob("*.html") if 'http-equiv="refresh"' not in p.read_text()]  # redirects have no shell
     assert pages
     for p in pages:
         h = p.read_text()

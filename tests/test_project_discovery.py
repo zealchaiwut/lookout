@@ -225,5 +225,5 @@ def test_sidebar_puts_discovery_before_situation(tmp_path):
     # In the project group, discovery link should appear before situation
     block = page.split("<summary>alpha</summary>")[1].split("</details>")[0]
     assert block.index("discovery.html") < block.index("situation.html")
-    landing = (out / "index.html").read_text()
-    assert 'href="notes/projects/alpha/discovery.html"' in landing
+    home = (out / "alpha" / "index.html").read_text()  # the landing is a project picker only (#202)
+    assert 'notes/projects/alpha/discovery.html"' in home

@@ -40,29 +40,34 @@ def _graphs():
     return {"race-finish-estimate": race, "sync": sync}
 
 
-def _html(tmp_path):
+def _html(tmp_path, only=None):
     t = tmp_path / "targets.yaml"
     t.write_text(TARGETS)
     v = tmp_path / "vault" / "projects" / "demo"
-    v.mkdir(parents=True)
+    v.mkdir(parents=True, exist_ok=True)
     (v / "features.yaml").write_text(
         "features:\n- {id: race-finish-estimate, label: R, area: racing}\n- {id: sync, label: S, area: integrations}\n")
-    return mv.render_map_page("demo", _graphs(), tmp_path / "vault", t)
+    return mv.render_map_page("demo", _graphs(), tmp_path / "vault", t, only=only)
 
 
 def _section(html, slug):
     return re.search(rf'<section class="mp-feature" id="feature-{slug}".*?</section></div></section>', html, re.S).group(0)
 
 
+def _one(tmp_path, slug):
+    """A feature's own page (one feature per page, #202)."""
+    return _section(_html(tmp_path, only=slug), slug)
+
+
 def test_176__picker_has_filter_and_areas(tmp_path):
     h = _html(tmp_path)
     assert 'placeholder="Filter features"' in h
     assert "Racing" in h and "Integrations" in h
-    assert h.index('data-pick="race-finish-estimate"') > h.index("Racing")
+    assert h.index('href="race-finish-estimate.html"') > h.index("Racing")
 
 
 def test_176__boxes_in_runtime_columns(tmp_path):
-    sec = _section(_html(tmp_path), "race-finish-estimate")
+    sec = _one(tmp_path, "race-finish-estimate")
     bands = re.findall(r'data-runtime="([^"]+)" style="left:(\d+)px', sec)
     order = [b for b, _ in bands]
     assert order == ["browser", "render", "neon"]
@@ -79,7 +84,7 @@ def test_176__boxes_in_runtime_columns(tmp_path):
 
 
 def test_176__one_accent_and_every_box_is_a_link(tmp_path):
-    sec = _section(_html(tmp_path), "race-finish-estimate")
+    sec = _one(tmp_path, "race-finish-estimate")
     boxes = re.findall(r'<a class="mp-box[^"]*"[^>]*href="([^"]+)"', sec)
     assert len(boxes) == 7 and all(boxes)
     assert sec.count("mp-focal") == 1
@@ -87,7 +92,7 @@ def test_176__one_accent_and_every_box_is_a_link(tmp_path):
 
 
 def test_176__panel_without_js_shows_entry_point(tmp_path):
-    sec = _section(_html(tmp_path), "race-finish-estimate")
+    sec = _one(tmp_path, "race-finish-estimate")
     p = re.search(r'<section class="mp-selected".*?</section>', sec, re.S).group(0)
     assert "estimate_race_finish" in p and "service" in p and "Does a thing." in p
     assert "More text" not in p
@@ -96,15 +101,14 @@ def test_176__panel_without_js_shows_entry_point(tmp_path):
 
 
 def test_176__also_part_of_names_features_sharing_workouts(tmp_path):
-    h = _html(tmp_path)
-    race = _section(h, "race-finish-estimate")
+    race = _one(tmp_path, "race-finish-estimate")
     assert "workouts → Sync and reconcile" in race
-    sync = _section(h, "sync")
+    sync = _one(tmp_path, "sync")
     assert "workouts → Race finish estimate" in sync
 
 
 def test_176__page_has_no_script_and_js_hooks(tmp_path):
-    h = _html(tmp_path)
+    h = _html(tmp_path, only="race-finish-estimate")
     assert "<script" not in h
     assert "Whole feature" in h and "Focus on selected" in h
     js = (ROOT / "site/assets/lookout.js").read_text()
@@ -113,7 +117,7 @@ def test_176__page_has_no_script_and_js_hooks(tmp_path):
 
 def test_176__real_vault_race_finish_estimate():
     g = mv.load_graphs(VAULT, "perf-coach")
-    h = mv.render_map_page("perf-coach", g, VAULT)
+    h = mv.render_map_page("perf-coach", g, VAULT, only="race-finish-estimate")
     sec = _section(h, "race-finish-estimate")
     assert "estimate_race_finish" in sec or "Race finish estimate API" in sec
     assert sec.count("mp-focal") == 1
@@ -123,5 +127,7 @@ def test_176__real_vault_race_finish_estimate():
 def test_176__site_writes_map_page(tmp_path):
     import render_site
     render_site.generate_site(VAULT, tmp_path)
-    page = (tmp_path / "map" / "index.html").read_text()
-    assert "data-mp-feature" in page and "Filter features" in page
+    page = (tmp_path / "perf-coach" / "map" / "index.html").read_text()
+    assert "Filter features" in page and 'href="race-finish-estimate.html"' in page
+    one = (tmp_path / "perf-coach" / "map" / "race-finish-estimate.html").read_text()
+    assert one.count('class="mp-feature"') == 1

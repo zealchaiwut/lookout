@@ -37,7 +37,7 @@ def built(tmp_path_factory):
 
 
 def _pages(out):
-    return list(out.rglob("*.html"))
+    return [p for p in out.rglob("*.html") if "http-equiv=\"refresh\"" not in p.read_text()]  # redirects have no shell (#202)
 
 
 def _nav(text):
@@ -45,6 +45,8 @@ def _nav(text):
 
 
 def _norm(nav):
+    # the nav is per project (#202): normalise the project folder so only labels and tab targets compare
+    nav = re.sub(r'href="((?:\.\./)*)(?:alpha|beta|gamma)/', r'href="\1', nav)
     return re.sub(r'href="(\.\./)*', 'href="', re.sub(r' (class="active"|aria-current="true")', "", nav))
 
 
@@ -67,7 +69,7 @@ def test_106__active_item_matches_page_type(built):
     assert active(built / "notes/map.html") == ["Map"]
     assert active(built / "notes/projects/alpha/situation.html") == ["Wiki"]
     assert active(built / "notes/projects/alpha/atlas/flow.html") == ["Diagrams"]
-    assert active(built / "index.html") == ["Wiki"]
+    assert active(built / "index.html") == ["Overview"]
     assert "aria-current" in (built / "notes/map.html").read_text()
 
 

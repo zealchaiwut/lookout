@@ -17,7 +17,7 @@ def _g():
 
 
 def _html():
-    return tv.render_trace_html("perf-coach", _g(), VAULT)
+    return tv.render_trace_feature("perf-coach", SLUG, _g(), VAULT)  # one feature per page (#202)
 
 
 def _sec(html):
