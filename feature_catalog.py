@@ -11,6 +11,7 @@ Usage: python3 feature_catalog.py <target> [--vault <dir>]
 """
 import argparse
 import datetime
+import copy
 import json
 import sys
 from pathlib import Path
@@ -28,14 +29,31 @@ def _norm(v):
     return v
 
 
+_PARSE_CACHE: dict = {}
+
+
 def parse_catalog(path) -> list:
-    """Return the list of feature dicts (dates normalised to strings)."""
-    data = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+    """Return the list of feature dicts (dates normalised to strings).
+
+    Parsed once per file version: a site render asks for the same catalog on every page."""
+    path = Path(path)
+    try:
+        st = path.stat()
+        key = (str(path), st.st_mtime_ns, st.st_size)
+    except OSError:
+        key = None
+    if key is not None and key in _PARSE_CACHE:
+        return [copy.deepcopy(f) for f in _PARSE_CACHE[key]]
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     feats = data.get("features") if isinstance(data, dict) else data
     out = []
     for f in feats or []:
         out.append({k: _norm(v) for k, v in f.items()})
-    return out
+    if key is not None:
+        if len(_PARSE_CACHE) >= 32:
+            _PARSE_CACHE.clear()
+        _PARSE_CACHE[key] = out
+    return [copy.deepcopy(f) for f in out]
 
 
 def schema_errors(features) -> list:

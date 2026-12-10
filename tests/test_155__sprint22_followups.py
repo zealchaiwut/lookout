@@ -15,7 +15,7 @@ def _graphs(table):
 
 
 def test_item6_table_anchor_is_slugged_and_index_matches_target():
-    html = tv.render_trace_html("p", _graphs('User Table "x" <b>&/y'))
+    html = tv.render_trace_feature("p", "feat", _graphs('User Table "x" <b>&/y'))
     ids = re.findall(r'id="(table-[^"]*)"', html)
     hrefs = re.findall(r'href="#(table-[^"]*)"', html)
     assert ids and all(re.fullmatch(r"table-[a-z0-9-]+", i) for i in ids)
@@ -29,7 +29,7 @@ def test_item6_slug_helper_stable():
 
 def test_item1_drift_findings_link_to_drift_page_by_design():
     f = {"id": "F-1", "kind": "stale doc", "title": "t", "evidence": [], "wiki": "drift", "anchor": ""}
-    assert tv._wiki_href(f, "proj") == "../notes/projects/proj/drift.html"
+    assert tv._wiki_href(f, "proj") == "../../notes/projects/proj/drift.html"
 
 
 def test_item5_frontend_resolve_suffix_match_with_slash_boundary(tmp_path):

@@ -65,6 +65,6 @@ def test_static_without_js_has_diagram_nodelist_and_neighbour_links():
 def test_site_writes_map_page_and_js_has_focus(tmp_path):
     import render_site
     render_site.generate_site(VAULT, tmp_path)
-    page = (tmp_path / "map" / "index.html").read_text()
+    page = (tmp_path / "perf-coach" / "map" / "activity-sync-and-reconcile.html").read_text()
     assert 'data-map="activity-sync-and-reconcile"' in page
     assert "map-node" in (Path(__file__).parent.parent / "site/assets/lookout.js").read_text()

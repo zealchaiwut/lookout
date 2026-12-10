@@ -141,7 +141,7 @@ def next_actions(vault_dir: Path, project: str) -> list[dict]:
     n = sum(1 for f in feats if isinstance(f, dict) and f.get("status") in ("candidate", "suggested"))
     if n:
         acts.append({"n": n, "text": f"Review {n} suggested feature{'s' * (n != 1)}",
-                     "href": "../features/index.html"})
+                     "href": "features/index.html"})
     n = _count_flags(_read(pdir / "drift.md"))
     if n:
         acts.append({"n": n, "text": f"Triage {n} finding{'s' * (n != 1)}",
@@ -150,7 +150,7 @@ def next_actions(vault_dir: Path, project: str) -> list[dict]:
     if pages:
         n = len(pages)
         acts.append({"n": n, "text": f"Check {n} wiki page{'s' * (n != 1)} with unverified steps or open questions",
-                     "href": f"../notes/projects/{project}/wiki/{pages[0]}.html"})
+                     "href": f"wiki/{pages[0]}.html"})
     n = _missing_sources(vault_dir, project)
     if n:
         acts.append({"n": n, "text": f"Fix {n} missing source{'s' * (n != 1)}",
@@ -275,7 +275,7 @@ def runtime_boxes(vault_dir: Path, project: str, targets_yaml: Path | None = Non
 
 
 def render_how_it_runs(vault_dir: Path, project: str, targets_yaml: Path | None = None,
-                       diagrams_href: str = "../diagrams/index.html") -> str:
+                       diagrams_href: str = "diagrams/index.html") -> str:
     boxes = runtime_boxes(vault_dir, project, targets_yaml)
     if not boxes:
         return ""
@@ -324,12 +324,12 @@ def feature_cards(vault_dir: Path, project: str, trace_page: bool = True) -> lis
         page = wiki if wiki.is_file() else (atlas if atlas.is_file() else None)
         if page is not None:
             sub = "wiki" if page is wiki else "atlas"
-            href = f"../notes/projects/{project}/{sub}/{fid}.html"
+            href = f"wiki/{fid}.html" if sub == "wiki" else f"../notes/projects/{project}/{sub}/{fid}.html"
             links.append(("Wiki", href))
             if "```mermaid" in _read(page):
                 links.append(("Diagram", href))
         if trace_page and (pdir / "features" / f"{fid}.json").is_file():
-            links.append(("Trace", f"../trace/index.html#trace-{fid}"))
+            links.append(("Trace", f"trace/{fid}.html"))
         cards.append({"id": fid, "label": label, "summary": _feature_summary(vault_dir, project, fid, label),
                       "links": links})
     return cards

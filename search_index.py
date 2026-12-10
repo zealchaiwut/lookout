@@ -23,7 +23,7 @@ def build_index(vault: Path, project: str) -> list:
         eps = [str(e) for e in f.get("entry_points") or []]
         sub = " · ".join(x for x in [f.get("area") or "", f.get("status") or ""] if x)
         out.append({"k": "features", "t": f.get("label") or f["id"],
-                    "s": (sub + " — " if sub else "") + ", ".join(eps), "h": f"features/index.html#{f['id']}"})
+                    "s": (sub + " — " if sub else "") + ", ".join(eps), "h": f"{project}/features/index.html#{f['id']}"})
     try:
         idx = feature_catalog.latest_code_index(vault, project) or {}
     except Exception:
@@ -47,12 +47,12 @@ def build_index(vault: Path, project: str) -> list:
                 head = m.group(2).strip("` ")
                 slug = re.sub(r"[^a-z0-9]+", "-", head.lower()).strip("-")
                 out.append({"k": "wiki", "t": head, "s": p.stem,
-                            "h": f"notes/projects/{project}/wiki/{p.stem}.html#{slug}"})
+                            "h": f"{project}/wiki/{p.stem}.html#{slug}"})
     try:
         graphs = trace_view.map_view.load_graphs(vault, project)
         for f in trace_view.collect_findings(vault, project, graphs):
             out.append({"k": "findings", "t": f"{f['id']} {f['title']}", "s": f.get("kind", ""),
-                        "h": f"findings/index.html#{f['id']}"})
+                        "h": f"{project}/findings/index.html#{f['id']}"})
     except Exception:
         pass
     return out
