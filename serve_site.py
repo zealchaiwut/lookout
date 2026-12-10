@@ -290,7 +290,8 @@ class Handler(SimpleHTTPRequestHandler):
             tree = rs.build_tree(notes)
             config = rs.load_targets_config(self.targets_yaml)
             sections = rs.build_section_map(self.vault_dir, notes, tree, config)
-            rs.write_diagrams(self.vault_dir, self.out_dir, config, sections, proj, self.targets_yaml, only=(kind, did))
+            rs.write_diagrams(self.vault_dir, self.out_dir, config, sections, proj, self.targets_yaml, only=(kind, did),
+                             sidebar_fn=rs.make_sidebar_fn(self.vault_dir, notes, tree))
         except Exception as exc:
             self._send(500, f"build failed: {exc}".encode("utf-8"), "text/plain; charset=utf-8")
             return

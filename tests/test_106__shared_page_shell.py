@@ -56,6 +56,9 @@ def test_106__every_page_renders_same_nav(built):
     navs = set()
     for p in pages:
         t = p.read_text()
+        if p.relative_to(built).parts[0] not in ("alpha", "beta", "gamma"):
+            assert ">Overview</a>" in _nav(t)  # outside any project: Overview only (#203)
+            continue
         nav = _nav(t)
         for lab in LABELS:
             assert f">{lab}</a>" in nav
@@ -66,11 +69,11 @@ def test_106__every_page_renders_same_nav(built):
 def test_106__active_item_matches_page_type(built):
     def active(p):
         return re.findall(r'<a class="active"[^>]*aria-current="true">(\w+)</a>', _nav(p.read_text()))
-    assert active(built / "notes/map.html") == ["Map"]
+    assert active(built / "alpha/map/index.html") == ["Map"]
     assert active(built / "notes/projects/alpha/situation.html") == ["Wiki"]
     assert active(built / "notes/projects/alpha/atlas/flow.html") == ["Diagrams"]
     assert active(built / "index.html") == ["Overview"]
-    assert "aria-current" in (built / "notes/map.html").read_text()
+    assert "aria-current" in (built / "alpha/map/index.html").read_text()
 
 
 def test_106__project_switcher_lists_all_targets(built):

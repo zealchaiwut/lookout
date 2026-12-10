@@ -56,7 +56,7 @@ def test_189__panel_has_scope_options_start_and_steps(tmp_path):
     ty.write_text("snapshot_branch: main\ntargets:\n  alpha: {}\n  beta: {}\n")
     out = tmp_path / "o"
     rs.generate_site(v, out, targets_yaml=ty)
-    t = (out / "index.html").read_text()
+    t = (out / "alpha" / "index.html").read_text()
     panel = re.search(r'<div class="resync-panel".*?</form>', t, re.S).group(0)
     assert "alpha only" in panel and "about 2 min" in panel and "All 2 projects" in panel
     for txt in ("Capture screens from UAT", "Desktop and phone sizes", "Log in to UAT", "Run LLM steps", "Start resync"):
