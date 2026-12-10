@@ -146,6 +146,21 @@
 .mp-muted { color: var(--muted); }
 
 /* Trace side panel (#178) */
+/* Trace (#210): readable diagram, side panel beside it on wide screens, no tinted section */
+.trace-view .hl, .trace-feature.hl, .trace-feature:target { background: none; }
+.trace-search { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
+.trace-field { flex: 1 1 420px; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px; border: 1.5px solid var(--ink); border-radius: 10px; background: var(--paper-2); font-size: 14px; color: var(--muted); }
+.trace-field input { flex: 1; min-width: 0; border: 0; background: transparent; font-size: 16px; color: var(--ink); outline: none; }
+.trace-results .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.trace-results .chip.best { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+.trace-top { padding-left: 20px; }
+.trace-count { color: var(--muted); font-size: 13px; }
+.trace-layout { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+.trace-diagram-panel { flex: 999 1 640px; min-width: 0; background: var(--paper-2); border: 1px solid var(--rule); border-radius: 12px; padding: 16px; }
+.trace-meta { display: flex; flex-wrap: wrap; gap: 16px; font-size: 13px; color: var(--muted); margin: 0 0 8px; }
+.trace-diagram { margin: 0; overflow-x: auto; }
+.trace-layout .tp { flex: 1 1 300px; max-width: 420px; margin: 0; }
+.trace-text > summary { cursor: pointer; font-size: 14px; margin: 12px 0; }
 .trace-diagram .node-link { cursor: pointer; }
 .trace-diagram .node.sel rect { stroke: var(--accent); stroke-width: 2.5; }
 .tp { background: var(--paper); border: 1px solid var(--rule-solid); border-radius: 12px; padding: 20px; font-size: 14px; margin: 12px 0; }
