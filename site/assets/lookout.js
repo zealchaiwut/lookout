@@ -519,7 +519,7 @@ document.querySelectorAll('section.fp').forEach(function(sec){
       // Post into a hidden frame: the JSON reply updates the row, the page never reloads.
       var fr = page.querySelector("iframe[name=finding-sink]");
       if (!fr) {
-        fr = doc.createElement("iframe"); fr.name = "finding-sink"; fr.hidden = true;
+        fr = document.createElement("iframe"); fr.name = "finding-sink"; fr.hidden = true;
         fr.title = "Saving"; page.appendChild(fr);
       }
       f.target = "finding-sink";
