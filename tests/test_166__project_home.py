@@ -65,11 +65,11 @@ def test_166__fallback_without_product_or_readme(tmp_path):
     assert "Lookout-tracked project" in h
 
 
-def test_166__situation_still_renders_and_linked(tmp_path):
+def test_166__situation_still_renders_but_not_linked_from_header_area(tmp_path):
     out = _site(tmp_path)
     assert (out / "notes/projects/alpha/situation.html").is_file()
     h = (out / "alpha" / "index.html").read_text()
-    assert "../notes/projects/alpha/situation.html" in h
+    assert 'class="ph-note"' not in h  # #212: Situation link removed from the home header area
 
 
 def test_166__readme_fallback(tmp_path):
