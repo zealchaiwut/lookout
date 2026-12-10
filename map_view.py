@@ -1,7 +1,7 @@
 """map_view.py — Map view (#133): one feature at a time.
 
 Reads vault/projects/<target>/features/*.json graphs and writes
-site/map/index.html. Each feature is a left-to-right diagram (columns = step
+the per-project map page. Each feature is a left-to-right diagram (columns = step
 rank, rows ordered by barycentre sweeps to minimise crossings), nodes carry a
 typed tag (FEATURE, API, PY, DB, EXT) instead of coloured borders, edges carry
 a verb. Written tables (node `writes`) become DB nodes.
@@ -15,6 +15,7 @@ import re
 import sys
 from html import escape
 from pathlib import Path
+from project_urls import project_url
 
 TAGS = {"ui": "FEATURE", "job": "FEATURE", "api": "API", "python": "PY",
         "llm": "EXT", "external": "EXT", "db": "DB"}
@@ -427,11 +428,11 @@ def render_map_page(project: str, graphs: dict, vault=None, targets_yaml=None, o
                 ln = f'#L{n["line_start"]}' if n.get("line_start") else ""
                 return f'https://github.com/{github}/blob/HEAD/{n["file"]}{ln}'
             return ""
-        trace_href = f"../trace/{s}.html"
+        trace_href = project_url(project, "trace", s, rel_to=f"{project}/map/{s}.html")
         wiki = ""
         for sub in ("wiki", "atlas"):
             if vault is not None and (Path(vault) / "projects" / project / sub / f"{s}.md").is_file():
-                wiki = f"../wiki/{s}.html" if sub == "wiki" else f"../../notes/projects/{project}/{sub}/{s}.html"
+                wiki = project_url(project, "wiki", s, rel_to=f"{project}/map/{s}.html") if sub == "wiki" else f"../../notes/projects/{project}/{sub}/{s}.html"
                 break
         diagram, focal = _diagram(f, labels, zones, code_href, trace_href, shot_for)
         chips = [f'<a class="mp-chip" href="{esc(o)}.html">{esc(n["title"])} → {esc(feats[o]["title"])}</a>'
