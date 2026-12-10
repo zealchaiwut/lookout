@@ -1421,18 +1421,24 @@ def render_shell_header(page_type: str, prefix: str, config: dict, stamp: dict |
     """Top bar (TopBar.dc.html). `stamp` is accepted for compatibility; it renders in the footer."""
     esc = html.escape
     targets = list(config.get("targets", []))
-    project = current_project or (targets[0] if targets else None)
+    project = current_project  # taken from the page's own path; None outside any project
 
     nav_paths = {k: h for k, _, h in NAV_ITEMS}
 
     def href(proj, ptype):
         """That project's page of this type (every project owns every tab)."""
-        if sections and proj and (proj, ptype) in sections:
+        if not proj:
+            return prefix + "index.html"
+        if sections and (proj, ptype) in sections:
             return prefix + sections[(proj, ptype)]
-        return prefix + (f"{proj}/" if proj else "") + nav_paths[ptype]
+        if sections and (proj, "overview") in sections:  # no such tab page: that project's Overview
+            return prefix + sections[(proj, "overview")]
+        return prefix + f"{proj}/" + nav_paths[ptype]
 
     items = []
     for key, label, _ in NAV_ITEMS:
+        if project is None and key != "overview":
+            continue
         target = href(project, key)
         if key == page_type:
             items.append(f'<a class="active" href="{esc(target)}" aria-current="true">{esc(label)}</a>')
@@ -1448,8 +1454,8 @@ def render_shell_header(page_type: str, prefix: str, config: dict, stamp: dict |
         '<header class="shell">'
         f'<a class="shell-brand" href="{esc(prefix)}index.html">lookout</a>'
         '<details class="shell-projects"><summary class="shell-projects-toggle" '
-        f'aria-label="Switch project, current {esc(project or "none")}">'
-        f'<span class="dot"></span><span>{esc(project or "Projects")}</span>{_CARET}</summary>'
+        f'aria-label="Switch project, current {esc(project) if project else "none chosen"}">'
+        f'<span class="dot"></span><span>{esc(project or "Choose a project")}</span>{_CARET}</summary>'
         f'<ul>{projects}</ul></details>'
         f'<nav class="shell-nav" aria-label="Sections">{"".join(items)}</nav>'
         '<div class="shell-tools">'
@@ -1583,6 +1589,15 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .resync-page { display: flex; flex-wrap: wrap; gap: 8px; margin: 1rem 0; }
 .shell-footer { display: flex; justify-content: flex-end; padding: 12px 16px; border-top: 1px solid var(--rule); }
 .version-stamp { font-family: var(--font-label); font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+@media (min-width: 1100px) {
+  .shell { flex-wrap: nowrap; gap: 10px 12px; }
+  .shell-brand, .shell-projects { flex: none; }
+  .shell-nav { flex: 0 0 auto; flex-wrap: nowrap; gap: 2px; }
+  .shell-nav a { padding: 0 10px; font-size: 14px; white-space: nowrap; }
+  .shell-tools { flex: 1 1 200px; min-width: 0; }
+  .shell-search { min-width: 0; }
+  .shell-resync { flex: none; }
+}
 @media (max-width: 720px) {
   .shell { padding: 10px 12px; }
   .shell-nav { flex-basis: 100%; }
@@ -1880,12 +1895,27 @@ def _write_fallback_pages(out_dir: Path, vault_dir: Path, config: dict, sections
 class _HomeStub:
     """Stands in for `current` when rendering <project>/index.html (not a vault note)."""
 
-    def __init__(self, project: str):
+    def __init__(self, project: str, out_rel: str | None = None):
         self.rel = Path("projects") / project / "index.md"
-        self.out_rel = Path(project) / "index.html"
+        self.out_rel = Path(out_rel) if out_rel else Path(project) / "index.html"
 
 
-def write_diagrams(vault_dir, out_dir, config, sections, proj, targets_yaml=None, only=None) -> bool:
+def make_sidebar_fn(vault_dir: Path, notes: list, tree: dict):
+    """sidebar_for(project, out_rel): the By area / By screen / By code sidebar for a project page."""
+    cache: dict = {}
+
+    def sidebar_for(proj, out_rel):
+        if proj not in cache:
+            cache[proj] = (_catalog_entries(vault_dir, proj) or load_feature_entries(vault_dir, proj),
+                           _index_screens(vault_dir, proj), _scoped_tree(tree, proj))
+        entries, screens, scoped = cache[proj]
+        stub = _HomeStub(proj, out_rel)
+        return render_feature_tree(proj, entries, notes, stub, vault_dir,
+                                   code_tree=render_sidebar(scoped, stub, stub), screens=screens)
+    return sidebar_for
+
+
+def write_diagrams(vault_dir, out_dir, config, sections, proj, targets_yaml=None, only=None, sidebar_fn=None) -> bool:
     """Write <proj>/diagrams/: the index plus every page, or with only=(kind, id) the
     index plus that one diagram page."""
     di = _diagrams_index()
@@ -1899,7 +1929,8 @@ def write_diagrams(vault_dir, out_dir, config, sections, proj, targets_yaml=None
         if fname != "index.html":
             pbody = (f'<p><a href="index.html">← Diagrams</a></p><h1>{html.escape(ptitle)}</h1>' + pbody)
         (ddir / fname).write_text(_page(
-            f"{ptitle} — {proj} — lookout", "diagrams", pbody, "",
+            f"{ptitle} — {proj} — lookout", "diagrams", pbody,
+            sidebar_fn(proj, f"{proj}/diagrams/{fname}") if sidebar_fn else "",
             "../../style.css", "../../index.html", *shell), encoding="utf-8")
     return True
 
@@ -1975,12 +2006,14 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
 
     all_projects = list(config.get("targets", [])) + [p for p in sorted(tree["projects"]) if p not in config.get("targets", [])]
 
+    sidebar_for = make_sidebar_fn(vault_dir, notes, tree)
+
     def write_tab(proj, tab, fname, title, body, depth_extra=0):
         """<proj>/<tab>/<fname>: one page of one project's tab, on the shared shell."""
         dest = out_dir / proj / tab / fname
         dest.parent.mkdir(parents=True, exist_ok=True)
         pre = "../" * (2 + depth_extra)
-        dest.write_text(_page(f"{title} — {proj} — lookout", tab, body, "", pre + "style.css", pre + "index.html",
+        dest.write_text(_page(f"{title} — {proj} — lookout", tab, body, sidebar_for(proj, f"{proj}/{tab}/{fname}"), pre + "style.css", pre + "index.html",
                               *_shell(tab, pre, config, vault_dir, proj, sections)), encoding="utf-8")
 
     def empty(label, proj, what):
@@ -2004,7 +2037,8 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
 
     for proj in all_projects:
         try:
-            if not write_diagrams(vault_dir, out_dir, config, sections, proj, targets_yaml):
+            if not write_diagrams(vault_dir, out_dir, config, sections, proj, targets_yaml,
+                                sidebar_fn=sidebar_for):
                 write_tab(proj, "diagrams", "index.html", "Diagrams", empty(
                     "Diagrams", proj, "Diagrams are drawn from screens and confirmed features. Confirm features, "
                     f"then run <code>python3 trace_graph.py {html.escape(proj)} &lt;feature-id&gt;</code>."))

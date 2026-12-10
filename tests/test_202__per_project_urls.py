@@ -38,7 +38,7 @@ def test_202__every_target_has_all_eight_tabs(site):
 def test_202__features_page_is_project_only_and_small(site):
     page = site / "perf-coach" / "features" / "index.html"
     html = page.read_text()
-    assert page.stat().st_size < 300 * 1024
+    assert page.stat().st_size < 330 * 1024  # #203 adds the feature sidebar (~19 KB)
     assert html.count('<li class="fp-row') == 156
     assert 'id="p-perf-coach"' in html
     for other in ("asset-studio", "viral-radar", "crux"):
