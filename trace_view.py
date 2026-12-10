@@ -19,6 +19,7 @@ import re
 import sys
 from html import escape
 from pathlib import Path
+from project_urls import project_url
 
 import map_view
 
@@ -257,7 +258,7 @@ def collect_findings(vault, project: str, graphs: dict) -> list:
 def _wiki_href(f: dict, project: str) -> str:
     tail = f"#{f['anchor']}" if f.get("anchor") else ""
     if f["wiki"].startswith("wiki/"):  # wiki pages live in the project folder (#202)
-        return f"../{f['wiki']}.html{tail}"
+        return project_url(project, "wiki", f["wiki"][len("wiki/"):], rel_to=f"{project}/findings/index.html") + tail
     return f"../../notes/projects/{project}/{f['wiki']}.html{tail}"
 
 
@@ -508,7 +509,7 @@ def _page_href(ctx, slug, tail="") -> str:
     for sub in ("wiki", "atlas"):
         if vault is not None and (Path(vault) / "projects" / project / sub / f"{slug}.md").is_file():
             if sub == "wiki":
-                return f"../wiki/{slug}.html{tail}"
+                return project_url(project, "wiki", slug, rel_to=f"{project}/trace/{slug}.html") + tail
             return f"../../notes/projects/{project}/{sub}/{slug}.html"
     return ""
 

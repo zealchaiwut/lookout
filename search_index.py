@@ -7,6 +7,7 @@ import html
 import json
 import re
 from pathlib import Path
+from project_urls import project_url
 
 KINDS = [("features", "Features"), ("apis", "APIs"), ("files", "Files"),
          ("wiki", "Wiki"), ("findings", "Findings")]
@@ -23,7 +24,7 @@ def build_index(vault: Path, project: str) -> list:
         eps = [str(e) for e in f.get("entry_points") or []]
         sub = " · ".join(x for x in [f.get("area") or "", f.get("status") or ""] if x)
         out.append({"k": "features", "t": f.get("label") or f["id"],
-                    "s": (sub + " — " if sub else "") + ", ".join(eps), "h": f"{project}/features/index.html#{f['id']}"})
+                    "s": (sub + " — " if sub else "") + ", ".join(eps), "h": project_url(project, "features", frag=f["id"])})
     try:
         idx = feature_catalog.latest_code_index(vault, project) or {}
     except Exception:
@@ -47,12 +48,12 @@ def build_index(vault: Path, project: str) -> list:
                 head = m.group(2).strip("` ")
                 slug = re.sub(r"[^a-z0-9]+", "-", head.lower()).strip("-")
                 out.append({"k": "wiki", "t": head, "s": p.stem,
-                            "h": f"{project}/wiki/{p.stem}.html#{slug}"})
+                            "h": project_url(project, "wiki", p.stem, frag=slug)})
     try:
         graphs = trace_view.map_view.load_graphs(vault, project)
         for f in trace_view.collect_findings(vault, project, graphs):
             out.append({"k": "findings", "t": f"{f['id']} {f['title']}", "s": f.get("kind", ""),
-                        "h": f"{project}/findings/index.html#{f['id']}"})
+                        "h": project_url(project, "findings", frag=f["id"])})
     except Exception:
         pass
     return out
