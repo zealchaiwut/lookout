@@ -1269,6 +1269,12 @@ td code, th code { white-space: pre-wrap; word-break: break-word; }
 .card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .card h3 { margin: 0 0 .3rem; color: var(--accent); }
 .card p { margin: 0; color: var(--text-muted); font-size: 13px; }
+.fleet-cards .fleet-desc { margin-bottom: .6rem; }
+.fleet-facts { margin: 0; display: grid; gap: .15rem; font-size: 13px; }
+.fleet-facts div { display: flex; justify-content: space-between; gap: 1rem; }
+.fleet-facts dt { color: var(--text-muted); }
+.fleet-facts dd { margin: 0; font-variant-numeric: tabular-nums; }
+.fleet-vault { margin-top: 1.5rem; font-size: 13px; }
 @media (max-width: 720px) {
   .layout { display: block; }
   .sidebar {
@@ -1803,23 +1809,76 @@ def _page(title: str, crumb: str, body: str, sidebar: str, css_href: str, home_h
 """
 
 
-def _landing_body(tree: dict, notes: list) -> str:
+def _fleet_card_facts(vault_dir: Path, project: str, targets_yaml: Path | None) -> dict:
+    """Real numbers for one project card; every field degrades to a plain 'none yet'."""
+    facts = {"desc": "", "confirmed": 0, "pending": 0, "triage": 0, "capture": "", "resync": "Not run yet"}
+    try:
+        ph = __import__("project_home")
+        facts["desc"] = ph.description(vault_dir, project, targets_yaml)[0]
+    except Exception:
+        ph = None
+    try:
+        feats = __import__("features_page").visible(__import__("features_page").load(vault_dir, project))
+        facts["confirmed"] = sum(1 for f in feats if f.get("status") == "confirmed")
+        facts["pending"] = len(feats) - facts["confirmed"]
+    except Exception:
+        pass
+    try:
+        fd = __import__("findings")
+        loc = (ph._target(project, targets_yaml) or {}).get("local") if ph else None
+        found = fd.load(vault_dir, project, Path(str(loc)).expanduser() if loc else None)
+        facts["triage"] = sum(1 for f in found if f.get("status") == "new")
+    except Exception:
+        pass
+    try:
+        cap = __import__("screens_page").latest_capture(vault_dir, project)
+        t = __import__("capture")._stamp_time(cap[0]) if cap else None
+        facts["capture"] = t.strftime("%Y-%m-%d") if t else ""
+    except Exception:
+        pass
+    try:
+        snap = ph._latest_snap(vault_dir, project) if ph else None
+        if snap:
+            rs = __import__("json").loads(ph._read(snap / "manifest.json")).get("resync") or {}
+            failed = [k for k, v in rs.items() if isinstance(v, dict) and v.get("status") == "failed"]
+            facts["resync"] = f"Failed: {', '.join(sorted(failed))}" if failed else "OK"
+    except Exception:
+        pass
+    return facts
+
+
+def _landing_body(tree: dict, notes: list, vault_dir: Path | None = None, projects: list | None = None,
+                  targets_yaml: Path | None = None, vault_href: str = "") -> str:
+    esc = html.escape
+    names = projects if projects is not None else list(tree["projects"])
     cards = []
-    for name, proj in tree["projects"].items():
-        discovery = next((n for n in proj["notes"] if n.stem == "discovery"), None)
-        situation = next((n for n in proj["notes"] if n.stem == "situation"), None)
-        entry = discovery or situation
+    for name in names:
         href = project_url(name, "overview")
-        atlas_count = sum(1 for n in proj["atlas"] if n.stem != "index")
+        f = _fleet_card_facts(vault_dir, name, targets_yaml) if vault_dir else \
+            {"desc": "", "confirmed": 0, "pending": 0, "triage": 0, "capture": "", "resync": "Not run yet"}
+        proj = tree["projects"].get(name)
+        notes_line = ""
+        if proj:
+            n_atlas = sum(1 for n in proj["atlas"] if n.stem != "index")
+            notes_line = f'<p>{len(proj["notes"])} notes · {n_atlas} atlas</p>'
         cards.append(
-            f'<a class="card" href="{html.escape(href)}">'
-            f"<h3>{html.escape(name)}</h3>"
-            f'<p>{len(proj["notes"])} notes · {atlas_count} atlas</p></a>'
+            f'<a class="card" href="{esc(href)}">'
+            f"<h3>{esc(name)}</h3>"
+            + notes_line
+            + (f'<p class="fleet-desc">{esc(f["desc"])}</p>' if f["desc"] else "")
+            + '<dl class="fleet-facts">'
+            f'<div><dt>Confirmed features</dt><dd>{f["confirmed"]}</dd></div>'
+            f'<div><dt>Pending features</dt><dd>{f["pending"]}</dd></div>'
+            f'<div><dt>Findings to triage</dt><dd>{f["triage"]}</dd></div>'
+            f'<div><dt>Last capture</dt><dd>{esc(f["capture"] or "none yet")}</dd></div>'
+            f'<div><dt>Last resync</dt><dd>{esc(f["resync"])}</dd></div>'
+            "</dl></a>"
         )
+    vault = f'<p class="fleet-vault"><a href="{esc(vault_href)}">Vault</a></p>' if vault_href else ""
     return (
         "<h1>lookout</h1>"
-        f"<p>{len(tree['projects'])} projects. Pick one to open its overview.</p>"
-        '<h2>Projects</h2><div class="cards">' + "".join(cards) + "</div>"
+        "<p>Pick a project to open its overview.</p>"
+        '<div class="cards fleet-cards">' + "".join(cards) + "</div>" + vault
     )
 
 
@@ -2141,9 +2200,11 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
 
     _write_fallback_pages(out_dir, vault_dir, config, sections)
 
+    _vi = next((n for n in notes if n.rel.as_posix() == "index.md"), None)
+    _vault_href = _vi.out_rel.as_posix() if _vi else ""
     landing = _page(
         "lookout", "index",
-        _landing_body(tree, notes),
+        _landing_body(tree, notes, vault_dir, all_projects, targets_yaml, _vault_href),
         "",
         "style.css", "index.html",
         *_shell("overview", "", config, vault_dir, None, sections),
