@@ -131,4 +131,5 @@ env var named in `llm.api.api_key_env` (default `OPENAI_API_KEY`). Switch with
 | sprint-6 | Idea pipeline — note conventions and ledger, assessment pass, ship tracking, todo-view effort annotation |
 | sprint-7 | Hermes reader contract, vault inbox capture and promote, smoke contract validation |
 | sprint-14.1 | atlas_trace per-feature entry-point discovery and batch tracing; mermaid → inline SVG rendering; note ownership badges and source links; readability fixes in generated site |
+| sprint-35 | Site UI rework: wiki sidebar with Write it, Findings fix, Trace page, full-width/phone layout, project home (#208–#212) |
 | — | Pipeline wiring (derive.py), endpoint collection, LLM gate (cli/api backends), machine-independent launchd install |

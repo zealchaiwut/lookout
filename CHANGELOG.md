@@ -5,6 +5,16 @@ sprint finishes. Dated per-sprint files live under [docs/changelog/](docs/change
 
 ## Unreleased
 
+- Site UI rework (sprint-35): wiki list in the sidebar with "Not written yet"
+  and a localhost-only "Write it" action (`POST /wiki/<project>/<feature>/write`,
+  `resync.write_wiki`) plus Suggested topics (#208); Findings script fix and
+  stacked cards below 900 px (#209); Trace symptom-first index, per-feature page,
+  more readable diagram and collapsed text list (#210); full-width and phone
+  layouts, Resync panel backdrop, title, close and focus trap (#211); project
+  home shows the last change from the newest commit, drops the Situation link and
+  moves Recent changes and Data sources to the right column (#212). Changelog:
+  [docs/changelog/sprint-35.md](docs/changelog/sprint-35.md).
+
 - Site crawler (sprint-34): `scripts/uat_crawl.py` adds static checks (links,
   fragments, header, cross-project links, tabs, size, placeholders) and optional
   Playwright browser checks at 1440 and 390 px, and writes a report to
