@@ -32,7 +32,6 @@ REPORT_LIMIT = 20
 # Browser-check failures owned by another ticket: check name -> ticket that fixes it.
 # Anything not listed here fails the run.
 EXPECTED_BROWSER: dict[str, str] = {
-    "fragment_visible": "Fix B (sprint-34 anchor/section visibility tickets)",
     "nav_keeps_project": "Fix C (sprint-34 per-project nav tickets)",
 }
 

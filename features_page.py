@@ -61,10 +61,10 @@ def counts(feats: list) -> dict:
     return c
 
 
-def _form(project, fid, action, label, extra=""):
-    return (f'<form class="rv" method="post" action="/features/{ESC(project)}/{action}">'
-            f'<input type="hidden" name="id" value="{ESC(fid)}">{extra}'
-            f'<button type="submit"{DISABLED}>{label}</button></form>')
+def _area(f) -> str:
+    """Area name from features.yaml; Unsorted when it is missing or only punctuation (a bare dot)."""
+    a = str(f.get("area") or "").strip()
+    return a if re.search(r"[A-Za-z0-9]", a) else "Unsorted"
 
 
 def _entry(f):
@@ -208,7 +208,7 @@ def _slug(s):
 
 
 def _form(project, fid, action, label, extra="", primary=False):
-    cls = ' class="primary"' if primary else ""
+    cls = ' class="btn btn-primary"' if primary else ' class="btn btn-secondary"'
     return (f'<form class="rv" method="post" action="/features/{ESC(project)}/{action}">'
             f'<input type="hidden" name="id" value="{ESC(fid)}">{extra}'
             f'<button type="submit"{cls}{DISABLED}>{label}</button></form>')
@@ -272,7 +272,7 @@ def _detail(project, f, by_rel, atlas_map=None, confirmed_ids=None, hint=None, w
             for n in notes) + "</ul>")
     status = f.get("status", "candidate")
     kind = "Suggested" if status == "candidate" else status.capitalize()
-    area = f.get("area") or "Uncategorized"
+    area = _area(f)
     summ = full_summ = _summary(f)
     if summ and "feature table entry" in summ and (f.get("label") or fid) in summ:
         summ = ""  # restates the label; keeps a 150-feature page small
@@ -294,6 +294,20 @@ def _detail(project, f, by_rel, atlas_map=None, confirmed_ids=None, hint=None, w
         + f'{notes_html}</div></article>')
 
 
+def _stub(project, f):
+    """Light detail for suggestions outside the review queue: enough to open from a link (#207)."""
+    fid = f["id"]
+    status = f.get("status", "candidate")
+    summ = _summary(f)
+    return (f'<article class="detail stub" id="d-{ESC(project)}-{ESC(fid)}" data-id="{ESC(fid)}" '
+            f'data-status="{ESC(status)}" data-lazy="1">'
+            f'<div class="kind">{ESC(status.capitalize())} · {ESC(_area(f))}</div>'
+            f'<h3>{ESC(f.get("label") or fid)} <span class="status {ESC(status)}">{ESC(status)}</span></h3>'
+            + (f'<p class="summary">{ESC(summ)}</p>' if summ else "")
+            + (f'<h5>Entry point</h5><p><code>{ESC(_entry(f))}</code></p>' if _entry(f) else "")
+            + f'<h5>Found by</h5><p>{ESC(found_by(f))}</p></article>')
+
+
 def _row(project, f, dup, selected):
     fid = f["id"]
     status = f.get("status", "candidate")
@@ -306,11 +320,11 @@ def _row(project, f, dup, selected):
 
 
 def default_area(feats: list) -> str:
-    areas = sorted({f.get("area") or "Uncategorized" for f in feats})
+    areas = sorted({_area(f) for f in feats})
     if "Racing" in areas:
         return "Racing"
     for a in areas:
-        if any((f.get("area") or "Uncategorized") == a and f.get("status") == "candidate" for f in feats):
+        if any((_area(f)) == a and f.get("status") == "candidate" for f in feats):
             return a
     return areas[0] if areas else ""
 
@@ -318,7 +332,7 @@ def default_area(feats: list) -> str:
 def _tree(project, feats):
     groups: dict = {}
     for f in feats:
-        groups.setdefault(f.get("area") or "Uncategorized", []).append(f)
+        groups.setdefault(_area(f), []).append(f)
     out = []
     for area in sorted(groups):
         leaves = "".join(
@@ -352,14 +366,14 @@ def _project_section(project, feats, by_rel, amap, vault=None):
     dup = {k: v["into"] for k, v in hnt.items()}
     confirmed_ids = [f["id"] for f in live if f.get("status") == "confirmed"]
     dflt = default_area(live)
-    areas = sorted({f.get("area") or "Uncategorized" for f in live})
+    areas = sorted({_area(f) for f in live})
     sel_id = None
     for f in live:
-        if (f.get("area") or "Uncategorized") == dflt and f.get("status") == "candidate":
+        if (_area(f)) == dflt and f.get("status") == "candidate":
             sel_id = f["id"]
             break
     if sel_id is None and dflt:
-        sel_id = next(f["id"] for f in live if (f.get("area") or "Uncategorized") == dflt)
+        sel_id = next(f["id"] for f in live if (_area(f)) == dflt)
     pct = round(100 * c["reviewed"] / c["total"]) if c["total"] else 0
     head = (f'<div class="fp-head"><div><p class="fp-lead">Lookout found these in the code. Confirm the real '
             f'features, merge pieces of the same one, dismiss the rest.</p></div>'
@@ -375,7 +389,7 @@ def _project_section(project, feats, by_rel, amap, vault=None):
                         for k, ck, t, n in chips)
     area_html = []
     for i, a in enumerate(areas):
-        fs = [f for f in live if (f.get("area") or "Uncategorized") == a]
+        fs = [f for f in live if (_area(f)) == a]
         nxt = areas[(i + 1) % len(areas)]
         rows = "".join(_row(project, f, dup, f["id"] == sel_id) for f in fs)
         area_html.append(
@@ -383,17 +397,18 @@ def _project_section(project, feats, by_rel, amap, vault=None):
             f'data-area="{ESC(a)}"><div class="fp-areahead"><span>Area: <b>{ESC(a)}</b> · '
             f'{len(fs)} suggestions</span><a class="next-area" data-next="{ESC(nxt)}" '
             f'href="#area-{ESC(project)}-{_slug(nxt)}">Next area →</a></div><ul class="fp-rows">{rows}</ul></div>')
+    def _one(f):
+        if f["id"] != sel_id and f.get("status") != "candidate":
+            return _stub(project, f)
+        return _detail(project, f, by_rel, amap, confirmed_ids, hnt.get(f["id"]), _where(vault, project, f))
+
     details = "".join(
-        _detail(project, f, by_rel, amap, confirmed_ids, hnt.get(f["id"]), _where(vault, project, f)).replace(
-            'class="detail"', 'class="detail sel"' if f["id"] == sel_id else 'class="detail"', 1)
+        _one(f).replace('class="detail"', 'class="detail sel"' if f["id"] == sel_id else 'class="detail"', 1)
+        .replace('class="detail stub"', 'class="detail stub sel"' if f["id"] == sel_id else 'class="detail stub"', 1)
         for f in live)
     cs = counts(allf)
-    strip = (
-        '<ol class="strip">'
-        f'<li><b>{cs["docs"]}</b> Your docs</li>'
-        f'<li><b>{cs["code"]}</b> Code signals</li>'
-        f'<li><b>{cs["llm"]}</b> LLM names and groups</li>'
-        f'<li><b>{cs["confirmed"]}</b> You confirm</li></ol>')
+    strip = (f'<p class="fp-foundby">Found by: {cs["docs"]} from your docs · {cs["code"]} from code signals · '
+             f'{cs["llm"]} from LLM names and groups</p>')
     dl = (f'<datalist id="merge-targets-{ESC(project)}">'
           + "".join(f'<option value="{ESC(i)}">' for i in confirmed_ids) + "</datalist>")
     return (f'<section class="fp" id="p-{ESC(project)}" data-project="{ESC(project)}"><h2>{ESC(project)}</h2>{head}{strip}{dl}'
@@ -435,9 +450,7 @@ def render_body(vault: Path, projects: list, notes: list) -> str:
 
 
 CSS = """\
-.strip { display: flex; gap: 1rem; list-style: none; padding: 0; margin: .5rem 0 1rem; }
-.strip li { border: 1px solid var(--border); border-radius: 4px; padding: .4rem .8rem; }
-.strip b { font-size: 1.2em; margin-right: .3rem; }
+.fp-foundby { color: var(--muted, #666); font-size: .85rem; margin: .5rem 0 1rem; }
 .fp-cols { display: grid; grid-template-columns: minmax(18rem, 30rem) 1fr; gap: 1.5rem; align-items: start; }
 .fp .feature-tree ul { list-style: none; padding-left: .8rem; margin: 0; }
 .fp .ft-leaf { display: flex; gap: .4rem; align-items: center; }
@@ -482,12 +495,13 @@ CSS = """\
 .where .shot-cap { display: block; font-size: .8rem; color: var(--text-muted, #666); }
 .screen-card { display: inline-flex; flex-direction: column; border: 1px dashed var(--border); border-radius: 6px; padding: .6rem 1rem; }
 .screen-card span { font-size: .8rem; color: var(--text-muted, #666); }
-.rv button.primary { background: var(--text); color: var(--bg); }
 .detail[data-status]:not([data-status="candidate"]) .rq-actions { display: none; }
 .rv-toast { position: fixed; bottom: 1rem; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg);
   padding: .5rem 1rem; border-radius: 6px; display: flex; gap: .8rem; align-items: center; z-index: 50; }
 .rv-toast button { background: transparent; color: inherit; border: 1px solid currentColor; border-radius: 4px; cursor: pointer; }
 .js .fp-area:not(.cur) { display: none; }
 .js .detail:not(.sel) { display: none; }
+.js .detail:target { display: block; }
+.rv .btn { min-height: 36px; }
 @media (max-width: 800px) { .fp-cols { grid-template-columns: 1fr; } }
 """
