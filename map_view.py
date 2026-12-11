@@ -240,8 +240,7 @@ def render_map_html(project: str, graphs: dict) -> str:
 # ---------------------------------------------------------------------------
 # #176: the Map page — feature picker, runtime columns, selection panel
 # ---------------------------------------------------------------------------
-BOX_W, BOX_H, COL_PAD, BAND_GAP, ROW_STEP, HEAD_H = 168, 64, 24, 16, 92, 40
-BAND_W = BOX_W + COL_PAD * 2
+MAX_BOXES = 9
 KIND_LABEL = {"ui": "Screen", "job": "Job", "api": "API", "db": "Table", "llm": "External",
               "external": "External"}
 _TYPE_KIND = {"ui": "browser", "job": "worker", "db": "database", "api": "web", "python": "web",
@@ -313,55 +312,103 @@ def _columns(f, labels, zones):
     return [(k, cols[k]) for k in order]
 
 
-def _diagram(f, labels, zones, code_href, trace_href, shot_for=lambda n: ""):
-    esc, slug = escape, f["slug"]
+def _band_order(f, labels, zones):
     cols = _columns(f, labels, zones)
-    h = HEAD_H + max(len(ids) for _, ids in cols) * ROW_STEP
-    w = len(cols) * BAND_W + (len(cols) - 1) * BAND_GAP
-    pos, bands = {}, []
-    for c, (key, ids) in enumerate(cols):
-        x0 = c * (BAND_W + BAND_GAP)
-        bands.append(f'<div class="mp-band" data-runtime="{esc(key)}" '
-                     f'style="left:{x0}px;width:{BAND_W}px;height:{h}px">'
-                     f'<span class="mp-band-label">{esc(labels.get(key) or key.title())}</span></div>')
-        for r, i in enumerate(ids):
-            pos[i] = (c, x0 + COL_PAD, HEAD_H + r * ROW_STEP)
-    focal = next((i for i in f["entries"] if i in f["nodes"]), next(iter(f["nodes"])))
+    return [k for k, _ in cols], {i: k for k, ids in cols for i in ids}
+
+
+def _canvas(f, bands, band_of, labels, focal, code_href, trace_href, shot_for, anchor=""):
+    """One diagram: layered boxes in runtime bands, one lane per edge (map_layout, #213)."""
+    import map_layout as ml
+    esc, slug = escape, f["slug"]
+    nodes = {i: {"runtime": band_of[i], "rank": n.get("rank", 0), "row": n.get("row", 0), "title": n["title"]}
+             for i, n in f["nodes"].items()}
+    lay = ml.layout(nodes, f["edges"], bands)
+    w, h = lay["width"], lay["height"]
+    parts = []
+    for b in lay["bands"]:
+        parts.append(f'<div class="mp-band" data-runtime="{esc(b["key"])}" '
+                     f'style="left:{b["x"]}px;top:{b["y"]}px;width:{b["w"]}px;height:{b["h"]}px">'
+                     f'<span class="mp-band-label">{esc(labels.get(b["key"]) or b["key"].title())}</span></div>')
     boxes = []
     for i, n in f["nodes"].items():
-        c, x, y = pos[i]
-        href = code_href(n) or trace_href
+        c = lay["cards"][i]
+        href = n.get("href") or code_href(n) or trace_href
         cls = "mp-box" + (" mp-focal" if i == focal else "") + (" mp-table" if n["kind"] == "Table" else "")
+        name = "<br>".join(esc(l) for l in c["lines"])
         boxes.append(
             f'<a class="{cls}" href="{esc(href)}" data-node="{esc(slug)}--{esc(i)}" '
-            f'data-kind="{esc(n["kind"])}" data-name="{esc(n["title"])}" '
+            f'data-kind="{esc(n["kind"])}" data-name="{esc(n["title"])}" title="{esc(n["title"])}" '
             f'data-desc="{esc(_first_sentence(n.get("summary")))}" data-code="{esc(code_href(n))}" '
-            f'style="left:{x}px;top:{y}px;width:{BOX_W}px;height:{BOX_H}px">'
-            f'<span class="mp-kind">{esc(n["kind"])}</span><span class="mp-name">{esc(n["title"])}</span>'
+            f'style="left:{c["x"]}px;top:{c["y"]}px;width:{c["w"]}px;height:{c["h"]}px">'
+            f'<span class="mp-kind">{esc(n["kind"])}</span><span class="mp-name">{name}</span>'
             f'{shot_for(n)}</a>')
     edges = []
-    for k, e in enumerate(f["edges"]):
-        (c1, x1, y1), (c2, x2, y2) = pos[e["from"]], pos[e["to"]]
-        ya, yb = y1 + BOX_H / 2, y2 + BOX_H / 2
-        if c1 == c2:
-            xr = x1 + BOX_W
-            bx = xr + 8 + (k % 3) * 5
-            d = f"M{xr} {ya} H{bx} V{yb} H{xr}"
-        else:
-            xa, xb = (x1 + BOX_W, x2) if c2 > c1 else (x1, x2 + BOX_W)
-            d = f"M{xa} {ya} H{(xa + xb) / 2} V{yb} H{xb}"
+    for r in lay["routes"]:
+        e = f["edges"][r["i"]]
         label = f'From {f["nodes"][e["from"]]["title"]} to {f["nodes"][e["to"]]["title"]}, {e["verb"]}'
-        edges.append(f'<path class="mp-edge" d="{d}" marker-end="url(#mp-arrow-{esc(slug)})" '
+        edges.append(f'<path class="mp-edge" d="{ml.rounded(r["pts"])}" marker-end="url(#mp-arrow-{esc(slug)})" '
                      f'data-from="{esc(slug)}--{esc(e["from"])}" data-to="{esc(slug)}--{esc(e["to"])}">'
                      f'<title>{esc(label)}</title></path>')
     svg = (f'<svg class="mp-edges" width="{w}" height="{h}" viewBox="0 0 {w} {h}" role="img" '
            f'aria-label="{esc(f["title"])} connections"><defs><marker id="mp-arrow-{esc(slug)}" '
            f'orient="auto" markerWidth="6" markerHeight="6" refX="5" refY="3">'
            f'<path d="M0 0 L6 3 L0 6 Z" fill="currentColor"/></marker></defs>{"".join(edges)}</svg>')
-    unused = [labels[k] for k in labels if k not in dict(cols) and k not in ("browser", "external")]
+    return (f'<div class="mp-canvas"{anchor} style="width:{w}px;height:{h}px">'
+            f'{"".join(parts)}{svg}{"".join(boxes)}</div>')
+
+
+def _split(f, bands, band_of, focal):
+    """Above MAX_BOXES: [(title, sub-feature, bands, band_of)] — an overview of one box per band
+    group, then one detail per group (<= MAX_BOXES boxes each), as the diagram rules require."""
+    groups = []
+    for b in bands:
+        ids = [i for i in f["nodes"] if band_of[i] == b]
+        k = -(-len(ids) // MAX_BOXES) if ids else 0
+        size = -(-len(ids) // k) if k else 0
+        for j in range(k):
+            groups.append((b, f"{b} {j + 1}/{k}" if k > 1 else b, ids[j * size:(j + 1) * size]))
+    gid = {i: f"group{gi}" for gi, (_, _, ids) in enumerate(groups) for i in ids}
+    ov_nodes = {}
+    for gi, (b, label, ids) in enumerate(groups):
+        ov_nodes[f"group{gi}"] = {"id": f"group{gi}", "type": "group", "title": f"{label} ({len(ids)})",
+                                  "kind": "Group", "summary": f"{len(ids)} boxes in {label}.",
+                                  "rank": gi, "row": 0, "href": f"#detail-{f['slug']}-{gi}", "table": False}
+    counts = {}
+    for e in f["edges"]:
+        a, b = gid[e["from"]], gid[e["to"]]
+        if a != b:
+            counts[(a, b)] = counts.get((a, b), 0) + 1
+    ov_edges = [{"from": a, "to": b, "verb": f"{c} link" + ("s" if c > 1 else "")} for (a, b), c in counts.items()]
+    ov = dict(f, nodes=ov_nodes, edges=ov_edges, title=f"{f['title']} — overview")
+    ov_band = {nid: groups[int(nid[5:])][0] for nid in ov_nodes}
+    out = [("Overview", ov, bands, ov_band, None)]
+    for gi, (b, label, ids) in enumerate(groups):
+        keep = set(ids)
+        sub_nodes = {i: f["nodes"][i] for i in ids}
+        sub = dict(f, nodes=sub_nodes, title=f"{f['title']} — {label}",
+                   edges=[e for e in f["edges"] if e["from"] in keep and e["to"] in keep])
+        out.append((label, sub, [b], {i: b for i in ids}, focal if focal in keep else None))
+    return out
+
+
+def _diagram(f, labels, zones, code_href, trace_href, shot_for=lambda n: ""):
+    esc, slug = escape, f["slug"]
+    bands, band_of = _band_order(f, labels, zones)
+    focal = next((i for i in f["entries"] if i in f["nodes"]), next(iter(f["nodes"])))
+    if len(f["nodes"]) <= MAX_BOXES:
+        html = _canvas(f, bands, band_of, labels, focal, code_href, trace_href, shot_for)
+    else:
+        html = []
+        for k, (title, sub, sb, so, sfocal) in enumerate(_split(f, bands, band_of, focal)):
+            anchor = f' id="detail-{esc(slug)}-{k - 1}"' if k else ""
+            html.append(f'<h3 class="mp-part">{esc(title)}</h3>' if k else '<h3 class="mp-part">Overview</h3>')
+            html.append(_canvas(sub, sb, so, labels, sfocal, code_href, trace_href,
+                                shot_for, anchor))
+        html = "".join(html)
+    unused = [labels[k] for k in labels if k not in bands and k not in ("browser", "external")]
     note = (f'<p class="mp-unused">{esc(", ".join(unused))}: not used by this feature</p>' if unused else "")
-    return (f'<div class="mp-canvas" style="width:{w}px;height:{h}px">'
-            f'{"".join(bands)}{svg}{"".join(boxes)}</div>{note}'), focal
+    return f'{html}{note}', focal
 
 
 def _panel(n, code, wiki, trace) -> str:
