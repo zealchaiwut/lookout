@@ -107,6 +107,12 @@ def _norm_label(s) -> str:
     return " ".join(re.sub(r"[^a-z0-9]+", " ", str(s).lower()).split())
 
 
+def _label_close(a: str, b: str) -> bool:
+    """difflib ratio >= 0.9, with the cheap upper bounds checked first (same result, far faster)."""
+    sm = difflib.SequenceMatcher(None, a, b)
+    return sm.real_quick_ratio() >= 0.9 and sm.quick_ratio() >= 0.9 and sm.ratio() >= 0.9
+
+
 def hints(feats: list, vault=None, project=None) -> dict:
     """id -> {"into", "kind", "reason"}: the strongest hint that a candidate is part of another feature.
 
@@ -145,7 +151,7 @@ def hints(feats: list, vault=None, project=None) -> dict:
                                 f"{hit[0]} is called by the entry point of {o.get('label') or o['id']}")
                 if cand is None:
                     ol = _norm_label(o.get("label") or o["id"])
-                    if ol == lab or (len(lab) > 8 and difflib.SequenceMatcher(None, lab, ol).ratio() >= 0.9):
+                    if ol == lab or (len(lab) > 8 and _label_close(lab, ol)):
                         cand = (1, conf, 1, o["id"], "label",
                                 f"its name is nearly the same as {o.get('label') or o['id']}")
             if cand and (best is None or cand[:3] > best[:3]):

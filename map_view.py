@@ -20,7 +20,7 @@ from project_urls import project_url
 TAGS = {"ui": "FEATURE", "job": "FEATURE", "api": "API", "python": "PY",
         "llm": "EXT", "external": "EXT", "db": "DB"}
 VERBS = {"calls": "calls", "triggers": "triggers", "reads": "reads", "writes": "writes"}
-NODE_W, NODE_H, COL_GAP, ROW_GAP, PAD = 200, 44, 90, 18, 20
+NODE_W, _NODE_H, COL_GAP, ROW_GAP, PAD = 200, 44, 90, 18, 20
 
 
 def tag_for(n: dict) -> str:
@@ -134,7 +134,10 @@ def shared_index(feats: dict) -> tuple:
 
 
 def _svg(f: dict) -> str:
+    import map_layout as ml
     ns = f["nodes"]
+    wrapped = {i: ml.wrap_label(n["title"], 24) for i, n in ns.items()}
+    NODE_H = _NODE_H + 14 * (max(len(v) for v in wrapped.values()) - 1)
     ncol = max(n["rank"] for n in ns.values()) + 1
     nrow = max(n["row"] for n in ns.values()) + 1
     w = PAD * 2 + ncol * NODE_W + (ncol - 1) * COL_GAP
@@ -160,13 +163,14 @@ def _svg(f: dict) -> str:
                  f'text-anchor="middle">{escape(e["verb"])}</text></g>')
     for i, n in ns.items():
         x, y = xy(i)
-        t = n["title"] if len(n["title"]) <= 24 else n["title"][:23] + "…"
+        tl = "".join(f'<text x="{x + 8}" y="{y + 34 + 14 * k}" font-size="12">{escape(ln)}</text>'
+                     for k, ln in enumerate(wrapped[i]))
         p.append(f'<g class="map-node" id="{escape(uid)}--{escape(i)}-svg" '
                  f'data-node="{escape(uid)}--{escape(i)}" tabindex="0">'
                  f'<rect x="{x}" y="{y}" width="{NODE_W}" height="{NODE_H}" rx="6" '
                  f'fill="none" stroke="currentColor"/>'
                  f'<text x="{x + 8}" y="{y + 17}" font-size="10" font-weight="700">{n["tag"]}</text>'
-                 f'<text x="{x + 8}" y="{y + 34}" font-size="12">{escape(t)}</text></g>')
+                 + tl + '</g>')
     p.append("</svg>")
     return "".join(p)
 
