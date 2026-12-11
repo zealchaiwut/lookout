@@ -107,8 +107,8 @@ ENV_TARGETS = "LOOKOUT_TARGETS_YAML"
 DEFAULT_MODELS = {
     "cli": {"haiku": "haiku", "sonnet": "sonnet"},
     "api": {
-        "haiku": "global/anthropic.claude-haiku-4-5-20251001-v1:0",
-        "sonnet": "global/anthropic.claude-sonnet-4-6",
+        "haiku": "claude-haiku-4-5",
+        "sonnet": "claude-sonnet-5-5",
     },
 }
 DEFAULT_API = {"base_url": "https://sg.ica.ibm.com/ica/apis/v3",
