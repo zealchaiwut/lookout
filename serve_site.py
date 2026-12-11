@@ -276,7 +276,7 @@ class Handler(SimpleHTTPRequestHandler):
         import render_site as rs  # noqa: PLC0415
 
         parts = path.split("/")
-        if len(parts) != 6 or parts[4] not in ("screen", "feature"):
+        if len(parts) != 6 or parts[4] not in ("screen", "feature", "system"):
             self._send(404, b"not found")
             return
         proj, kind, did = parts[3], parts[4], parts[5]
@@ -284,7 +284,7 @@ class Handler(SimpleHTTPRequestHandler):
             self._send(404, b"unknown target")
             return
         try:
-            if f"{kind}-{did}.html" not in di.valid_ids(self.vault_dir, proj, self.targets_yaml):
+            if kind == "system" and did != "system" or kind != "system" and f"{kind}-{did}.html" not in di.valid_ids(self.vault_dir, proj, self.targets_yaml):
                 self._send(404, b"unknown diagram")
                 return
             notes = rs.collect_notes(self.vault_dir)
@@ -297,7 +297,7 @@ class Handler(SimpleHTTPRequestHandler):
             self._send(500, f"build failed: {exc}".encode("utf-8"), "text/plain; charset=utf-8")
             return
         self.send_response(303)
-        self.send_header("Location", project_url(proj, "diagrams", frag=f"{kind}-{did}", absolute=True))
+        self.send_header("Location", project_url(proj, "diagrams", frag="system" if kind == "system" else f"{kind}-{did}", absolute=True))
         self.end_headers()
 
     def _back(self, target: str) -> str:
