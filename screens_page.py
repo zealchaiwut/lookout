@@ -132,13 +132,13 @@ def _fix(reason):
 
 
 def _config_box(project, uat):
-    base = uat.get("base_url") or "[UAT url]"
+    base = uat.get("base_url") or "https://your-uat-app.example"
     login = uat.get("login") or {}
     cfg = ("uat:\n  base_url: %s\n  login:\n    token_env: %s\n    session: %s\n  viewports: [desktop, phone]\n"
            "  routes: %s      # from the screens map\n  samples: %s") % (
         base, login.get("token_env") or "LOOKOUT_UAT_TOKEN",
         login.get("session") or f"vault/.auth/{project}.json", uat.get("routes", "auto"),
-        json.dumps(uat.get("samples") or {"plan_id": "[an id]"}))
+        json.dumps(uat.get("samples") or {"plan_id": "your-sample-id"}))
     return ('<section class="sc-box" id="config" aria-labelledby="sc-cfg"><h2 id="sc-cfg">How capture works</h2>'
             '<p>On Resync, a headless browser opens the UAT app, visits every route from the screens map, '
             'and saves a desktop and a phone screenshot.</p>'
@@ -154,7 +154,8 @@ def _setup_steps(project, uat):
              "Set the test token in <code>.env</code>, or run <code>lookout login %s</code>." % ESC(project),
              "Press Capture now (Resync with capture checked), or run <code>python3 capture.py %s</code>."
              % ESC(project)]
-    return ('<section class="empty-state" data-sc-empty><h2>No screens captured yet</h2><ol>'
+    return ('<section class="empty-state" data-sc-empty><h2>No screens captured yet</h2>'
+            f'<p>No Screens data for <strong>{ESC(project)}</strong> yet. Set up capture:</p><ol>'
             + "".join(f"<li>{s}</li>" for s in steps) + "</ol></section>")
 
 
@@ -195,7 +196,7 @@ def build(vault, project, out_dir, targets_yaml=None) -> str:
     out_dir = Path(out_dir)
     uat = _uat(project, targets_yaml)
     cap = latest_capture(vault, project)
-    capture_btn = ('<a class="btn btn-primary" href="../../resync.html#capture" data-resync-toggle '
+    capture_btn = ('<a class="btn btn-primary" href="../../resync.html" data-resync-toggle '
                    'data-capture="1">Capture now</a>')
     head = '<h1>Screens</h1><p class="dx-lead">Captured from the running UAT app on every Resync.</p>'
     if not cap:
