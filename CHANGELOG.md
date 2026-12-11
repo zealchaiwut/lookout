@@ -5,6 +5,13 @@ sprint finishes. Dated per-sprint files live under [docs/changelog/](docs/change
 
 ## Unreleased
 
+- Map and diagram cards (sprint-36): `map_layout.py` layers the feature Map by
+  call depth with one lane per edge and full labels, checked by
+  `geometry_lint.py` (#213); Diagrams card thumbnails are scaled real diagrams
+  and the System card is always present (#214); screen cards come from the
+  screens map and `screen_views`, and Screens shows setup steps when nothing is
+  captured (#215). Changelog: [docs/changelog/sprint-36.md](docs/changelog/sprint-36.md).
+
 - Site crawler (sprint-34): `scripts/uat_crawl.py` adds static checks (links,
   fragments, header, cross-project links, tabs, size, placeholders) and optional
   Playwright browser checks at 1440 and 390 px, and writes a report to
