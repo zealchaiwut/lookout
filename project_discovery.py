@@ -126,6 +126,44 @@ def _normalize_join_path(path: str) -> str:
     return path.rstrip("/") or path
 
 
+_PATH_PREFIX_SEGMENTS = {"api", "rest", "service", "services"}
+_VERSION_SEG_RE = re.compile(r"^v\d+$", re.IGNORECASE)
+
+
+def _api_category(path: str) -> str:
+    """Generic category for an endpoint: its first meaningful path segment.
+
+    Skips leading ``api`` / version segments and ``{param}`` segments, so it
+    depends only on the path's own shape, never on a specific project's paths.
+    """
+    for seg in path.split("?")[0].strip("/").split("/"):
+        if not seg or seg.lower() in _PATH_PREFIX_SEGMENTS or _VERSION_SEG_RE.match(seg):
+            continue
+        if seg.startswith("{") or seg.startswith(":"):
+            continue
+        return re.sub(r"[-_]+", " ", seg).strip().title() or "General"
+    return "General"
+
+
+def _group_endpoints_by_category(endpoints: list) -> list[tuple[str, list]]:
+    """Group endpoints by ``_api_category``, in order of first appearance."""
+    groups: dict[str, list] = {}
+    for ep in endpoints:
+        groups.setdefault(_api_category(ep.get("path", "")), []).append(ep)
+    return list(groups.items())
+
+
+def _find_atlas_join(path: str, atlas_index: dict[str, dict]) -> dict | None:
+    key = _normalize_join_path(path)
+    join = atlas_index.get(key) or atlas_index.get(path)
+    if not join:
+        bare = re.sub(r"\{[^}]+\}", "", path)
+        for k, v in atlas_index.items():
+            if re.sub(r"\{[^}]+\}", "", k) == bare:
+                return v
+    return join
+
+
 def _api_map_section(
     target: str,
     endpoints: list,
@@ -139,39 +177,37 @@ def _api_map_section(
         )
         return lines
 
-    lines.append(
-        "Documented GET surfaces from the latest snapshot. Atlas / Handler "
-        "columns fill when an atlas note cites the path (deterministic join — "
-        "no live server calls).\n"
-    )
-    lines.append("| API name | API | Example | Atlas | Handler |")
-    lines.append("|---|---|---|---|---|")
-
     shown = endpoints[:_API_ROW_CAP]
-    for ep in shown:
-        path = ep.get("path", "")
-        name = _md_cell(ep.get("description", "") or path)
-        api = f"`GET {_md_cell(path)}`"
-        example = capability_card._example_cell(ep, target)
-        key = _normalize_join_path(path)
-        join = atlas_index.get(key) or atlas_index.get(path)
-        # Soft match: strip {param} segments for comparison
-        if not join:
-            bare = re.sub(r"\{[^}]+\}", "", path)
-            for k, v in atlas_index.items():
-                if re.sub(r"\{[^}]+\}", "", k) == bare:
-                    join = v
-                    break
-        if join:
-            atlas_cell = f"[[{join['atlas']}]]"
-            handler_cell = f"`{join['handler']}`" if join.get("handler") else "—"
-        else:
-            atlas_cell = "—"
-            handler_cell = "—"
-        lines.append(
-            f"| {name} | {api} | {example} | {atlas_cell} | {handler_cell} |"
-        )
-    lines.append("")
+    joined = sum(1 for ep in shown if _find_atlas_join(ep.get("path", ""), atlas_index))
+    lines.append(
+        "Documented GET surfaces from the latest snapshot, grouped by first "
+        "path segment. Atlas / Handler columns fill when an atlas note cites "
+        "the path (deterministic join, no live server calls).\n"
+    )
+    lines.append(
+        f"Atlas join: {joined} of {len(shown)} endpoints cited by an atlas note.\n"
+    )
+
+    for category, eps in _group_endpoints_by_category(shown):
+        lines.append(f"### {category}\n")
+        lines.append("| API name | API | Example | Atlas | Handler |")
+        lines.append("|---|---|---|---|---|")
+        for ep in eps:
+            path = ep.get("path", "")
+            name = _md_cell(ep.get("description", "") or path)
+            api = f"`GET {_md_cell(path)}`"
+            example = capability_card._example_cell(ep, target)
+            join = _find_atlas_join(path, atlas_index)
+            if join:
+                atlas_cell = f"[[{join['atlas']}]]"
+                handler_cell = f"`{join['handler']}`" if join.get("handler") else "—"
+            else:
+                atlas_cell = "—"
+                handler_cell = "—"
+            lines.append(
+                f"| {name} | {api} | {example} | {atlas_cell} | {handler_cell} |"
+            )
+        lines.append("")
     if len(endpoints) > _API_ROW_CAP:
         lines.append(
             f"_Showing {_API_ROW_CAP} of {len(endpoints)} endpoints. "
