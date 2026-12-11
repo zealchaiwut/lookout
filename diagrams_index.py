@@ -44,32 +44,26 @@ def _slug(s) -> str:
     return re.sub(r"[^a-z0-9]+", "-", str(s).lower()).strip("-") or "x"
 
 
-def thumbnail(graph: dict) -> str:
-    """Small static SVG: one box per node (max 5) in flow order, LLM boxes accented."""
-    nodes = sorted(graph.get("nodes") or [], key=lambda n: _ORDER.get(n.get("type"), 3))
-    seen, picked = set(), []
-    for n in nodes:  # one box per kind keeps the preview readable
-        k = n.get("type")
-        if k not in seen:
-            seen.add(k)
-            picked.append(n)
-    picked = picked[:5] or [{"type": "x"}]
-    w, step = 44, 62
-    width = len(picked) * step
-    out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} 40" aria-hidden="true" focusable="false">']
-    for i, n in enumerate(picked):
-        x = i * step + 4
-        acc = n.get("type") == "llm"
-        out.append(f'<rect x="{x}" y="8" width="{w}" height="24" rx="5" fill="#fff" '
-                   f'stroke="{"#bf4520" if acc else "#4f5d75"}" stroke-width="{2 if acc else 1}"/>')
-        if i < len(picked) - 1:
-            out.append(f'<line x1="{x + w}" y1="20" x2="{x + step}" y2="20" stroke="#4f5d75"/>')
-    out.append("</svg>")
-    return "".join(out)
+def thumbnail(graph: dict, runtimes=None) -> str:
+    """Scaled-down copy of the real diagram: same boxes and edges, every label hidden."""
+    try:
+        parts = dr.render_diagrams(graph, runtimes or {})
+    except Exception:
+        parts = []
+    if not parts:
+        return ""
+    svg = parts[0]["svg"]
+    svg = re.sub(r'<g class="edge-label".*?</g>', "", svg, flags=re.S)
+    svg = re.sub(r"<text\b.*?</text>", "", svg, flags=re.S)
+    svg = re.sub(r"<title\b.*?</title>", "", svg, flags=re.S)
+    svg = svg.replace(' role="img"', ' aria-hidden="true" focusable="false"', 1)
+    svg = re.sub(r' aria-labelledby="[^"]*"', "", svg, count=1)
+    svg = re.sub(r'(<svg\b[^>]*?) style="[^"]*"', r"\1", svg, count=1)
+    return svg
 
 
-def _card(kind, title, summary, href, graph=None, missing=False, cid=None, build=None):
-    thumb = thumbnail(graph) if graph and not missing else ""
+def _card(kind, title, summary, href, graph=None, missing=False, cid=None, build=None, runtimes=None):
+    thumb = thumbnail(graph, runtimes) if graph and not missing else ""
     form = ""
     if missing and build:  # enabled only under serve_site (data-needs-server is stripped there)
         form = (f'<form method="post" action="{ESC(build)}"><button type="submit" class="chip" '
@@ -162,7 +156,7 @@ def build(vault, project, targets_yaml=None, only=None):
     """-> (index_body_html, {filename: (title, body_html)}).
 
     only = (kind, id) builds just that diagram's page (the index is always rebuilt)."""
-    want = f"{only[0]}-{only[1]}.html" if only else None
+    want = ("system.html" if only[0] == "system" else f"{only[0]}-{only[1]}.html") if only else None
     import classify_graph
     vault = Path(vault)
     idx, cfg, ty = _load(vault, project, targets_yaml)
@@ -189,7 +183,7 @@ def build(vault, project, targets_yaml=None, only=None):
                 continue
             if want is None or want == fname:
                 pages[fname] = (f"{view} — {name}", sd.render_screen_html(built, runtimes))
-            cards.append(_card("Screen", view, _view_summary(g), fname, g))
+            cards.append(_card("Screen", view, _view_summary(g), fname, g, runtimes=runtimes))
         title = Path(name).stem.replace("-", " ").title()
         shot = fp.screen_capture(vault, project, name)
         shot_html = (f'<img class="dx-shot" src="../../{ESC(shot)}" alt="Screenshot of the {ESC(title)} screen" '
@@ -203,16 +197,25 @@ def build(vault, project, targets_yaml=None, only=None):
         boxes = project_home.runtime_boxes(vault, project, targets_yaml)
     except Exception:
         boxes = []
+    sysg, sysrt, sysparts, why = None, {}, [], ""
     try:
         import system_diagram
+        built = system_diagram.build_graph(vault, project, targets_yaml)
+        sysg, sysrt = built["graph"], built["runtimes"]
         sysparts = system_diagram.render(vault, project, targets_yaml)
-    except Exception:
-        sysparts = []
+        if not sysparts:
+            why = "The code index has no screens, routes or tables to draw yet."
+    except Exception as exc:
+        why = f"The system diagram could not be built: {exc}"
     if sysparts and (want is None or want == "system.html"):
         pages["system.html"] = (f"How {project} runs", system_diagram.render_html(vault, project, targets_yaml))
-    grid.append(_card("System", f"How {project} runs",
-                      ", ".join(b["title"] for b in boxes) or "Where each part runs",
-                      "system.html" if sysparts else "../index.html", cid="system"))
+    if sysparts:
+        grid.append(_card("System", f"How {project} runs",
+                          ", ".join(b["title"] for b in boxes) or "Where each part runs",
+                          "system.html", sysg, cid="system", runtimes=sysrt))
+    else:
+        grid.append(_card("System", f"How {project} runs", why, None, missing=True, cid="system",
+                          build=f"/build/diagram/{project}/system/system"))
     nfeat = 0
     for f in fp.visible(fp.load(vault, project)):
         if f.get("status") != "confirmed":
@@ -230,7 +233,7 @@ def build(vault, project, targets_yaml=None, only=None):
             summ = "Not traced yet"
         if want is None or want == fname:
             pages[fname] = (label, body)
-        grid.append(_card("Feature", label, summ, fname, g if nodes else None))
+        grid.append(_card("Feature", label, summ, fname, g if nodes else None, runtimes=runtimes))
 
     n_screens = sum(sec.count('class="dx-card') for sec in screen_secs)
     total = n_screens + len(grid)
