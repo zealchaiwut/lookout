@@ -1982,7 +1982,7 @@ def write_diagrams(vault_dir, out_dir, config, sections, proj, targets_yaml=None
     """Write <proj>/diagrams/: the index plus every page, or with only=(kind, id) the
     index plus that one diagram page."""
     di = _diagrams_index()
-    if not di.has_content(vault_dir, proj):
+    if not di.has_content(vault_dir, proj, targets_yaml):
         return False
     dbody, dpages = di.build(vault_dir, proj, targets_yaml, only=only)
     ddir = out_dir / proj / "diagrams"
@@ -2117,14 +2117,9 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
     for proj in all_projects:
         try:
             sp = _screens_page()
-            if sp.has_content(vault_dir, proj, targets_yaml):
-                sdir = out_dir / proj / "screens"
-                sdir.mkdir(parents=True, exist_ok=True)
-                write_tab(proj, "screens", "index.html", "Screens", sp.build(vault_dir, proj, sdir, targets_yaml))
-            else:
-                write_tab(proj, "screens", "index.html", "Screens", empty(
-                    "Screens", proj, f"Add a <code>uat:</code> block to {html.escape(proj)} in targets.yaml, then run "
-                    f"<code>python3 capture.py {html.escape(proj)}</code>."))
+            sdir = out_dir / proj / "screens"
+            sdir.mkdir(parents=True, exist_ok=True)
+            write_tab(proj, "screens", "index.html", "Screens", sp.build(vault_dir, proj, sdir, targets_yaml))
         except Exception as exc:  # a broken capture must not cost the site
             print(f"render_site: screens page skipped for {proj}: {exc}", file=sys.stderr)
 

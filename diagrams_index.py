@@ -80,6 +80,8 @@ def _card(kind, title, summary, href, graph=None, missing=False, cid=None, build
 
 def _reason(s, scripts):
     """Plain-words reason a screen view has no diagram, naming the unresolved call."""
+    if not scripts:
+        return "The code index found no scripts or API calls for this page."
     names = set(scripts)
     bad = [c for c in s.get("api_calls") or []
            if Path(c.get("file", "")).name in names and not c.get("route")]
@@ -115,14 +117,32 @@ def _load(vault, project, targets_yaml):
     return idx, cfg, ty
 
 
+def _screens(idx, cfg):
+    """[(screen, {view: [scripts]})] from the code index screens map plus targets.yaml screen_views.
+
+    A screen with no resolvable API calls still gets one entry per view, so it shows as a card
+    with the reason it is not built (#215)."""
+    views_cfg = cfg.get("screen_views") or {}
+    out, seen = [], set()
+    for s in idx.get("screens") or []:
+        if not s.get("screen"):
+            continue
+        name = str(s["screen"])
+        seen.add(name)
+        vmap = sd._view_map(s, views_cfg.get(name)) or {Path(name).stem: []}
+        out.append((s, vmap))
+    for name, views in views_cfg.items():
+        if str(name) not in seen and views:
+            out.append(({"screen": str(name), "api_calls": []}, dict(views)))
+    return out
+
+
 def valid_ids(vault, project, targets_yaml=None):
     """Page filenames the index would link or build for this project (missing ones included)."""
     out = set()
     idx, cfg, _ = _load(Path(vault), project, targets_yaml)
-    for s in idx.get("screens") or []:
-        if not any(c.get("route") for c in s.get("api_calls") or []):
-            continue
-        for view in sd._view_map(s, (cfg.get("screen_views") or {}).get(str(s["screen"]))):
+    for s, vmap in _screens(idx, cfg):
+        for view in vmap:
             out.add(f"screen-{_slug(s['screen'])}-{_slug(view)}.html")
     for f in fp.visible(fp.load(Path(vault), project)):
         if f.get("status") == "confirmed":
@@ -130,9 +150,9 @@ def valid_ids(vault, project, targets_yaml=None):
     return out
 
 
-def has_content(vault, project) -> bool:
+def has_content(vault, project, targets_yaml=None) -> bool:
     return bool(fp.visible(fp.load(vault, project))) or bool(
-        (_index_screens(vault, project))) or _has_system(vault, project)
+        (_index_screens(vault, project, targets_yaml))) or _has_system(vault, project)
 
 
 def _has_system(vault, project) -> bool:
@@ -143,11 +163,11 @@ def _has_system(vault, project) -> bool:
         return False
 
 
-def _index_screens(vault, project):
+def _index_screens(vault, project, targets_yaml=None):
     import feature_catalog
     try:
-        return [s for s in (feature_catalog.latest_code_index(vault, project) or {}).get("screens") or []
-                if any(c.get("route") for c in s.get("api_calls") or [])]
+        idx, cfg, _ = _load(Path(vault), project, targets_yaml)
+        return [s for s, _v in _screens(idx, cfg)]
     except Exception:
         return []
 
@@ -167,11 +187,8 @@ def build(vault, project, targets_yaml=None, only=None):
     views_cfg = cfg.get("screen_views") or {}
     pages, screen_secs, grid = {}, [], []
 
-    for s in idx.get("screens") or []:
-        if not any(c.get("route") for c in s.get("api_calls") or []):
-            continue
+    for s, vmap in _screens(idx, cfg):
         name = str(s["screen"])
-        vmap = sd._view_map(s, views_cfg.get(name))
         cards = []
         for view, scripts in vmap.items():
             built = sd.build_screen(s, idx, repo, {view: scripts})
