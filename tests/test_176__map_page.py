@@ -68,10 +68,11 @@ def test_176__picker_has_filter_and_areas(tmp_path):
 
 def test_176__boxes_in_runtime_columns(tmp_path):
     sec = _one(tmp_path, "race-finish-estimate")
-    bands = re.findall(r'data-runtime="([^"]+)" style="left:(\d+)px', sec)
-    order = [b for b, _ in bands]
+    bands = re.findall(r'data-runtime="([^"]+)" style="left:(\d+)px;top:\d+px;width:(\d+)px', sec)
+    order = [b for b, _, _ in bands]
     assert order == ["browser", "render", "neon"]
-    x = {b: int(l) for b, l in bands}
+    x = {b: int(l) for b, l, _ in bands}
+    wd = {b: int(w) for b, _, w in bands}
     for title, rt in [("Performance", "browser"), ("GET /api/performance", "render"),
                       ("estimate_race_finish", "render"), ("riegel.py", "render"),
                       ("race_calibration.py", "render"), ("race_finish_estimator.py", "render"),
@@ -79,7 +80,7 @@ def test_176__boxes_in_runtime_columns(tmp_path):
         m = re.search(rf'data-name="{re.escape(title)}"[^>]*style="left:(\d+)px', sec)
         assert m, title
         left = int(m.group(1))
-        assert x[rt] <= left < x[rt] + mv.BAND_W, title
+        assert x[rt] <= left < x[rt] + wd[rt], title
     assert "Local Mac Mini (launchd jobs): not used by this feature" in sec
 
 
