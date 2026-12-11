@@ -17,6 +17,7 @@ import datetime
 import hashlib
 import json
 import re
+import shlex
 import subprocess
 import sys
 from html import escape
@@ -145,6 +146,7 @@ def _stale_finding(feature, s, repo):
         "detail": f'Last edited {s["last_edit"]}; the {feature} code has changed since.',
         "feature": feature, "since": s["last_edit"],
         "commits": top, "more_commits": more,
+        "oldest_sha": min(s["commits"], key=lambda c: c["date"])["sha"] if s["commits"] else "",
         "links": [{"file": s["doc"], "line": 1}],
         "verify": None,
     }
@@ -161,7 +163,7 @@ def _contradiction_finding(feature, c, repo):
         "commits": [], "more_commits": 0,
         "links": [{"file": c["doc"]["file"], "line": c["doc"]["line"]},
                   {"file": c["code"]["file"], "line": c["code"]["line"]}],
-        "verify": f'grep -n -F {json.dumps(quote)} {c["code"]["file"]}',
+        "verify": f'grep -n -F {shlex.quote(" ".join(quote.replace(chr(34), chr(39)).split()))} {c["code"]["file"]}',
     }
 
 
@@ -183,7 +185,7 @@ def parse_drift(text: str):
     return [f for f in flags if f.get("claim")]
 
 
-def _drift_finding(f):
+def _drift_finding(f, since=""):
     kind = _DRIFT_KIND.get(f["signal"].lower(), "Code contradicts doc")
     path = (f.get("evidence") or "").split()[0] if f.get("evidence") else ""
     return {
@@ -191,7 +193,7 @@ def _drift_finding(f):
         "kind": kind,
         "title": f["claim"][:100],
         "detail": f.get("fix") or f.get("evidence") or f["signal"],
-        "feature": "", "since": "", "commits": [], "more_commits": 0,
+        "feature": "drift", "since": since, "commits": [], "more_commits": 0,
         "links": [{"file": path, "line": 1}] if path and "/" in path or path.endswith(".md") else [],
         "verify": None,
     }
@@ -215,8 +217,9 @@ def build(vault, project, repo=None) -> list[dict]:
             add(_contradiction_finding(wiki.stem, c, repo))
     drift = pdir / "drift.md"
     if drift.is_file():
+        since = datetime.date.fromtimestamp(drift.stat().st_mtime).isoformat()
         for f in parse_drift(drift.read_text(encoding="utf-8", errors="replace")):
-            add(_drift_finding(f))
+            add(_drift_finding(f, since))
     return out
 
 
@@ -271,20 +274,20 @@ def load(vault, project, repo=None) -> list[dict]:
 
 # ---- export ---------------------------------------------------------------------------
 
-def _clean(text) -> str:
+def _clean(text, keep_quotes=False) -> str:
     """Prompts sit inside one code block: no double quotes, no fences, one line."""
     return " ".join(str(text).split()).replace('"', "'").replace("```", "'").rstrip()
 
 
 def finding_prompt(f: dict) -> str:
-    parts = [f'Fix: {f["title"]}.', f["detail"]]
+    parts = [_clean(f'Fix: {f["title"]}.'), _clean(f["detail"])]
     if f.get("feature"):
-        parts.append(f'Feature: {f["feature"]}.')
+        parts.append(_clean(f'Feature: {f["feature"]}.'))
     refs = ", ".join(f'{l["file"]}:{l["line"]}' for l in f.get("links", []) if l.get("file"))
     if refs:
-        parts.append(f"See {refs}.")
+        parts.append(_clean(f"See {refs}."))
     if f.get("verify"):
-        parts.append(f'Verify with: {f["verify"]}')
+        parts.append(_clean(f'Verify with: {f["verify"]}'))
     parts.append("AC: the finding no longer reproduces and a test covers it.")
     return _clean(" ".join(p for p in parts if p))
 
@@ -334,7 +337,7 @@ def _row(project, f, github):
         u = _gh(github, l["file"], l["line"])
         links.append(f'<a href="{e(u)}">Open {e(l["file"])}</a>' if u else f'<code>{e(l["file"])}</code>')
     if f["commits"] and github:
-        old = min(f["commits"], key=lambda c: c["date"])["sha"]
+        old = f.get("oldest_sha") or min(f["commits"], key=lambda c: c["date"])["sha"]
         cmp_u = f"https://github.com/{github}/compare/{old}...HEAD"
         if f["more_commits"]:
             commits += f'<li><a href="{e(cmp_u)}">Show {f["more_commits"]} more</a></li>'

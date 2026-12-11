@@ -65,7 +65,7 @@ def test_api_model_ids_and_override_of_models(env):
     cfg.write_text("llm:\n  backend: api\n  model: sonnet\n  models:\n    api:\n      sonnet: claude-sonnet-5-5\n")
     ask(cache)
     assert fakes["api"].calls[0][1] == "claude-sonnet-5-5"
-    assert llm.resolve_model_id("api", "haiku", {}) == "global/anthropic.claude-haiku-4-5-20251001-v1:0"
+    assert llm.resolve_model_id("api", "haiku", {}) == "claude-haiku-4-5"
 
 
 def test_cache_not_shared_between_backends(env, monkeypatch):
