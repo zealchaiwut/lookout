@@ -389,6 +389,8 @@ document.querySelectorAll('section.fp').forEach(function(sec){
   var root = document.querySelector("[data-mp]");
   if (!root) return;
   root.classList.add("mp-js");
+  var pk = root.querySelector("[data-mp-pick]");
+  if (pk && window.matchMedia && window.matchMedia("(max-width: 720px)").matches) pk.removeAttribute("open");
   var feats = root.querySelectorAll("[data-mp-feature]");
   if (!feats.length) return;
   var picks = root.querySelectorAll("[data-pick]");

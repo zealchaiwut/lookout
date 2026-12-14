@@ -97,13 +97,12 @@ def test_213__wrap_label_never_truncates():
         assert "…" not in "".join(lines)
 
 
-def test_213__above_nine_boxes_split_into_overview_and_detail(tmp_path):
+def test_213__many_boxes_stay_one_runtime_column_diagram(tmp_path):
     nodes = [_n(f"n{i}", "python", f"fn_{i}") for i in range(12)]
     edges = [{"from": "n0", "to": f"n{i}", "kind": "calls"} for i in range(1, 12)]
     h = _render(tmp_path, {"title": "Big", "summary": "s", "entry_points": ["n0"], "nodes": nodes, "edges": edges})
-    assert h.count('class="mp-canvas"') >= 3 and "Overview" in h
-    for canvas in h.split('class="mp-canvas"')[1:]:
-        assert canvas.split("</div></div>")[0].count('class="mp-box') <= 9
+    assert h.count('class="mp-canvas"') == 1 and "Overview" not in h
+    assert h.count('class="mp-box') == 12
     assert h.count("mp-focal") == 1
     assert gl.lint_map_html(h) == []
 

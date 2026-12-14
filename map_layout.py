@@ -24,17 +24,17 @@ Output  {"width","height","bands":[{key,x,w,h}],"cards":{id:{x,y,w,h,lines}},
 """
 import re
 
-BOX_W = 176
+BOX_W = 152
 BOX_W_MAX = 288
-BAND_PAD = 18
+BAND_PAD = 14
 BAND_HEAD = 40
 ROW_GAP = 26
-GAP_PAD = 14
-CH_STEP = 14          # one vertical channel
+GAP_PAD = 8
+CH_STEP = 9           # one vertical channel
 ATTACH_STEP = 14      # minimum spacing between attach points in one gap
 LANE_STEP = 14
 LANE_TOP = 14
-MARGIN = 16
+MARGIN = 8
 CHAR_W = 8.0
 CARD_PAD_X = 24
 LINE_H = 17
