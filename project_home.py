@@ -90,19 +90,28 @@ def runtime_chips(project: str, targets_yaml: Path | None = None) -> list[str]:
 
 
 def last_change(vault_dir: Path, project: str, targets_yaml: Path | None = None) -> tuple[str, str, str]:
-    """(date, short sha, commit url) from the latest snapshot; empty strings when unknown."""
+    """(date, short sha, commit url) of the newest commit in the latest gather; empty strings when unknown.
+
+    gitlog.txt carries a "=== head ===" line ("<sha> <commit date>") written by the gather; older
+    snapshots without it fall back to the first log line and the snapshot timestamp.
+    """
     raw = vault_dir / "projects" / project / "raw"
     snaps = sorted((d for d in raw.iterdir() if d.is_dir()), reverse=True) if raw.is_dir() else []
     slug = str(_target(project, targets_yaml).get("github") or "")
     for snap in snaps:
-        sha = ""
-        for line in _read(snap / "gitlog.txt").splitlines():
-            m = _LOG_LINE_RE.match(line)
-            if m:
-                sha = m.group(1)
-                break
-        ts = re.search(r'"timestamp"\s*:\s*"([^"]*)"', _read(snap / "manifest.json"))
-        date = ts.group(1)[:10] if ts else ""
+        text = _read(snap / "gitlog.txt")
+        sha = date = ""
+        m = re.search(r"^=== head ===\n([0-9a-f]{7,})\s+(\d{4}-\d{2}-\d{2})", text, re.M)
+        if m:
+            sha, date = m.group(1), m.group(2)
+        else:
+            for line in text.splitlines():
+                m = _LOG_LINE_RE.match(line)
+                if m:
+                    sha = m.group(1)
+                    break
+            ts = re.search(r'"timestamp"\s*:\s*"([^"]*)"', _read(snap / "manifest.json"))
+            date = ts.group(1)[:10] if ts else ""
         if sha or date:
             url = f"https://github.com/{slug}/commit/{sha[:7]}" if slug and sha else ""
             return date, sha[:7], url
@@ -538,29 +547,35 @@ def render_body(vault_dir: Path, project: str, situation_href: str | None = None
         chips.append(f'<span class="ph-chip">Last change {parts}</span>')
     origin = f"From {source}" if source.endswith(".md") else (
         "From the capability card" if source == "capability card" else f"Fallback: {source}")
-    sit = (f'<p class="ph-note"><a href="{esc(situation_href)}">Situation</a> — the latest '
-           'state of this project.</p>') if situation_href else ""
-    panels = (("How it runs", render_how_it_runs(vault_dir, project, targets_yaml)),
-              ("Main features", render_main_features(vault_dir, project, trace_page)),
-              ("Data sources", render_data_sources(vault_dir, project)),
-              ("Recent changes", render_recent_changes(vault_dir, project, targets_yaml)))
-    sections_html = "".join(h for _, h in panels if h)
-    hidden = [n for n, h in panels if not h]
-    if hidden:
-        sections_html += f'<p class="ph-hidden">Nothing to show for: {esc(", ".join(hidden))}.</p>'
+    side = (("Recent changes", render_recent_changes(vault_dir, project, targets_yaml)),
+            ("Data sources", render_data_sources(vault_dir, project)))
+    main = (("How it runs", render_how_it_runs(vault_dir, project, targets_yaml)),
+            ("Main features", render_main_features(vault_dir, project, trace_page)))
+    hidden = [n for n, h in side + main if not h]
+    hidden_html = (f'<p class="ph-hidden">Nothing to show for: {esc(", ".join(hidden))}.</p>' if hidden else "")
     return (
+        '<div class="ph-layout"><div class="ph-main">'
         '<section class="project-home">'
         f'<div class="ph-label">{esc(label)}</div>'
         f"<h1>{esc(project)}</h1>"
         f'<p class="ph-desc">{esc(text)}</p>'
         f'<div class="ph-source">{esc(origin)}</div>'
-        f'<div class="ph-chips">{"".join(chips)}</div>{sit}</section>'
+        f'<div class="ph-chips">{"".join(chips)}</div></section>'
         + render_start_here(vault_dir, project)
-        + sections_html
+        + "".join(h for _, h in main if h)
+        + '</div><aside class="ph-side" aria-label="Recent changes and data sources">'
+        + "".join(h for _, h in side if h) + hidden_html + "</aside></div>"
     )
 
 
 CSS = """\
+.ph-layout { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 28px; align-items: start; }
+.ph-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.ph-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.ph-side section { border: 1px solid var(--rule); border-radius: 12px; padding: 16px; background: var(--paper); }
+.ph-side h2 { margin: 0 0 10px; font-size: 18px; }
+.ph-side .ph-change { display: flex; gap: 8px; }
+@media (max-width: 1100px) { .ph-layout { grid-template-columns: minmax(0, 1fr); } }
 .ph-shot { width: 100%; max-width: 220px; border: 1px solid var(--rule); border-radius: 6px; display: block; }
 .project-home { display: flex; flex-direction: column; gap: 12px; }
 .project-home .ph-label { font: 500 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2, var(--ink)); }

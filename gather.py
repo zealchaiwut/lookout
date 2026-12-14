@@ -526,6 +526,10 @@ def _collect_git(local_path: Path, out_dir: Path) -> dict:
         if log_result.returncode != 0:
             err = log_result.stderr.strip() or "git log failed"
             return {"status": "absent", "error": err}
+        head_result = subprocess.run(
+            ["git", "-C", str(local_path), "log", "-1", "--no-merges", "--format=%h %cs"],
+            capture_output=True, text=True,
+        )
 
         lines = [
             "=== branch ===",
@@ -533,6 +537,9 @@ def _collect_git(local_path: Path, out_dir: Path) -> dict:
             "",
             "=== log ===",
             log_result.stdout.strip(),
+            "",
+            "=== head ===",
+            head_result.stdout.strip() if head_result.returncode == 0 else "",
             "",
             "=== status ===",
             status_result.stdout.strip(),

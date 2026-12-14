@@ -84,12 +84,13 @@ def test_206__missing_tab_oversize_and_placeholder_fail(site):
     assert f["placeholders"]
 
 
-def test_206__report_lists_counts_and_expected_browser_failures(built):
+def test_206__report_lists_counts_and_expected_browser_failures(built, monkeypatch):
+    monkeypatch.setitem(uat_crawl.EXPECTED_BROWSER, "nav_keeps_project", "Fix C")
     fake = {k: [] for k in uat_crawl.BROWSER_CHECKS}
-    fake["fragment_visible"] = ["alpha/index.html @390#x"]
+    fake["nav_keeps_project"] = ["alpha/index.html @390: x"]
     md = uat_crawl.build_report(built, uat_crawl.static_checks(built), fake, "2026-01-01")
-    assert "Counts per check" in md and "fragment_visible" in md
-    assert "expected" in md and uat_crawl.EXPECTED_BROWSER["fragment_visible"] in md
+    assert "Counts per check" in md and "nav_keeps_project" in md
+    assert "expected" in md and uat_crawl.EXPECTED_BROWSER["nav_keeps_project"] in md
     assert "skipped" in uat_crawl.build_report(built, uat_crawl.static_checks(built), None, "2026-01-01")
 
 
@@ -99,3 +100,8 @@ def test_206__browser_checks_when_playwright_installed(built):
     if res is None:
         pytest.skip("no browser binary")
     assert not res["console_errors"] and not res["no_hscroll"]
+
+
+def test_211__no_browser_check_is_expected_to_fail():
+    assert uat_crawl.EXPECTED_BROWSER == {}
+    assert {"right_gap", "resync_panel"} <= set(uat_crawl.BROWSER_CHECKS)

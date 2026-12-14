@@ -313,9 +313,9 @@ def render_trace_results(graphs: dict, query: str, extras: dict = None) -> str:
 
 def _search_form(query: str) -> str:
     return ('<form class="trace-search" role="search" action="index.html" method="get">'
-            f'<input type="search" name="q" value="{escape(query)}" data-trace-search '
-            'placeholder="Describe a symptom, e.g. duplicate activity after sync" aria-label="Symptom search">'
-            '<button type="submit">Trace</button></form>')
+            f'<label class="trace-field"><span>Symptom</span><input type="search" name="q" value="{escape(query)}" data-trace-search '
+            'placeholder="Describe a symptom, e.g. duplicate activity after sync" aria-label="Symptom search"></label>'
+            '<button class="btn" type="submit">Trace</button></form>')
 
 
 def _trace_context(project, graphs, vault):
@@ -338,19 +338,24 @@ def _feature_section(project, slug, g, vault, findings, hist, heading="h2") -> s
     out = [f'<section class="trace-feature" id="trace-{escape(slug)}">'
            f'<{heading}>{escape(g.get("title") or slug)}</{heading}>']
     try:
-        out.append(f'<figure class="trace-diagram" data-diagram="trace-{escape(slug)}">'
-                   f'{render_trace_svg(g, "", ctx)}</figure>' + render_trace_panel(g, "", ctx, extra))
+        svg = render_trace_svg(g, "", ctx)
+        out.append('<div class="trace-layout"><section class="trace-diagram-panel" aria-label="Trace diagram">'
+                   f'<p class="trace-meta"><span>{len(g["nodes"])} nodes</span>'
+                   '<span class="trace-hint">Scroll sideways for the whole diagram; click a box to open it.</span>'
+                   f'<a href="#trace-text-{escape(slug)}">Text list</a></p>'
+                   f'<figure class="trace-diagram" data-diagram="trace-{escape(slug)}" tabindex="0">{svg}</figure>'
+                   '</section>' + render_trace_panel(g, "", ctx, extra) + '</div>')
     except Exception as exc:  # the text list below still renders
         print(f"trace_view: diagram skipped for {slug}: {exc}", file=sys.stderr)
-    out.append(f'<p><a class="trace-text-link" href="#trace-text-{escape(slug)}">Open as text list</a></p>'
-               f'<div class="trace-text" id="trace-text-{escape(slug)}">')
+    out.append(f'<details class="trace-text" id="trace-text-{escape(slug)}">'
+               '<summary>Open as text list</summary>')
     for s in start_nodes(g):
         out.append(f'<h3>From {escape(nodes[s]["title"])} {_badge(nodes[s])}</h3><ol class="trace-paths">')
         for path in trace_back(g, s):
             out.append("<li>" + " -> ".join(
                 f'{escape(nodes[i]["title"])} {_badge(nodes[i])}' for i in path) + "</li>")
         out.append("</ol>")
-    out.append("</div></section>")
+    out.append("</details></section>")
     return "\n".join(out).replace(" -> ", " → ")
 
 
@@ -362,34 +367,24 @@ def render_trace_empty(project: str) -> str:
 
 
 def render_trace_html(project: str, graphs: dict, vault=None, query: str = "") -> str:
-    """The per-project Trace index (#202): search, the index list, and a link to each feature's page.
-    Each feature's diagram lives on its own page, <project>/trace/<feature-id>.html."""
+    """The per-project Trace index (#210): the symptom field first, matching feature chips, and the
+    five most traced features. Each feature's diagram lives on <project>/trace/<feature-id>.html."""
     extras = search_extras(vault, project, graphs) if vault is not None else {}
     entries = build_index(graphs, extras)
-    out = [f'<section class="trace-view"><h1>Trace — {escape(project)}</h1>',
-           '<p class="legend">Search a symptom (feature, node, symbol, file or table words). '
-           'Each trace walks back from an endpoint to its sources.</p>',
+    top = "".join(f'<li><a href="{escape(s)}.html">{escape(graphs[s].get("title") or s)}</a>'
+                  f' <span class="trace-count">{len(graphs[s]["nodes"])} nodes</span></li>'
+                  for s in most_traced(graphs))
+    out = [f'<section class="trace-view trace-index-page"><h1>Trace</h1>',
+           '<p class="legend">Start from what you saw on screen; follow it back to the code and the data.</p>',
            _search_form(query), render_trace_results(graphs, query, extras),
-           '<ul class="trace-index">']
-    anchors = _table_anchors(t for g in graphs.values() for n in g["nodes"]
-                             for t in (n.get("reads") or []) + (n.get("writes") or []))
-    tables = {}
-    for slug, g in graphs.items():
-        for n in g["nodes"]:
-            for t in (n.get("reads") or []) + (n.get("writes") or []):
-                tables.setdefault(t, set()).add(slug)
+           f'<section class="trace-top5"><h2>Most traced features</h2><ol class="trace-top">{top}</ol></section>',
+           '<section class="trace-features"><h2>All features</h2><ul class="trace-index">']
     for e in entries:
-        if e["kind"] == "node":
+        if e["kind"] != "feature":
             continue
-        href = f"{e['feature']}.html" if e["kind"] == "feature" else \
-            f"{sorted(tables.get(e['label']) or [''])[0]}.html#" + anchors.get(e["label"], "table-" + anchor_slug(e["label"]))
         out.append(f'<li data-index="{escape(" ".join(tokens(e["label"] + " " + " ".join(t for _, t in e["fields"]))))}" '
-                   f'data-kind="{e["kind"]}"><span class="tag">{e["kind"].upper()}</span> '
-                   f'<a href="{escape(href)}">{escape(e["label"])}</a></li>')
-    out.append("</ul>")
-    out.append('<section class="trace-features"><h2>Features</h2><ul>' + "".join(
-        f'<li><a href="{escape(s)}.html">{escape(g.get("title") or s)}</a></li>'
-        for s, g in sorted(graphs.items())) + "</ul></section>")
+                   f'data-kind="feature"><a href="{escape(e["feature"])}.html">{escape(e["label"])}</a></li>')
+    out.append("</ul></section>")
     out.append("</section>")
     return "\n".join(out)
 
@@ -490,6 +485,7 @@ def build_trace_graph(g: dict, symptom: str = "") -> dict:
         for w in ws:
             edges.append({"from": w, "to": f"tbl:{t}", "label": "writes"})
     return {"title": f"{g.get('title') or g.get('slug') or 'Trace'} — trace",
+            "natural_size": True,
             "entry_points": screens or entries, "zone_order": [k for k, _ in STAGES], "nodes": outn, "edges": edges}
 
 

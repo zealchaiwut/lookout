@@ -119,8 +119,7 @@ def test_116__page_renders_with_disabled_review_buttons(vault, tmp_path):
     rs.generate_site(vault, out)
     page = (out / "t" / "features" / "index.html").read_text()
     assert "2 features" not in page and "3 features · 2 areas" in page
-    assert "Your docs" in page and "Code signals" in page
-    assert "LLM names and groups" in page and "You confirm" in page
+    assert "Found by:" in page and 'class="strip"' not in page  # #207: one muted line, no counter boxes
     assert 'class="detail"' in page and "Checkout" in page
     assert "Review queue" in page
     forms = page.count('class="rv"')

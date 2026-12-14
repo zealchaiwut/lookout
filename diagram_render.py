@@ -39,18 +39,18 @@ REPO_ROOT = Path(__file__).parent
 MAX_NODES = 9
 MAX_LABEL = 14
 CORNER_R = 8
-NODE_W = 190
-NODE_MIN_H = 44
+NODE_W = 220
+NODE_MIN_H = 48
 ZONE_PAD = 14
 ZONE_HEAD = 30
 ROW_GAP = 36
 GAP_PAD = 28
-SLOT_W = 112          # one channel slot; wide enough for a 14-char label mask
+SLOT_W = 132          # one channel slot; wide enough for a 14-char label mask
 LANE_STEP = 22
 LANE_TOP = 20
-LABEL_H = 16
+LABEL_H = 20
 LABEL_GAP = 4         # minimum clearance between a label mask and any box/mask
-CHAR_W = 6.6
+CHAR_W = 7.9
 MARGIN = 20
 
 
@@ -417,8 +417,10 @@ def render_svg(graph: dict, runtimes=None, title=None) -> str:
     uid = hashlib.sha1(title.encode()).hexdigest()[:8]
     tid, mid = f"dg-t-{uid}", f"dg-a-{uid}"
     o = [f'<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="{tid}"'
-         f' viewBox="0 0 {width} {total_h}" width="100%"'
-         f' style="max-width:{width}px;height:auto;display:block;margin:.8rem 0;">',
+         f' viewBox="0 0 {width} {total_h}"'
+         + (f' width="{width}" height="{total_h}" style="max-width:none;display:block;margin:.8rem 0;">'
+            if graph.get("natural_size") else
+            f' width="100%" style="max-width:{width}px;height:auto;display:block;margin:.8rem 0;">'),
          f'<title id="{tid}">{escape(title)}</title>',
          f'<defs><marker id="{mid}" markerWidth="10" markerHeight="7" refX="10" refY="3.5"'
          f' orient="auto" markerUnits="userSpaceOnUse">'
@@ -432,7 +434,7 @@ def render_svg(graph: dict, runtimes=None, title=None) -> str:
                  f' height="{col_bottom[c] - zone_top}" rx="6" stroke-dasharray="6 4"'
                  f' style="fill:none;stroke:var(--border);stroke-width:1;"/>'
                  f'<text x="{zx + 10}" y="{zone_top + 18}"'
-                 f' style="fill:var(--text-muted);font:11px var(--mono, monospace);">'
+                 f' style="fill:var(--text-muted);font:13px var(--mono, monospace);">'
                  f'{escape(_trim(label, 28))}</text></g>')
 
     for inf, pts in zip(info, routes):
@@ -452,10 +454,10 @@ def render_svg(graph: dict, runtimes=None, title=None) -> str:
         title_y, badge = (bx[1] + bx[3]) // 2 + 4, ""
         if n.get("badge"):  # runtime label under the title
             mid_y = (bx[1] + bx[3]) // 2
-            title_y = mid_y - 2
-            badge = (f'<text class="badge" x="{bx[0] + NODE_W // 2}" y="{mid_y + 13}" text-anchor="middle"'
-                     f' style="fill:var(--text-muted);font:10px var(--mono, monospace);">'
-                     f'{escape(_trim(n["badge"], 30))}</text>')
+            title_y = mid_y - 3
+            badge = (f'<text class="badge" x="{bx[0] + NODE_W // 2}" y="{mid_y + 16}" text-anchor="middle"'
+                     f' style="fill:var(--text-muted);font:13px var(--mono, monospace);">'
+                     f'{escape(_trim(n["badge"], 26))}</text>')
         href = n.get("href")
         extra = f' data-panel="{escape(n["panel"], quote=True)}"' if n.get("panel") else ""
         o.append((f'<a class="node-link" href="{escape(href, quote=True)}">' if href else "") +
@@ -464,7 +466,7 @@ def render_svg(graph: dict, runtimes=None, title=None) -> str:
                  f'<rect x="{bx[0]}" y="{bx[1]}" width="{NODE_W}" height="{bx[3] - bx[1]}" rx="3"'
                  f' style="fill:var(--surface);stroke:{stroke};stroke-width:{sw};"/>'
                  f'<text x="{bx[0] + NODE_W // 2}" y="{title_y}" text-anchor="middle"'
-                 f' style="fill:var(--text);font:12px var(--mono, monospace);">'
+                 f' style="fill:var(--text);font:13px var(--mono, monospace);">'
                  f'{escape(label)}</text>{badge}</g>' + ("</a>" if href else ""))
 
     for ei, (r, text) in label_of.items():
@@ -472,7 +474,7 @@ def render_svg(graph: dict, runtimes=None, title=None) -> str:
                  f'<rect x="{r[0]}" y="{r[1]}" width="{r[2] - r[0]}" height="{r[3] - r[1]}"'
                  f' style="fill:var(--bg);stroke:none;"/>'
                  f'<text x="{(r[0] + r[2]) / 2:g}" y="{(r[1] + r[3]) // 2 + 4}" text-anchor="middle"'
-                 f' style="fill:var(--text-muted);font:11px var(--mono, monospace);">'
+                 f' style="fill:var(--text-muted);font:13px var(--mono, monospace);">'
                  f'{escape(text)}</text></g>')
     o.append("</svg>")
     return "\n".join(o)

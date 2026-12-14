@@ -209,6 +209,25 @@ def _wiki(ctx):
     return (DONE if DONE in (a, b) else SKIPPED), f"{na}; {nb}"
 
 
+def write_wiki(project, feature_id, vault, targets_yaml=None):
+    """Run only the wiki stages (sections, then narrative when an LLM is on) for one feature."""
+    import derive
+    import llm
+    import wiki_narrative
+    import wiki_sections
+    vault = Path(vault)
+    if not (vault / "projects" / project / "features" / f"{feature_id}.json").is_file():
+        return False, "no feature graph yet: run Resync"
+    ty = Path(targets_yaml) if targets_yaml else derive.TARGETS_YAML
+    repo = derive._target_local_path(project, ty)
+    if repo is None or not Path(repo).is_dir():
+        return False, "no local checkout"
+    wiki_sections.generate(project, feature_id, vault, repo)
+    if llm.enabled():
+        wiki_narrative.generate(project, feature_id, vault, repo)
+    return True, "written"
+
+
 def _build(ctx):
     import render_site
     n = render_site.generate_site(ctx["vault"], ctx["out_dir"], ctx.get("targets_yaml"))

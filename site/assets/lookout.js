@@ -33,15 +33,65 @@
     });
   });
 
-  // Resync: the top-bar link opens the panel in place; without JS it is a plain link to resync.html.
-  doc.querySelectorAll("[data-resync-toggle]").forEach(function (a) {
+  // Resync: the top-bar link opens the panel in place (dimmed backdrop, title and close button at the
+  // top, focus kept inside, Escape closes); without JS it is a plain link to resync.html.
+  (function () {
     var panel = doc.getElementById("resync-panel");
-    if (!panel) return;
-    a.addEventListener("click", function (e) {
-      e.preventDefault();
-      panel.classList.toggle("open");
+    var toggles = doc.querySelectorAll("[data-resync-toggle]");
+    if (!panel || !toggles.length) return;
+    var backdrop = doc.querySelector(".resync-backdrop");
+    var opener = null;
+    var FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
+    function isOpen() { return panel.classList.contains("open"); }
+    function setOpen(on) {
+      panel.classList.toggle("open", on);
+      if (backdrop) backdrop.classList.toggle("open", on);
+      toggles.forEach(function (t) { t.setAttribute("aria-expanded", String(on)); });
+      if (on) {
+        opener = doc.activeElement;
+        var close = panel.querySelector(".resync-close");
+        if (close) close.focus();
+      } else if (opener && opener.focus) {
+        opener.focus();
+      }
+    }
+    toggles.forEach(function (a) {
+      a.addEventListener("click", function (e) { e.preventDefault(); setOpen(!isOpen()); });
     });
-  });
+    doc.querySelectorAll("[data-resync-close]").forEach(function (b) {
+      b.addEventListener("click", function () { if (isOpen()) setOpen(false); });
+    });
+    doc.addEventListener("keydown", function (e) {
+      if (!isOpen()) return;
+      if (e.key === "Escape") { e.preventDefault(); setOpen(false); return; }
+      if (e.key !== "Tab") return;
+      var items = Array.prototype.filter.call(panel.querySelectorAll(FOCUSABLE),
+        function (el) { return el.offsetParent !== null; });
+      if (!items.length) return;
+      var first = items[0], last = items[items.length - 1];
+      if (!panel.contains(doc.activeElement)) { e.preventDefault(); first.focus(); }
+      else if (e.shiftKey && doc.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && doc.activeElement === last) { e.preventDefault(); first.focus(); }
+    });
+  })();
+
+  // Phone layout: the Features button opens the sidebar as a drawer (inline when JS is off).
+  (function () {
+    var btn = doc.querySelector("[data-sidebar-toggle]");
+    var side = doc.querySelector("aside.sidebar");
+    if (!btn || !side) return;
+    var back = doc.querySelector(".drawer-backdrop");
+    doc.documentElement.classList.add("js-drawer");
+    function set(on) {
+      side.classList.toggle("open", on);
+      if (back) back.classList.toggle("open", on);
+      btn.setAttribute("aria-expanded", String(on));
+    }
+    btn.addEventListener("click", function () { set(!side.classList.contains("open")); });
+    if (back) back.addEventListener("click", function () { set(false); });
+    doc.addEventListener("keydown", function (e) { if (e.key === "Escape") set(false); });
+    side.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("a")) set(false); });
+  })();
 
   // Highlight: mark the element targeted by the URL hash.
   function highlight() {
@@ -136,7 +186,6 @@
     var best = doc.querySelector("[data-trace-results][data-best]");
     var m = /[?&]q=([^&]*)/.exec(location.search);
     if (m && !box.value) { try { box.value = decodeURIComponent(m[1].replace(/\+/g, " ")); } catch (e) {} }
-    if (best && !location.hash) location.hash = "trace-" + best.getAttribute("data-best");
     box.addEventListener("input", function () {
       var qs = box.value.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
       items.forEach(function (li) {
@@ -146,6 +195,13 @@
     });
   });
 
+  // Trace text list is a closed <details>; a link to it opens it.
+  function openTextList() {
+    var t = location.hash.length > 1 && doc.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (t && t.tagName === "DETAILS") t.open = true;
+  }
+  window.addEventListener("hashchange", openTextList);
+  openTextList();
   window.addEventListener("hashchange", highlight);
   highlight();
   // Feature sidebar: By area / By screen / By code. Without JS all three lists are
@@ -257,7 +313,14 @@ document.querySelectorAll('section.fp').forEach(function(sec){
   show(a.parentNode.dataset.id);});});
  sec.querySelectorAll('.next-area').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();
   area(a.dataset.next);});});
+ function hash(){var h=decodeURIComponent(location.hash.slice(1)),pre='d-'+sec.dataset.project+'-',id=null;
+  if(h.indexOf('area-')===0){var ar=sec.querySelector('.fp-area[id="'+h+'"]');if(ar)area(ar.dataset.area);return;}
+  if(h.indexOf(pre)===0)id=h.slice(pre.length);else if(h.indexOf('d-')===0)id=h.slice(2);
+  if(!id)return;var row=sec.querySelector('.fp-row[data-id="'+id+'"]');if(!row)return;
+  var ar2=row.closest('.fp-area');if(ar2&&!ar2.classList.contains('cur'))sec.querySelectorAll('.fp-area').forEach(function(x){x.classList.toggle('cur',x===ar2)});
+  row.hidden=false;show(id);var d=sec.querySelector('.detail[data-id="'+id+'"]');if(d&&d.scrollIntoView)d.scrollIntoView();}
  apply();var f=sec.querySelector('.fp-area.cur .fp-row:not([hidden])');if(f)show(f.dataset.id);
+ hash();window.addEventListener('hashchange',hash);
 });})();
 
 /* Features review (#171): fetch actions in place, undo toast, keyboard shortcuts. */
@@ -512,7 +575,7 @@ document.querySelectorAll('section.fp').forEach(function(sec){
       // Post into a hidden frame: the JSON reply updates the row, the page never reloads.
       var fr = page.querySelector("iframe[name=finding-sink]");
       if (!fr) {
-        fr = doc.createElement("iframe"); fr.name = "finding-sink"; fr.hidden = true;
+        fr = document.createElement("iframe"); fr.name = "finding-sink"; fr.hidden = true;
         fr.title = "Saving"; page.appendChild(fr);
       }
       f.target = "finding-sink";
@@ -581,6 +644,7 @@ document.querySelectorAll('section.fp').forEach(function(sec){
         poll();
       });
     });
+    if (location.protocol === "file:") return; // opened from disk: there is no server to ask
     send("/resync/status", { headers: { Accept: "application/json" } }).then(function (r) { return r.json(); })
       .then(function (st) { if (st.running) { timer = setInterval(poll, 1000); paint(st); } }).catch(function () {});
   });
@@ -619,5 +683,24 @@ document.querySelectorAll("[data-capture]").forEach(function (a) {
   a.addEventListener("click", function () {
     var box = document.querySelector("#resync-panel [data-resync-capture]");
     if (box) box.checked = true;
+  });
+});
+
+/* #208: "Write it" in the wiki sidebar posts to the local server (wiki stages for one feature), then reloads. */
+document.querySelectorAll("button[data-write-wiki]").forEach(function (b) {
+  b.addEventListener("click", function (ev) {
+    var f = b.form;
+    if (!f || !window.fetch) return;
+    ev.preventDefault();
+    b.disabled = true; b.textContent = "Writing…";
+    fetch(f.getAttribute("action"), { method: "POST", headers: { "Accept": "application/json" } })
+      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+      .then(function (x) {
+        if (x.ok && x.d.ok) { location.href = x.d.id + ".html"; return; }
+        b.disabled = false; b.textContent = "Write it";
+        var li = b.closest("li"), m = li.querySelector(".ft-reason");
+        if (m) m.textContent = "Could not write: " + ((x.d && x.d.note) || "see the server log");
+      })
+      .catch(function () { b.disabled = false; b.textContent = "Write it"; });
   });
 });
