@@ -366,7 +366,7 @@ def test_ac14_dark_palette_overrides_under_prefers_color_scheme():
 def test_ac15_narrow_viewport_collapses_the_sidebar():
     assert "@media (max-width: 720px)" in site_mod.CSS
     narrow = site_mod.CSS.split("@media (max-width: 720px)")[1]
-    assert ".layout { display: block; }" in narrow
+    assert ".layout { display: flex; flex-direction: column;" in narrow
 
 
 def test_ac15_pages_declare_a_responsive_viewport(built):

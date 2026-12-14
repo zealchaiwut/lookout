@@ -1193,12 +1193,16 @@ body {
 .tree details details { margin-left: .5rem; }
 .count { color: var(--text-muted); font-weight: 400; }
 .content { flex: 1 1 auto; min-width: 0; padding: 2rem 2.5rem 6rem; }
-.inner > *:not(.table-wrap) { max-width: 72ch; }
+.inner > :not(.table-wrap, .fp, .wiki-layout, .sc-grid, .sc-bar, .sc-box, .dx-grid, .dx-section, .dx-chips,
+  .project-home, [class^="ph-"], .map-view, .trace-view, .trace-feature, .findings-page) { max-width: 72ch; }
 .crumb {
   font-family: var(--mono); font-size: 12.5px; color: var(--text-muted);
   margin-bottom: .35rem;
 }
-h1 { font-size: 1.6rem; margin: 0 0 1.25rem; line-height: 1.25; }
+h1, .page-title {
+  font-family: var(--font-title); font-weight: 400; font-size: 44px; line-height: 1.1;
+  color: var(--ink); margin: 0 0 .75rem;
+}
 h2 {
   font-size: 1.12rem; margin: 2rem 0 .6rem; padding-bottom: .3rem;
   border-bottom: 1px solid var(--rule);
@@ -1209,7 +1213,7 @@ a { color: var(--accent); }
 ul, ol { margin: .6rem 0; padding-left: 1.4rem; }
 li { margin: .18rem 0; }
 code {
-  font-family: var(--mono); font-size: .875em;
+  font-family: var(--mono); font-size: 13px;
   background: var(--code-bg); padding: .1em .32em; border-radius: 3px;
 }
 pre {
@@ -1284,12 +1288,14 @@ td code, th code { white-space: pre-wrap; word-break: break-word; }
 .fleet-facts dd { margin: 0; font-variant-numeric: tabular-nums; }
 .fleet-vault { margin-top: 1.5rem; font-size: 13px; }
 @media (max-width: 720px) {
-  .layout { display: block; }
+  /* Phone: content first, the feature tree after it. Pure CSS, so it also holds with JS off. */
+  .layout { display: flex; flex-direction: column; align-items: stretch; }
+  .content { order: -1; padding: 1rem 1rem 2rem; }
   .sidebar {
     width: auto; flex: none; height: auto; position: static;
-    border-right: none; border-bottom: 1px solid var(--rule);
+    border-right: none; border-top: 1px solid var(--rule); padding: 1rem 1rem 2rem;
   }
-  .content { padding: 1.25rem 1rem 4rem; }
+  h1, .page-title { font-size: 36px; }
 }
 """
 
@@ -1500,9 +1506,12 @@ def render_shell_header(page_type: str, prefix: str, config: dict, stamp: dict |
 
 def render_shell_footer(stamp: dict) -> str:
     esc = html.escape
-    parts = [stamp.get("branch") or "—", stamp.get("sha") or "—", stamp.get("date") or "—"]
+    # Only fields that have a value: an empty sha is hidden, never replaced by a made-up one.
+    parts = [stamp.get(k) for k in ("branch", "sha", "date") if stamp.get(k)]
+    if not parts:
+        return '<footer class="shell-footer"></footer>'
     return ('<footer class="shell-footer"><span class="version-stamp" title="branch · sha · snapshot date">'
-            f'{esc(parts[0])} · {esc(parts[1])} · {esc(parts[2])}</span></footer>')
+            f'{" · ".join(esc(p) for p in parts)}</span></footer>')
 
 
 def _shell(page_type, prefix, config, vault_dir, project, sections):
@@ -1512,7 +1521,7 @@ def _shell(page_type, prefix, config, vault_dir, project, sections):
 
 
 def render_resync_page_body(project: str | None, n_projects: int = 1) -> str:
-    return ('<h1>Resync</h1><p>Re-reads the code and the running app, then rebuilds these pages.</p>'
+    return ('<h1 class="page-title rs-page-title">Resync</h1><p>Re-reads the code and the running app, then rebuilds these pages.</p>'
             f'<div class="resync-page">{_resync_forms(project, n_projects)}</div>'
             '<p class="resync-hint">These buttons work when the site is served with '
             '<code>serve_site.py</code> (localhost only); on a static copy they stay disabled.</p>')
@@ -1558,7 +1567,7 @@ html, body { max-width: 100%; overflow-x: hidden; }
   list-style: none; background: var(--paper-2); border: 1px solid var(--rule);
   border-radius: var(--radius);
 }
-.shell-projects li a { display: block; padding: 8px 10px; color: var(--ink); text-decoration: none; border-radius: 6px; white-space: nowrap; }
+.shell-projects li a { display: flex; align-items: center; min-height: 44px; padding: 0 10px; color: var(--ink); text-decoration: none; border-radius: 6px; white-space: nowrap; }
 .shell-projects li a:hover, .shell-projects li a[aria-current] { background: var(--accent-tint); }
 .shell-nav { display: flex; flex-wrap: wrap; gap: 4px; flex: 1 1 520px; }
 .shell-nav a {
@@ -1587,6 +1596,7 @@ html, body { max-width: 100%; overflow-x: hidden; }
   color: var(--ink); font-size: 15px; font-weight: 500; text-decoration: none;
 }
 .shell-footer { display: flex; justify-content: flex-end; padding: 12px 16px; border-top: 1px solid var(--rule); }
+.shell-footer:empty { display: none; }
 .version-stamp { font-family: var(--font-label); font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 @media (min-width: 1100px) {
   .shell { flex-wrap: nowrap; gap: 10px 12px; }
@@ -1598,9 +1608,22 @@ html, body { max-width: 100%; overflow-x: hidden; }
   .shell-resync { flex: none; }
 }
 @media (max-width: 720px) {
-  .shell { padding: 10px 12px; }
-  .shell-nav { flex-basis: 100%; }
-  .shell-tools { flex-basis: 100%; }
+  /* Row 1: brand, project, Resync. Row 2: sections on one scrolling row. Row 3: search. */
+  .shell { padding: 8px 12px; gap: 6px 10px; }
+  .shell-brand { order: 1; font-size: 22px; }
+  .shell-projects { order: 2; }
+  .shell-projects summary { padding: 0 10px; gap: 8px; font-size: 15px; }
+  .shell-resync { padding: 0 10px; gap: 6px; font-size: 14px; }
+  .shell-tools { display: contents; }
+  .shell-resync { order: 3; margin-left: auto; }
+  .shell-nav {
+    order: 4; flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; gap: 2px;
+    scrollbar-width: none; margin: 0 -12px; padding: 0 12px;
+  }
+  .shell-nav::-webkit-scrollbar { display: none; }
+  .shell-nav a { flex: none; white-space: nowrap; }
+  .shell-search { order: 5; flex: 1 1 100%; }
+  .shell-search input { font-size: 16px; text-overflow: ellipsis; }
 }
 """
 
@@ -1771,7 +1794,12 @@ FEATURE_TREE_CSS = """\
 .feature-tree .ft-tabs button[aria-selected="true"] { background: var(--paper); font-weight: 600; }
 .feature-tree.ft-js .ft-variant > summary { display: none; }
 .feature-tree .ft-heading { font: 500 12px var(--mono); text-transform: uppercase; letter-spacing: .06em; margin: 0 0 8px 4px; }
-.feature-tree .ft-pending { margin-top: 20px; padding: 12px; border: 1px dashed var(--accent); border-radius: 8px; font-size: 13px; line-height: 1.45; }
+.feature-tree .ft-pending { margin-top: 20px; padding: 12px; border: 1px solid var(--rule-solid); border-radius: 8px; background: var(--paper-2); font-size: 13px; line-height: 1.45; }
+.feature-tree .ft-pending a { display: inline-flex; align-items: center; min-height: 44px; }
+@media (max-width: 720px) {
+  .feature-tree .ft-tabs button, .tree summary { min-height: 44px; }
+  .tree a { display: flex; align-items: center; min-height: 44px; }
+}
 .feature-tree .ft-empty, .feature-tree .ft-none { font-size: 13px; line-height: 1.45; }
 .ft-dot { width: .6rem; height: .6rem; border-radius: 50%; background: var(--accent); flex: none; }
 .ft-dot.candidate { background: transparent; border: 1.5px solid var(--accent); }
@@ -1780,7 +1808,9 @@ FEATURE_TREE_CSS = """\
 
 
 def _page(title: str, crumb: str, body: str, sidebar: str, css_href: str, home_href: str,
-          header: str = "", footer: str = "") -> str:
+          header: str = "", footer: str = "", show_crumb: bool = False) -> str:
+    aside = f'<aside class="sidebar">\n{sidebar}\n</aside>\n' if sidebar.strip() else ""
+    crumb_html = f'<div class="crumb">{html.escape(crumb)}</div>\n' if show_crumb else ""
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -1797,13 +1827,8 @@ def _page(title: str, crumb: str, body: str, sidebar: str, css_href: str, home_h
 <body>
 {header}
 <div class="layout">
-<aside class="sidebar">
-<a class="brand" href="{html.escape(home_href)}">lookout</a>
-{sidebar}
-</aside>
-<main class="content"><div class="inner">
-<div class="crumb">{html.escape(crumb)}</div>
-{body}
+{aside}<main class="content"><div class="inner">
+{crumb_html}{body}
 </div></main>
 </div>
 {footer}
@@ -2062,6 +2087,7 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
             title, crumb,
             body if wp.is_wiki_note(note) else f"<h1>{html.escape(note.title)}</h1>\n{badge}\n{extra}{body}",
             sidebar, css_href, home_href, header, footer,
+            show_crumb=not wp.is_wiki_note(note),
         )
         dest = out_dir / note.out_rel
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -2146,7 +2172,8 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
                 for slug in sorted(graphs):
                     write_tab(proj, "trace", f"{slug}.html", f"Trace — {graphs[slug].get('title') or slug}",
                               tv.render_trace_feature(proj, slug, graphs, vault_dir))
-                notes_html = tv.render_findings_html(proj, tv.collect_findings(vault_dir, proj, graphs))
+                notes_html = tv.render_findings_html(proj, tv.collect_findings(vault_dir, proj, graphs)) \
+                    .replace("<h1>", "<h2>").replace("</h1>", "</h2>")  # one h1 per page
             else:
                 write_tab(proj, "map", "index.html", "Map", mv.render_map_empty(proj))
                 write_tab(proj, "trace", "index.html", "Trace", tv.render_trace_empty(proj))

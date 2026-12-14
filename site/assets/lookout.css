@@ -73,7 +73,9 @@
 .type-eyebrow { text-transform: uppercase; letter-spacing: .08em; font-size: 11.5px; }
 
 /* ---- shared components (ui-v2) ---- */
-.page-title { font-family: var(--font-title); font-weight: 400; font-size: 40px; line-height: 1.1; color: var(--ink); margin: 0 0 .5rem; }
+.page-title { font-family: var(--font-title); font-weight: 400; font-size: 44px; line-height: 1.1; color: var(--ink); margin: 0 0 .5rem; }
+.page-title.rs-page-title { font-size: 36px; }
+@media (max-width: 720px) { .page-title { font-size: 36px; } .mp-head h1, .mp-head h2 { font-size: 36px; } }
 .card { background: var(--paper-2); border: 1px solid var(--rule-solid); border-radius: var(--radius); padding: 16px 18px; }
 .panel { background: var(--paper-2); border: 1px solid var(--rule-solid); border-radius: 12px; padding: 20px; }
 .chip, .filter-chip {
@@ -121,7 +123,7 @@ button.chip, button.filter-chip, .btn, select, input { font-family: inherit; }
 .mp-picker a[aria-current="true"] { background: var(--ink); color: var(--on-ink); font-weight: 500; }
 .mp-main { flex: 999 1 700px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
 .mp-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
-.mp-head h2 { margin: 4px 0 0; font: 400 40px/1.1 var(--font-title); }
+.mp-head h1, .mp-head h2 { margin: 4px 0 0; padding: 0; border: 0; font: 400 44px/1.1 var(--font-title); }
 .mp-feature { display: flex; flex-direction: column; gap: 16px; margin-bottom: 24px; }
 .mp-switch { display: none; gap: 4px; background: var(--rule-soft); border-radius: 8px; padding: 3px; }
 .mp-js .mp-switch { display: flex; }
@@ -283,3 +285,42 @@ a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visibl
     display: inline-block; padding: 12px 0; margin: -12px 0;
   }
 }
+
+/* ux:findings */
+/* /ux:findings */
+
+/* --- */
+/* ux:trace */
+/* /ux:trace */
+
+/* --- */
+/* ux:features */
+/* /ux:features */
+
+/* --- */
+/* ux:screens */
+/* /ux:screens */
+
+/* --- */
+/* ux:wiki */
+/* /ux:wiki */
+
+/* --- */
+/* ux:map */
+/* /ux:map */
+
+/* --- */
+/* ux:overview */
+/* /ux:overview */
+
+/* --- */
+/* ux:diagrams */
+/* /ux:diagrams */
+
+/* --- */
+/* ux:resync */
+/* /ux:resync */
+
+/* --- */
+/* ux:write */
+/* /ux:write */

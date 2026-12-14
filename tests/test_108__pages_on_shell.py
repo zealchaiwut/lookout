@@ -45,7 +45,7 @@ def _pages(out):
 def test_108__page_type_uses_shell(built, kind):
     h = _pages(built)[kind].read_text()
     assert 'assets/lookout.css' in h
-    assert '<nav' in h and 'class="layout"' in h and 'class="sidebar"' in h
+    assert 'class="layout"' in h and (kind == "index" or ('<nav' in h and 'class="sidebar"' in h))
     assert h.count("<h1") == 1
     assert 'assets/lookout.js' in h and h.count("<script") == 1
 

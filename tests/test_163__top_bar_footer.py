@@ -112,7 +112,7 @@ def test_163__narrow_viewport_wraps(built):
     css = (built / "style.css").read_text()
     assert re.search(r"\.shell \{[^}]*flex-wrap: wrap", css)
     assert re.search(r"\.shell-nav \{[^}]*flex-wrap: wrap", css)
-    assert re.search(r"@media \(max-width: 720px\)[^@]*\.shell-tools \{ flex-basis: 100%", css)
+    assert re.search(r"@media \(max-width: 720px\)[^@]*\.shell-nav \{[^}]*overflow-x: auto", css)
 
 
 def test_163__serve_site_has_no_toolbar():
