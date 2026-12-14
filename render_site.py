@@ -1130,7 +1130,7 @@ def render_sidebar(tree: dict, current, from_note) -> str:
 # ---------------------------------------------------------------------------
 
 FONTS_URL = (
-    "https://fonts.googleapis.com/css2?family=Geist+Mono&family=Geist:wght@400;600"
+    "https://fonts.googleapis.com/css2?family=Geist+Mono&family=Geist:wght@400;500;600;700"
     "&family=Instrument+Serif&display=swap"
 )
 TOKENS_SRC = REPO_ROOT / "site" / "assets" / "lookout.css"

@@ -676,3 +676,16 @@ document.querySelectorAll("[data-capture]").forEach(function (a) {
     if (box) box.checked = true;
   });
 });
+
+/* Filter chips and view switches expose their state: aria-pressed mirrors the active class. */
+(function () {
+  var SEL = "[data-dx-filter], [data-filter-status], [data-filter-kind], a.chip[data-filter], [data-sc-filter], [data-sc-vp]";
+  var els = document.querySelectorAll(SEL);
+  function sync(el) {
+    el.setAttribute("aria-pressed", (el.classList.contains("on") || el.classList.contains("filter-chip--active")) ? "true" : "false");
+  }
+  els.forEach(function (el) {
+    sync(el);
+    new MutationObserver(function () { sync(el); }).observe(el, { attributes: true, attributeFilter: ["class"] });
+  });
+})();
