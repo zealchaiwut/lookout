@@ -305,17 +305,18 @@ a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visibl
 .empty-state[data-sc-empty] ol { text-align: left; max-width: 60ch; margin: 1rem auto 0; padding-left: 1.4rem; }
 .empty-state[data-sc-empty] li { margin: .35rem 0; }
 .sc-chips, .sc-bar { max-width: none; }
-.sc-links a { display: inline-flex; align-items: center; min-height: 32px; }
+.sc-links a, .sc-missing a { display: inline-flex; align-items: center; min-height: 32px; }
 .chip[disabled] { opacity: .5; cursor: not-allowed; }
 .sc-box, .sc-grid { max-width: 1360px; }
 @media (max-width: 720px) {
   .sc-seg { display: flex; width: 100%; }
-  .sc-seg button { min-height: 44px; flex: 1; }
+  .sc-bar .sc-seg button { min-height: 44px; flex: 1; }
   .sc-links { gap: .2rem 1rem; }
-  .sc-links a { min-height: 44px; }
+  .sc-links a, .sc-missing a { min-height: 44px; }
   .sc-grid { grid-template-columns: 1fr; }
   .sc-grid[data-vp="phone"] { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
 }
+.sc-seg button.on { box-shadow: 0 0 0 1px var(--rule-ctl); }
 /* /ux:screens */
 
 /* --- */
