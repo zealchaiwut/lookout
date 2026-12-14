@@ -682,11 +682,15 @@ document.querySelectorAll('section.fp').forEach(function(sec){
   var root = document.querySelector("[data-sc]");
   if (!root) return;
   var vp = "desktop", flt = "all";
+  document.querySelectorAll("[data-sc-js]").forEach(function (n) { n.hidden = false; });
+  document.querySelectorAll("[data-sc-nojs]").forEach(function (n) { n.hidden = true; });
   function apply() {
     root.querySelectorAll("[data-sc-grid]").forEach(function (g) { g.hidden = g.getAttribute("data-vp") !== vp; });
     root.querySelectorAll(".sc-card").forEach(function (c) {
       c.hidden = flt !== "all" && c.getAttribute("data-flag") !== flt;
     });
+    var none = root.querySelector("[data-sc-none]");
+    if (none) none.hidden = !!root.querySelector("[data-sc-grid]:not([hidden]) .sc-card:not([hidden])");
   }
   document.querySelectorAll("[data-sc-vp]").forEach(function (b) {
     b.addEventListener("click", function () {

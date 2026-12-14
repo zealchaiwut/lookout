@@ -21,34 +21,34 @@ ESC = html.escape
 VPS = ("desktop", "phone")
 CSS = """
 .sc-chips { display: flex; flex-wrap: wrap; gap: .5rem; margin: .6rem 0; font-size: .85rem; }
-.sc-chip { padding: .3rem .7rem; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); }
-.sc-chip.ok { background: #e6f2ea; color: #1f6b3d; }
+.sc-chip { padding: .3rem .7rem; border-radius: 999px; border: 1px solid var(--rule-ctl); background: var(--paper-2); color: var(--ink); }
+.sc-chip.ok { background: var(--ok-bg); color: var(--ok); border-color: var(--ok-bg); }
 .sc-bar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: 1rem 0; }
-.sc-seg { display: inline-flex; gap: 4px; padding: 3px; border-radius: 8px; background: #e8eaef; }
+.sc-seg { display: inline-flex; gap: 4px; padding: 3px; border-radius: 8px; background: var(--rule-soft); }
 .sc-seg button { min-height: 38px; padding: 0 14px; border: 0; border-radius: 6px; background: transparent;
-  font: inherit; cursor: pointer; color: var(--text); }
-.sc-seg button.on { background: #fff; font-weight: 600; }
+  font: inherit; cursor: pointer; color: var(--ink); }
+.sc-seg button.on { background: var(--paper-2); font-weight: 600; }
 .sc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 1.1rem; }
 .sc-grid[data-vp="phone"] { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
 .sc-grid[hidden], .sc-card[hidden] { display: none; }
 .sc-card { display: flex; flex-direction: column; gap: .4rem; }
-.sc-frame { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--bg); }
-.sc-url { font: .75rem var(--font-mono, monospace); padding: .35rem .6rem; border-bottom: 1px solid var(--border);
-  color: var(--muted, #666); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-frame { border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; background: var(--paper-2); }
+.sc-url { font: .75rem var(--font-mono, monospace); padding: .35rem .6rem; border-bottom: 1px solid var(--rule);
+  color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sc-img { height: 220px; overflow: hidden; }
 .sc-grid[data-vp="phone"] .sc-img { height: 360px; }
-.sc-img img { width: 100%; display: block; }
-.sc-cap { font-size: .75rem; color: var(--muted, #666); padding: .3rem .6rem; }
-.sc-badge { padding: 2px 8px; border-radius: 999px; background: #fbeee8; color: #a63a19; font-size: .75rem; }
+.sc-img img { width: 100%; height: auto; display: block; }
+.sc-cap { font-size: .75rem; color: var(--muted); padding: .3rem .6rem; }
+.sc-badge { padding: 2px 8px; border-radius: 999px; background: var(--accent-tint); color: var(--kind-bug); font-size: .75rem; }
 .sc-links { display: flex; flex-wrap: wrap; gap: .8rem; font-size: .85rem; }
-.sc-missing { border: 1px dashed var(--accent, #bf4520); border-radius: 10px; background: #fdf6f3; padding: 1rem;
+.sc-missing { border: 1px dashed var(--accent); border-radius: 10px; background: var(--accent-tint-2); padding: 1rem;
   display: flex; flex-direction: column; gap: .4rem; font-size: .85rem; }
-.sc-box { border: 1px solid var(--border); border-radius: 12px; padding: 1.2rem; margin-top: 1.4rem; background: var(--bg); }
+.sc-box { border: 1px solid var(--rule); border-radius: 12px; padding: 1.2rem; margin-top: 1.4rem; background: var(--paper-2); }
 .sc-cmp { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1rem; }
 .sc-cmp figure { margin: 0; position: relative; }
-.sc-cmp img { width: 100%; display: block; border: 1px solid var(--border); }
-.sc-outline { position: absolute; border: 2px solid var(--accent, #bf4520); border-radius: 4px; pointer-events: none; }
-.sc-box pre { background: #f5f5f5; padding: .8rem 1rem; border-radius: 8px; overflow-x: auto; }
+.sc-cmp img { width: 100%; display: block; height: auto; border: 1px solid var(--rule); }
+.sc-outline { position: absolute; border: 2px solid var(--accent); border-radius: 4px; pointer-events: none; }
+.sc-box pre { background: var(--paper); border: 1px solid var(--rule); padding: .8rem 1rem; border-radius: 8px; overflow-x: auto; }
 """
 
 
@@ -90,6 +90,16 @@ def _uat(project, targets_yaml):
         return {}
 
 
+def _dims(path):
+    """' width="W" height="H"' for a PNG so the page reserves space, or '' when unreadable."""
+    try:
+        from PIL import Image
+        with Image.open(path) as im:
+            return f' width="{im.size[0]}" height="{im.size[1]}"'
+    except Exception:
+        return ""
+
+
 def _copy(src: Path, out_img: Path, rel: str) -> str:
     dest = out_img / rel
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -117,8 +127,9 @@ def _title(route):
     if not parts:
         return "Home"
     last = parts[-1].rsplit(".", 1)[0]
-    return " › ".join(p.rsplit(".", 1)[0].replace("-", " ").replace("_", " ").title() for p in parts[:-1]
-                      + [last])
+    names = ["Detail" if p.startswith("{") else p.rsplit(".", 1)[0].replace("-", " ").replace("_", " ").title()
+             for p in parts[:-1] + [last]]
+    return " › ".join(names)
 
 
 def _fix(reason):
@@ -145,7 +156,8 @@ def _config_box(project, uat):
             '<p>Login, in order: the UAT test login (token in .env); else your saved session from '
             '<code>lookout login</code>; else the step stops and asks you to log in. Only UAT is ever opened, '
             'never production.</p>'
-            f'<pre>{ESC(cfg)}</pre></section>')
+            + ('' if uat.get("base_url") else '<p class="sc-eg">Example block for targets.yaml. Replace the sample values.</p>')
+            + f'<pre>{ESC(cfg)}</pre></section>')
 
 
 def _setup_steps(project, uat):
@@ -217,7 +229,7 @@ def build(vault, project, out_dir, targets_yaml=None) -> str:
             sign = capture.signin_state(project, targets_yaml)
         except Exception:
             sign = None
-    chips = [f'<span class="sc-chip">Source · UAT {ESC(str(uat.get("base_url") or ""))}</span>',
+    chips = ([f'<span class="sc-chip">Source · UAT {ESC(str(uat["base_url"]))}</span>'] if uat.get("base_url") else []) + [
              f'<span class="sc-chip">Last capture · {ESC(_stamp_label(stamp))}</span>',
              f'<span class="sc-chip">{len(captured)} of {len(routes)} screens</span>']
     if sign:
@@ -226,6 +238,11 @@ def build(vault, project, out_dir, targets_yaml=None) -> str:
                      f'{"Signed in" if ok else "Not signed in"} · {ESC(str(sign.get("label") or ""))}</span>')
     img = out_dir / "img"
     base = str(uat.get("base_url") or "").rstrip("/")
+    has_cmp = set()
+    for r in changed:
+        e = next(by[(r, v)] for v in VPS if by.get((r, v), {}).get("changed"))
+        if e.get("screen") and (cdir.parent / (e.get("previous") or "") / e["screen"]).is_file():
+            has_cmp.add(r)
     meta = {r: _route_features(vault, project, uat, r) for r in routes}
     grids = []
     for vp in VPS:
@@ -246,7 +263,7 @@ def build(vault, project, out_dir, targets_yaml=None) -> str:
             src = _copy(cdir / e["screen"], img, f"{stamp}/{e['screen']}")
             _, feats = meta[r]
             links = []
-            if e.get("changed"):
+            if vp == "desktop" and r in has_cmp:
                 links.append(f'<a href="#cmp-{ESC(capture.route_slug(r))}">Before / after</a>')
             links.append(f'<a href="{project_url(project, "diagrams", rel_to=f"{project}/screens/index.html")}">Diagram</a>')
             if feats:
@@ -256,17 +273,18 @@ def build(vault, project, out_dir, targets_yaml=None) -> str:
             cards.append(
                 f'<article class="sc-card" data-flag="{flag}"><div class="sc-frame">'
                 f'<div class="sc-url">{ESC(base + r if base else r)}</div>'
-                f'<div class="sc-img"><img src="{ESC(src)}" alt="{ESC(title)} on {vp}" loading="lazy"></div>'
+                f'<div class="sc-img"><img src="{ESC(src)}" alt="{ESC(title)} on {vp}" loading="lazy" decoding="async"{_dims(cdir / e["screen"])}></div>'
                 f'<div class="sc-cap">{vp.title()} · {ESC(_stamp_label(stamp))}</div></div>'
                 f'<div><b>{ESC(title)}</b> {badge}</div><span class="sc-links">{"".join(links)}</span></article>')
-        grids.append(f'<div class="sc-grid" data-sc-grid data-vp="{vp}" aria-label="{vp.title()} screens">'
+        grids.append(f'<h2 class="sc-vp-h" data-sc-nojs>{vp.title()}</h2>'
+                     f'<div class="sc-grid" data-sc-grid data-vp="{vp}" aria-label="{vp.title()} screens">'
                      + "".join(cards) + "</div>")
     compare = []
     for r in changed:
         e = next(by[(r, v)] for v in VPS if by.get((r, v), {}).get("changed"))
-        prev = cdir.parent / (e.get("previous") or "") / e["screen"]
-        if not prev.is_file():
+        if r not in has_cmp:
             continue
+        prev = cdir.parent / (e.get("previous") or "") / e["screen"]
         a = _copy(prev, img, f"{e['previous']}/{e['screen']}")
         b = _copy(cdir / e["screen"], img, f"{stamp}/{e['screen']}")
         box = ""
@@ -284,16 +302,16 @@ def build(vault, project, out_dir, targets_yaml=None) -> str:
         compare.append(
             f'<section class="sc-box" id="cmp-{ESC(capture.route_slug(r))}"><h2>{ESC(_title(r))} · before and after</h2>'
             f'<p>Changed area outlined · code changes in between: {commits}</p><div class="sc-cmp">'
-            f'<figure><figcaption>{ESC(_stamp_label(e["previous"]))} · BEFORE</figcaption><img src="{ESC(a)}" alt="Before"></figure>'
-            f'<figure><figcaption>{ESC(_stamp_label(stamp))} · AFTER</figcaption><img src="{ESC(b)}" alt="After">{box}</figure>'
+            f'<figure><figcaption>{ESC(_stamp_label(e["previous"]))} · BEFORE</figcaption><img src="{ESC(a)}" alt="Before" loading="lazy" decoding="async"{_dims(prev)}></figure>'
+            f'<figure><figcaption>{ESC(_stamp_label(stamp))} · AFTER</figcaption><img src="{ESC(b)}" alt="After" loading="lazy" decoding="async"{_dims(cdir / e["screen"])}>{box}</figure>'
             '</div></section>')
     filters = "".join(
-        f'<button type="button" class="chip{" on" if k == "all" else ""}" aria-pressed="{"true" if k == "all" else "false"}" data-sc-filter="{k}">{lab} · {n}</button>'
+        f'<button type="button" class="chip{" on" if k == "all" else ""}" aria-pressed="{"true" if k == "all" else "false"}" data-sc-filter="{k}"{" disabled" if n == 0 else ""}>{lab} · {n}</button>'
         for k, lab, n in (("all", "All", len(routes)), ("changed", "Changed since last capture", len(changed)),
                           ("missing", "Not captured", len(notcap))))
     return (head + '<div class="sc-chips">' + "".join(chips) + "</div>"
-            '<div class="sc-bar"><div class="sc-seg" role="group" aria-label="Viewport">'
-            '<button type="button" class="on" data-sc-vp="desktop">Desktop</button>'
-            '<button type="button" data-sc-vp="phone">Phone</button></div>' + capture_btn + "</div>"
-            f'<div class="sc-bar" role="group" aria-label="Filters" data-sc-filters>{filters}</div>'
-            f'<div data-sc>{"".join(grids)}</div>' + "".join(compare) + _config_box(project, uat))
+            '<div class="sc-bar"><div class="sc-seg" role="group" aria-label="Viewport" data-sc-js hidden>'
+            '<button type="button" class="on" aria-pressed="true" data-sc-vp="desktop">Desktop</button>'
+            '<button type="button" aria-pressed="false" data-sc-vp="phone">Phone</button></div>' + capture_btn + "</div>"
+            f'<div class="sc-bar" role="group" aria-label="Filters" data-sc-filters data-sc-js hidden>{filters}</div>'
+            f'<div data-sc>{"".join(grids)}<p class="sc-none" data-sc-none hidden>No screens match this filter. Choose All to see every screen.</p></div>' + "".join(compare) + _config_box(project, uat))
