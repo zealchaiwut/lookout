@@ -566,12 +566,19 @@ document.querySelectorAll('section.fp').forEach(function(sec){
   chip("[data-filter-kind]", "data-filter-kind", "kind", true);
   var sel = page.querySelector("[data-filter-feature]");
   if (sel) sel.addEventListener("change", function () { state.feature = sel.value; apply(); });
-  rows.forEach(function (r) {
-    r.classList.add("is-collapsed");
-    r.querySelector("[data-finding-toggle]").addEventListener("click", function (e) {
-      if (e.target.closest("form,a")) return;
-      r.classList.toggle("is-collapsed");
+  var LABEL = {confirmed: "Confirmed", dismissed: "Dismissed"};
+  page.classList.add("js");
+  function setOpen(r, open) {
+    r.classList.toggle("is-collapsed", !open);
+    var t = r.querySelector("[data-finding-toggle]");
+    if (t) t.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+  rows.forEach(function (r, i) {
+    setOpen(r, i === 0);
+    r.querySelector("[data-finding-toggle]").addEventListener("click", function () {
+      setOpen(r, r.classList.contains("is-collapsed"));
     });
+    var err = r.querySelector(".finding-error");
     r.querySelectorAll("form[data-finding-action]").forEach(function (f) {
       // Post into a hidden frame: the JSON reply updates the row, the page never reloads.
       var fr = page.querySelector("iframe[name=finding-sink]");
@@ -583,14 +590,19 @@ document.querySelectorAll('section.fp').forEach(function(sec){
       f.addEventListener("submit", function () {
         var redirect = f.querySelector("input[name=redirect]");
         if (redirect) redirect.disabled = true;  // ask for JSON, not the 303 back to the page
+        if (err) err.hidden = true;
         fr.onload = function () {
           var j = null;
-          try { j = JSON.parse(fr.contentDocument.body.textContent); } catch (err) { j = null; }
+          try { j = JSON.parse(fr.contentDocument.body.textContent); } catch (e2) { j = null; }
           if (redirect) redirect.disabled = false;
-          if (!j || !j.ok) { window.alert("Could not save. Is the site served with serve_site.py?"); return; }
+          if (!j || !j.ok) {
+            if (err) { err.textContent = "Could not save this change. Try again."; err.hidden = false; }
+            return;
+          }
           r.setAttribute("data-status", j.status);
           var bd = r.querySelector("[data-status-badge]");
-          bd.textContent = j.status; bd.className = "badge badge-" + j.status;
+          bd.textContent = LABEL[j.status] || ""; bd.hidden = !LABEL[j.status];
+          bd.className = "badge badge-" + j.status;
           counts(); apply();
         };
       });
