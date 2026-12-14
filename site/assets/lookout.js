@@ -34,14 +34,53 @@
   });
 
   // Resync: the top-bar link opens the panel in place; without JS it is a plain link to resync.html.
-  doc.querySelectorAll("[data-resync-toggle]").forEach(function (a) {
+  (function () {
     var panel = doc.getElementById("resync-panel");
-    if (!panel) return;
-    a.addEventListener("click", function (e) {
-      e.preventDefault();
-      panel.classList.toggle("open");
+    var toggles = doc.querySelectorAll("[data-resync-toggle]");
+    if (!panel || !toggles.length) return;
+    var scrim = doc.querySelector("[data-resync-scrim]");
+    var closeBtn = panel.querySelector("[data-resync-close]");
+    var opener = null;
+    function place() {
+      // Keep the top bar usable beside the panel on wide screens; full height on phone.
+      var hdr = doc.querySelector("header.shell");
+      var top = hdr && window.innerWidth > 720 ? Math.max(0, Math.round(hdr.getBoundingClientRect().bottom)) : 0;
+      panel.style.setProperty("--rs-top", top + "px");
+      if (scrim) scrim.style.setProperty("--rs-top", top + "px");
+    }
+    function setOpen(on, from) {
+      if (on === panel.classList.contains("open")) return;
+      if (on) { opener = from || toggles[0]; place(); }
+      panel.classList.toggle("open", on);
+      if (scrim) scrim.classList.toggle("open", on);
+      toggles.forEach(function (t) { t.setAttribute("aria-expanded", on ? "true" : "false"); });
+      if (on) { (closeBtn || panel).focus(); }
+      else if (opener) { opener.focus(); }
+    }
+    toggles.forEach(function (a) {
+      a.setAttribute("aria-expanded", "false");
+      a.addEventListener("click", function (e) {
+        e.preventDefault();
+        setOpen(!panel.classList.contains("open"), a);
+      });
     });
-  });
+    if (closeBtn) closeBtn.addEventListener("click", function () { setOpen(false); });
+    if (scrim) scrim.addEventListener("click", function () { setOpen(false); });
+    panel.setAttribute("tabindex", "-1");
+    doc.addEventListener("keydown", function (e) {
+      if (!panel.classList.contains("open")) return;
+      if (e.key === "Escape") { e.preventDefault(); setOpen(false); return; }
+      if (e.key !== "Tab") return;
+      var f = Array.prototype.filter.call(panel.querySelectorAll("a[href], button, input, select, textarea"),
+        function (el) { return !el.disabled && el.offsetParent !== null; });
+      if (!f.length) return;
+      var first = f[0], last = f[f.length - 1];
+      if (!panel.contains(doc.activeElement)) { e.preventDefault(); first.focus(); }
+      else if (e.shiftKey && doc.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && doc.activeElement === last) { e.preventDefault(); first.focus(); }
+    });
+    window.addEventListener("resize", function () { if (panel.classList.contains("open")) place(); });
+  })();
 
   // Highlight: mark the element targeted by the URL hash.
   function highlight() {
@@ -542,16 +581,32 @@ document.querySelectorAll('section.fp').forEach(function(sec){
   document.querySelectorAll(".rs-form").forEach(function (form) {
     var timer = null;
     var start = form.querySelector("[data-start]");
+    var GLYPH = { done: "\u2713", running: "\u2022", failed: "!", needs_login: "!" };
+    var box = form.querySelector("[data-signin]");
+    var summary = form.querySelector("[data-summary]");
     function paint(st) {
+      var total = 0, done = 0, bad = 0;
       (st.steps || []).forEach(function (s) {
         var li = form.querySelector('[data-step="' + s.key + '"]');
         if (!li) return;
         li.className = "rs-step rs-" + s.state;
+        var mark = li.querySelector(".rs-mark");
+        mark.textContent = GLYPH[s.state] || mark.getAttribute("data-n");
         li.querySelector(".rs-note").textContent = s.note || NOTE[s.state] || "";
+        total++;
+        if (s.state === "done" || s.state === "skipped") done++;
+        if (s.state === "failed" || s.state === "needs_login") bad++;
       });
+      if (summary && total && (st.running || done || bad)) {
+        summary.textContent = st.running ? "Step " + Math.min(done + bad + 1, total) + " of " + total + " running"
+          : bad ? bad + " of " + total + " steps need attention" : "All " + total + " steps finished";
+      }
       var any = Object.keys(st.signin || {})[0];
       var lab = form.querySelector("[data-signin-label]");
-      if (any && lab) lab.textContent = st.signin[any].label;
+      if (any && lab) {
+        lab.textContent = st.signin[any].label;
+        if (box) box.setAttribute("data-state", st.signin[any].state === "needs_login" ? "needs_login" : "ok");
+      }
     }
     function poll() {
       send("/resync/status", { headers: { Accept: "application/json" } })

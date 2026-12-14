@@ -1407,23 +1407,24 @@ def _resync_forms(project: str | None, n_projects: int = 1) -> str:
     p = esc(project or "")
     action = f"/resync/{p}" if project else "/resync"
     steps = "".join(
-        f'<li class="rs-step rs-pending" data-step="{k}"><span class="rs-mark" aria-hidden="true">{i}</span>'
+        f'<li class="rs-step rs-pending" data-step="{k}"><span class="rs-mark" aria-hidden="true" data-n="{i}">{i}</span>'
         f'<span class="rs-label">{esc(l)}</span><span class="rs-note"></span></li>'
         for i, (k, l) in enumerate(resync.STEPS, 1))
-    this = (f'<label class="rs-opt"><input type="radio" name="scope" value="project" checked> '
-            f'{p} only <span class="rs-est">{resync.estimate(1)}</span></label>') if project else ""
+    this = (f'<label class="rs-opt rs-card"><input type="radio" name="scope" value="project" checked> '
+            f'<span>{p} only</span> <span class="rs-est">{resync.estimate(1)}</span></label>') if project else ""
     return (
         f'<form class="rs-form" method="post" action="{action}" data-project="{p}" data-all-action="/resync">'
         f'<fieldset><legend>What to resync</legend>{this}'
-        f'<label class="rs-opt"><input type="radio" name="scope" value="all"{"" if project else " checked"}> '
-        f'All {n_projects} projects <span class="rs-est">{resync.estimate(n_projects)}</span></label></fieldset>'
+        f'<label class="rs-opt rs-card"><input type="radio" name="scope" value="all"{"" if project else " checked"}> '
+        f'<span>All {n_projects} projects</span> <span class="rs-est">{resync.estimate(n_projects)}</span></label></fieldset>'
         '<fieldset><legend>Options</legend>'
         '<label class="rs-opt resync-capture"><input type="checkbox" name="capture" value="1" checked data-resync-capture> '
         '<span><b>Capture screens from UAT</b><br><span class="rs-sub">Opens the UAT app in a headless browser. '
         'Never production.</span></span></label>'
         '<label class="rs-opt rs-indent"><input type="checkbox" name="sizes" value="1" checked> '
         'Desktop and phone sizes<input type="hidden" name="sizes_present" value="1"></label>'
-        '<span class="rs-signin" data-signin><b data-signin-label>Sign-in state</b>'
+        '<span class="rs-signin" data-signin><span class="rs-signin-head"><span class="rs-dot" aria-hidden="true"></span>'
+        '<b data-signin-label>Sign-in is checked when a run starts</b></span>'
         '<span class="rs-sub">UAT test login via LOOKOUT_UAT_TOKEN. If it is not set, Lookout uses your saved session.</span>'
         f'<button type="submit" class="btn btn-secondary" formaction="/login/{p}" data-login{marker}>Log in to UAT</button>'
         '<span class="rs-sub">Opens a Chrome window on this Mac. Log in there, then close it.</span></span>'
@@ -1431,7 +1432,10 @@ def _resync_forms(project: str | None, n_projects: int = 1) -> str:
         '<span class="rs-sub">Naming, wiki narrative, decision suggestions. Uses the ICA API.</span></span></label>'
         '</fieldset>'
         f'<button type="submit" class="btn btn-primary rs-start" data-start{marker}>Start resync</button>'
+        '<p class="rs-summary" role="status" aria-live="polite" data-summary></p>'
         f'<ol class="rs-steps" aria-label="Progress">{steps}</ol>'
+        '<p class="rs-explain">If a step fails, the rest still runs. The project home shows what failed and how to fix it, '
+        'for example: <b>UAT session expired: Log in to UAT, or set LOOKOUT_UAT_TOKEN.</b></p>'
         '</form>'
     )
 
@@ -1481,10 +1485,15 @@ def render_shell_header(page_type: str, prefix: str, config: dict, stamp: dict |
         f'data-search-index="{esc(prefix + project + "/search-index.json") if project else ""}" data-prefix="{esc(prefix)}">'
         f'{_SEARCH_ICON}<input type="search" name="q" placeholder="Search features, APIs, files, findings" '
         'aria-label="Search"></form>'
-        f'<a class="shell-resync" href="{esc(prefix)}resync.html" data-resync-toggle>{_RESYNC_ICON}Resync{_CARET}</a>'
+        f'<a class="shell-resync" href="{esc(prefix)}resync.html" data-resync-toggle aria-controls="resync-panel">{_RESYNC_ICON}Resync{_CARET}</a>'
         '</div>'
-        f'<div class="resync-panel" id="resync-panel">{_resync_forms(project, len(targets))}'
-        '<p class="resync-hint">Re-reads the code and the running app, then rebuilds these pages. Localhost only.</p></div>'
+        '<div class="resync-scrim" data-resync-scrim></div>'
+        '<div class="resync-panel" id="resync-panel" role="dialog" aria-modal="true" aria-labelledby="resync-title">'
+        '<div class="rs-head"><h2 class="rs-title" id="resync-title">Resync</h2>'
+        '<button type="button" class="rs-close" data-resync-close aria-label="Close resync panel">'
+        '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3 L13 13 M13 3 L3 13"/></svg></button></div>'
+        '<p class="rs-intro">Re-reads the code and the running app, then rebuilds these pages. Localhost only.</p>'
+        f'{_resync_forms(project, len(targets))}</div>'
         '</header>'
     )
 
@@ -1577,34 +1586,6 @@ html, body { max-width: 100%; overflow-x: hidden; }
   border: 1px solid var(--rule-solid); border-radius: var(--radius); background: var(--paper-2);
   color: var(--ink); font-size: 15px; font-weight: 500; text-decoration: none;
 }
-.resync-panel {
-  position: fixed; right: 0; top: 0; bottom: 0; z-index: 20; width: min(520px, 100%); overflow-y: auto;
-  box-sizing: border-box; padding: 28px; background: var(--paper-2); border-left: 1px solid var(--rule);
-  display: flex; flex-direction: column; gap: 16px;
-}
-.rs-form { display: flex; flex-direction: column; gap: 18px; }
-.rs-form fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.rs-form legend { font-weight: 600; margin-bottom: 8px; }
-.rs-opt { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; }
-.rs-indent { padding-left: 26px; }
-.rs-est, .rs-sub { color: var(--muted); font-size: 13px; }
-.rs-est { margin-left: auto; }
-.rs-signin { display: flex; flex-direction: column; gap: 8px; margin-left: 26px; padding: 12px 14px;
-  border: 1px solid var(--rule); border-radius: var(--radius); font-size: 13px; }
-.rs-start { min-height: 48px; }
-.rs-steps { list-style: none; margin: 0; padding: 0; }
-.rs-step { display: flex; align-items: center; gap: 12px; min-height: 40px; border-bottom: 1px solid var(--rule); }
-.rs-label { flex: 1; }
-.rs-note { font-family: var(--font-label); font-size: 12px; color: var(--muted); }
-.rs-mark { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px;
-  border-radius: 12px; background: var(--rule); font-size: 12px; font-weight: 600; }
-.rs-running .rs-mark { background: var(--accent); color: var(--paper-2); }
-.rs-done .rs-mark { background: var(--ink); color: var(--paper-2); }
-.rs-failed .rs-mark, .rs-needs_login .rs-mark { background: var(--paper-2); color: var(--accent); border: 2px solid var(--accent); }
-.rs-failed .rs-note, .rs-needs_login .rs-note { color: var(--accent); }
-.resync-panel:not(.open) { display: none; }
-.resync-hint { color: var(--muted); font-size: 13px; margin: 0; }
-.resync-page { display: flex; flex-wrap: wrap; gap: 8px; margin: 1rem 0; }
 .shell-footer { display: flex; justify-content: flex-end; padding: 12px 16px; border-top: 1px solid var(--rule); }
 .version-stamp { font-family: var(--font-label); font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 @media (min-width: 1100px) {
