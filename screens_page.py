@@ -19,37 +19,7 @@ from project_urls import project_url
 
 ESC = html.escape
 VPS = ("desktop", "phone")
-CSS = """
-.sc-chips { display: flex; flex-wrap: wrap; gap: .5rem; margin: .6rem 0; font-size: .85rem; }
-.sc-chip { padding: .3rem .7rem; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); }
-.sc-chip.ok { background: #e6f2ea; color: #1f6b3d; }
-.sc-bar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: 1rem 0; }
-.sc-seg { display: inline-flex; gap: 4px; padding: 3px; border-radius: 8px; background: #e8eaef; }
-.sc-seg button { min-height: 38px; padding: 0 14px; border: 0; border-radius: 6px; background: transparent;
-  font: inherit; cursor: pointer; color: var(--text); }
-.sc-seg button.on { background: #fff; font-weight: 600; }
-.sc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 1.1rem; }
-.sc-grid[data-vp="phone"] { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
-.sc-grid[hidden], .sc-card[hidden] { display: none; }
-.sc-card { display: flex; flex-direction: column; gap: .4rem; }
-.sc-frame { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--bg); }
-.sc-url { font: .75rem var(--font-mono, monospace); padding: .35rem .6rem; border-bottom: 1px solid var(--border);
-  color: var(--muted, #666); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sc-img { height: 220px; overflow: hidden; }
-.sc-grid[data-vp="phone"] .sc-img { height: 360px; }
-.sc-img img { width: 100%; display: block; }
-.sc-cap { font-size: .75rem; color: var(--muted, #666); padding: .3rem .6rem; }
-.sc-badge { padding: 2px 8px; border-radius: 999px; background: #fbeee8; color: #a63a19; font-size: .75rem; }
-.sc-links { display: flex; flex-wrap: wrap; gap: .8rem; font-size: .85rem; }
-.sc-missing { border: 1px dashed var(--accent, #bf4520); border-radius: 10px; background: #fdf6f3; padding: 1rem;
-  display: flex; flex-direction: column; gap: .4rem; font-size: .85rem; }
-.sc-box { border: 1px solid var(--border); border-radius: 12px; padding: 1.2rem; margin-top: 1.4rem; background: var(--bg); }
-.sc-cmp { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1rem; }
-.sc-cmp figure { margin: 0; position: relative; }
-.sc-cmp img { width: 100%; display: block; border: 1px solid var(--border); }
-.sc-outline { position: absolute; border: 2px solid var(--accent, #bf4520); border-radius: 4px; pointer-events: none; }
-.sc-box pre { background: #f5f5f5; padding: .8rem 1rem; border-radius: 8px; overflow-x: auto; }
-"""
+CSS = ""  # page styles live in site/assets/lookout.css between the ux:screens markers
 
 
 def _stamp_label(stamp):
@@ -90,6 +60,16 @@ def _uat(project, targets_yaml):
         return {}
 
 
+def _dims(path: Path) -> str:
+    """width/height attributes so the layout does not jump while an image loads."""
+    try:
+        from PIL import Image
+        w, h = Image.open(path).size
+        return f' width="{w}" height="{h}"' if w and h else ""
+    except Exception:
+        return ""
+
+
 def _copy(src: Path, out_img: Path, rel: str) -> str:
     dest = out_img / rel
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -116,6 +96,9 @@ def _title(route):
     parts = [p for p in route.strip("/").split("/") if p]
     if not parts:
         return "Home"
+    if len(parts) > 1 and parts[-1].startswith("{"):
+        base = parts[-2].rsplit(".", 1)[0].replace("-", " ").replace("_", " ").title()
+        return (base[:-1] if base.endswith("s") else base) + " detail"
     last = parts[-1].rsplit(".", 1)[0]
     return " › ".join(p.rsplit(".", 1)[0].replace("-", " ").replace("_", " ").title() for p in parts[:-1]
                       + [last])
@@ -131,7 +114,7 @@ def _fix(reason):
     return "Check the route in the UAT app, then capture again."
 
 
-def _config_box(project, uat):
+def _config_box(project, uat, collapsed=False):
     base = uat.get("base_url") or "https://your-uat-app.example"
     login = uat.get("login") or {}
     cfg = ("uat:\n  base_url: %s\n  login:\n    token_env: %s\n    session: %s\n  viewports: [desktop, phone]\n"
@@ -139,13 +122,23 @@ def _config_box(project, uat):
         base, login.get("token_env") or "LOOKOUT_UAT_TOKEN",
         login.get("session") or f"vault/.auth/{project}.json", uat.get("routes", "auto"),
         json.dumps(uat.get("samples") or {"plan_id": "your-sample-id"}))
+    example = ("" if uat.get("base_url") else
+               "<p>Example values. Replace them with your own in targets.yaml.</p>")
+    if collapsed:
+        # No capture yet: the setup steps are the main path; <details> keeps the rest one click away, no JS needed.
+        return ('<details class="sc-box sc-details" id="config"><summary>How capture works</summary>'
+                '<p>On Resync, a headless browser opens the UAT app, visits every route from the screens map, '
+                'and saves a desktop and a phone screenshot.</p>'
+                '<p>Login, in order: the UAT test login (token in .env); else your saved session from '
+                '<code>lookout login</code>; else the step stops and asks you to log in. Only UAT is ever opened, '
+                'never production.</p>' + example + f'<pre>{ESC(cfg)}</pre></details>')
     return ('<section class="sc-box" id="config" aria-labelledby="sc-cfg"><h2 id="sc-cfg">How capture works</h2>'
             '<p>On Resync, a headless browser opens the UAT app, visits every route from the screens map, '
             'and saves a desktop and a phone screenshot.</p>'
             '<p>Login, in order: the UAT test login (token in .env); else your saved session from '
             '<code>lookout login</code>; else the step stops and asks you to log in. Only UAT is ever opened, '
             'never production.</p>'
-            f'<pre>{ESC(cfg)}</pre></section>')
+            + example + f'<pre>{ESC(cfg)}</pre></section>')
 
 
 def _setup_steps(project, uat):
@@ -154,7 +147,7 @@ def _setup_steps(project, uat):
              "Set the test token in <code>.env</code>, or run <code>lookout login %s</code>." % ESC(project),
              "Press Capture now (Resync with capture checked), or run <code>python3 capture.py %s</code>."
              % ESC(project)]
-    return ('<section class="empty-state" data-sc-empty><h2>No screens captured yet</h2>'
+    return ('<section class="empty-state sc-empty" data-sc-empty><h2>No screens captured yet</h2>'
             f'<p>No Screens data for <strong>{ESC(project)}</strong> yet. Set up capture:</p><ol>'
             + "".join(f"<li>{s}</li>" for s in steps) + "</ol></section>")
 
@@ -198,10 +191,11 @@ def build(vault, project, out_dir, targets_yaml=None) -> str:
     cap = latest_capture(vault, project)
     capture_btn = ('<a class="btn btn-primary" href="../../resync.html" data-resync-toggle '
                    'data-capture="1">Capture now</a>')
-    head = '<h1>Screens</h1><p class="dx-lead">Captured from the running UAT app on every Resync.</p>'
+    head = ('<h1 class="page-title">Screens</h1><p class="dx-lead">Captured from the running UAT app on every '
+            'Resync, so each page of Lookout can show what the user actually sees.</p>')
     if not cap:
         return (head + f'<div class="sc-bar">{capture_btn}</div>' + _setup_steps(project, uat)
-                + _config_box(project, uat))
+                + _config_box(project, uat, collapsed=True))
     stamp, cdir, entries = cap
     routes = []
     for e in entries:
@@ -217,16 +211,23 @@ def build(vault, project, out_dir, targets_yaml=None) -> str:
             sign = capture.signin_state(project, targets_yaml)
         except Exception:
             sign = None
-    chips = [f'<span class="sc-chip">Source · UAT {ESC(str(uat.get("base_url") or ""))}</span>',
-             f'<span class="sc-chip">Last capture · {ESC(_stamp_label(stamp))}</span>',
-             f'<span class="sc-chip">{len(captured)} of {len(routes)} screens</span>']
+    chips = []
+    if uat.get("base_url"):
+        chips.append(f'<span class="chip sc-chip">Source · UAT {ESC(str(uat["base_url"]))}</span>')
+    chips += [f'<span class="chip sc-chip">Last capture · {ESC(_stamp_label(stamp))}</span>',
+              f'<span class="chip sc-chip">{len(captured)} of {len(routes)} screens</span>']
     if sign:
         ok = sign.get("state") in ("token", "session")
-        chips.append(f'<span class="sc-chip{" ok" if ok else ""}">'
+        chips.append(f'<span class="chip sc-chip{" ok" if ok else ""}">'
                      f'{"Signed in" if ok else "Not signed in"} · {ESC(str(sign.get("label") or ""))}</span>')
     img = out_dir / "img"
     base = str(uat.get("base_url") or "").rstrip("/")
     meta = {r: _route_features(vault, project, uat, r) for r in routes}
+    cmp_ok = {}
+    for r in changed:
+        e = next(by[(r, v)] for v in VPS if by.get((r, v), {}).get("changed"))
+        if (cdir.parent / (e.get("previous") or "") / e["screen"]).is_file():
+            cmp_ok[r] = e
     grids = []
     for vp in VPS:
         cards = []
@@ -246,7 +247,7 @@ def build(vault, project, out_dir, targets_yaml=None) -> str:
             src = _copy(cdir / e["screen"], img, f"{stamp}/{e['screen']}")
             _, feats = meta[r]
             links = []
-            if e.get("changed"):
+            if e.get("changed") and r in cmp_ok:
                 links.append(f'<a href="#cmp-{ESC(capture.route_slug(r))}">Before / after</a>')
             links.append(f'<a href="{project_url(project, "diagrams", rel_to=f"{project}/screens/index.html")}">Diagram</a>')
             if feats:
@@ -256,17 +257,14 @@ def build(vault, project, out_dir, targets_yaml=None) -> str:
             cards.append(
                 f'<article class="sc-card" data-flag="{flag}"><div class="sc-frame">'
                 f'<div class="sc-url">{ESC(base + r if base else r)}</div>'
-                f'<div class="sc-img"><img src="{ESC(src)}" alt="{ESC(title)} on {vp}" loading="lazy"></div>'
+                f'<div class="sc-img"><img src="{ESC(src)}" alt="{ESC(title)} on {vp}"{_dims(cdir / e["screen"])} loading="lazy" decoding="async"></div>'
                 f'<div class="sc-cap">{vp.title()} · {ESC(_stamp_label(stamp))}</div></div>'
-                f'<div><b>{ESC(title)}</b> {badge}</div><span class="sc-links">{"".join(links)}</span></article>')
+                f'<div class="sc-title"><b>{ESC(title)}</b> {badge}</div><span class="sc-links">{"".join(links)}</span></article>')
         grids.append(f'<div class="sc-grid" data-sc-grid data-vp="{vp}" aria-label="{vp.title()} screens">'
                      + "".join(cards) + "</div>")
     compare = []
-    for r in changed:
-        e = next(by[(r, v)] for v in VPS if by.get((r, v), {}).get("changed"))
+    for r, e in cmp_ok.items():
         prev = cdir.parent / (e.get("previous") or "") / e["screen"]
-        if not prev.is_file():
-            continue
         a = _copy(prev, img, f"{e['previous']}/{e['screen']}")
         b = _copy(cdir / e["screen"], img, f"{stamp}/{e['screen']}")
         box = ""
@@ -284,16 +282,19 @@ def build(vault, project, out_dir, targets_yaml=None) -> str:
         compare.append(
             f'<section class="sc-box" id="cmp-{ESC(capture.route_slug(r))}"><h2>{ESC(_title(r))} · before and after</h2>'
             f'<p>Changed area outlined · code changes in between: {commits}</p><div class="sc-cmp">'
-            f'<figure><figcaption>{ESC(_stamp_label(e["previous"]))} · BEFORE</figcaption><img src="{ESC(a)}" alt="Before"></figure>'
-            f'<figure><figcaption>{ESC(_stamp_label(stamp))} · AFTER</figcaption><img src="{ESC(b)}" alt="After">{box}</figure>'
+            f'<figure><figcaption>{ESC(_stamp_label(e["previous"]))} · BEFORE</figcaption><img src="{ESC(a)}" alt="Before"{_dims(prev)} loading="lazy" decoding="async"></figure>'
+            f'<figure><figcaption>{ESC(_stamp_label(stamp))} · AFTER</figcaption><img src="{ESC(b)}" alt="After"{_dims(cdir / e["screen"])} loading="lazy" decoding="async">{box}</figure>'
             '</div></section>')
     filters = "".join(
-        f'<button type="button" class="chip{" on" if k == "all" else ""}" data-sc-filter="{k}">{lab} · {n}</button>'
+        f'<button type="button" class="chip sc-f-{k}{" on" if k == "all" else ""}" data-sc-filter="{k}" '
+        f'aria-pressed="{"true" if k == "all" else "false"}"{" disabled" if n == 0 and k != "all" else ""}>'
+        f'{lab} · {n}</button>'
         for k, lab, n in (("all", "All", len(routes)), ("changed", "Changed since last capture", len(changed)),
                           ("missing", "Not captured", len(notcap))))
     return (head + '<div class="sc-chips">' + "".join(chips) + "</div>"
             '<div class="sc-bar"><div class="sc-seg" role="group" aria-label="Viewport">'
-            '<button type="button" class="on" data-sc-vp="desktop">Desktop</button>'
-            '<button type="button" data-sc-vp="phone">Phone</button></div>' + capture_btn + "</div>"
+            '<button type="button" class="on" data-sc-vp="desktop" aria-pressed="true">Desktop</button>'
+            '<button type="button" data-sc-vp="phone" aria-pressed="false">Phone</button></div>' + capture_btn + "</div>"
             f'<div class="sc-bar" role="group" aria-label="Filters" data-sc-filters>{filters}</div>'
-            f'<div data-sc>{"".join(grids)}</div>' + "".join(compare) + _config_box(project, uat))
+            f'<div data-sc><p class="sc-none" data-sc-none hidden>No screens match this filter. Choose All to see every screen.</p>'
+            f'{"".join(grids)}</div>' + "".join(compare) + _config_box(project, uat))

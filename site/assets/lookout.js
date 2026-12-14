@@ -645,12 +645,18 @@ document.querySelectorAll('section.fp').forEach(function(sec){
 (function () {
   var root = document.querySelector("[data-sc]");
   if (!root) return;
+  document.documentElement.classList.add("sc-js");
   var vp = "desktop", flt = "all";
   function apply() {
     root.querySelectorAll("[data-sc-grid]").forEach(function (g) { g.hidden = g.getAttribute("data-vp") !== vp; });
     root.querySelectorAll(".sc-card").forEach(function (c) {
       c.hidden = flt !== "all" && c.getAttribute("data-flag") !== flt;
     });
+    var none = root.querySelector("[data-sc-none]");
+    if (none) {
+      var shown = root.querySelector("[data-sc-grid]:not([hidden])");
+      none.hidden = !shown || shown.querySelectorAll(".sc-card:not([hidden])").length > 0;
+    }
   }
   document.querySelectorAll("[data-sc-vp]").forEach(function (b) {
     b.addEventListener("click", function () {

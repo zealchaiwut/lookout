@@ -51,7 +51,7 @@ for stamp in (old, new):
 OUT.mkdir(exist_ok=True)
 body = screens_page.build(V, P, OUT, targets_yaml=None)
 page = (ROOT / "site" / P / "screens" / "index.html").read_text()
-page = re.sub(r"(href|src)=\"\.\./\.\./(assets|style\.css)", r'\1="http://127.0.0.1:9150/\2', page)
+page = re.sub(r"(href|src)=\"\.\./\.\./(assets|style\.css)", r'\1="http://127.0.0.1:9163/\2', page)
 page = re.sub(r'(<main class="content"><div class="inner">).*?(</div></main>)',
               lambda m: m.group(1) + '<div class="crumb">screens</div>' + body + m.group(2), page, flags=re.S)
 (OUT / "index.html").write_text(page)
