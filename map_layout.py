@@ -24,7 +24,7 @@ Output  {"width","height","bands":[{key,x,w,h}],"cards":{id:{x,y,w,h,lines}},
 """
 import re
 
-BOX_W = 176
+BOX_W = 152
 BOX_W_MAX = 288
 BAND_PAD = 18
 BAND_HEAD = 40
