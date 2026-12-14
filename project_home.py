@@ -148,20 +148,25 @@ def next_actions(vault_dir: Path, project: str) -> list[dict]:
     n = sum(1 for f in feats if isinstance(f, dict) and f.get("status") in ("candidate", "suggested"))
     if n:
         acts.append({"n": n, "text": f"Review {n} suggested feature{'s' * (n != 1)}",
-                     "href": project_url(project, "features", rel_to=_HOME(project))})
+                     "href": project_url(project, "features", rel_to=_HOME(project)),
+                     "desc": "Wiki, Map and Trace grow as you confirm them."})
     n = _count_flags(_read(pdir / "drift.md"))
     if n:
         acts.append({"n": n, "text": f"Triage {n} finding{'s' * (n != 1)}",
-                     "href": f"../notes/projects/{project}/drift.html"})
+                     "href": f"../notes/projects/{project}/drift.html",
+                     "desc": "Out-of-date docs and possible bugs. Confirm or dismiss each."})
     pages = _open_question_pages(pdir / "wiki")
     if pages:
         n = len(pages)
-        acts.append({"n": n, "text": f"Check {n} wiki page{'s' * (n != 1)} with unverified steps or open questions",
-                     "href": project_url(project, "wiki", pages[0], rel_to=_HOME(project))})
+        acts.append({"n": n, "text": f"Check {n} wiki page{'s' * (n != 1)}",
+                     "href": project_url(project, "wiki", pages[0], rel_to=_HOME(project)),
+                     "desc": (f"Unverified steps or open questions. Start with {pages[0].replace('-', ' ')}"
+                              + (f" and {n - 1} more." if n > 1 else "."))})
     n = _missing_sources(vault_dir, project)
     if n:
         acts.append({"n": n, "text": f"Fix {n} missing source{'s' * (n != 1)}",
-                     "href": f"../notes/projects/{project}/situation.html"})
+                     "href": "#data-sources",
+                     "desc": "These sources were not read in the last run. Causes and fixes are listed below."})
     return acts[:4]
 
 
@@ -182,18 +187,22 @@ def _screens_changed(vault_dir: Path, project: str) -> str:
             f'<span class="ph-text">{n} screen{"s" * (n != 1)} changed since the last capture</span></a></li>')
 
 
+_START_SUB = '<p class="ph-start-sub">What Lookout needs from you before this project\'s pages are complete.</p>'
+
+
 def render_start_here(vault_dir: Path, project: str) -> str:
     acts = next_actions(vault_dir, project)
     extra = _screens_changed(vault_dir, project)
     if not acts and extra:
-        return f'<section class="ph-start"><h2>Start here</h2><ol class="ph-cards">{extra}</ol></section>'
+        return f'<section class="ph-start"><h2>Start here</h2>{_START_SUB}<ol class="ph-cards">{extra}</ol></section>'
     if not acts:
-        return '<p class="ph-clear">All clear — nothing is waiting on you.</p>'
+        return '<p class="ph-clear">All clear. Nothing is waiting on you.</p>'
     cards = "".join(
         f'<li class="ph-card{" accent" if i == 0 else ""}"><a href="{html.escape(a["href"])}">'
-        f'<span class="ph-num">{i + 1}</span><span class="ph-text">{html.escape(a["text"])}</span></a></li>'
+        f'<span class="ph-num">{i + 1}</span><span class="ph-text"><b>{html.escape(a["text"])}</b>'
+        + (f'<span class="ph-sub">{html.escape(a["desc"])}</span>' if a.get("desc") else "") + "</span></a></li>"
         for i, a in enumerate(acts))
-    return f'<section class="ph-start"><h2>Start here</h2><ol class="ph-cards">{cards}{extra}</ol></section>'
+    return f'<section class="ph-start"><h2>Start here</h2>{_START_SUB}<ol class="ph-cards">{cards}{extra}</ol></section>'
 
 
 _KIND_ORDER = ("browser", "web", "database", "worker")
@@ -301,9 +310,13 @@ def render_how_it_runs(vault_dir: Path, project: str, targets_yaml: Path | None 
         f'<li class="ph-rt" data-runtime="{b["kind"]}"><b>{esc(b["title"])}</b>'
         f'<span>{esc(b["desc"])}</span>' + (f'<em>{esc(b["lives"])}</em>' if b["lives"] else "") + "</li>"
         for b in boxes]
-    return ('<section class="ph-runs"><h2>How it runs</h2><ol class="ph-strip">'
-            + '<li class="ph-arrow" aria-hidden="true">→</li>'.join(items)
-            + f'</ol><p><a href="{esc(diagrams_href)}">Open system diagram</a>{sys_link}</p></section>')
+    strip = items[0]
+    for b, it in zip(boxes[1:], items[1:]):
+        back = " back" if b["kind"] == "worker" else ""
+        strip += f'<li class="ph-arrow{back}" aria-hidden="true">→</li>' + it
+    return ('<section class="ph-runs"><div class="ph-head"><h2>How it runs</h2>'
+            f'<span><a href="{esc(diagrams_href)}">Open system diagram</a>{sys_link}</span></div>'
+            f'<ol class="ph-strip">{strip}</ol></section>')
 
 
 def _feature_summary(vault_dir: Path, project: str, fid: str, label: str) -> str:
@@ -350,8 +363,10 @@ def render_main_features(vault_dir: Path, project: str, trace_page: bool = True)
         return ""
     esc = html.escape
     lis = "".join(
-        f'<li class="ph-feat" data-feature="{esc(c["id"])}"><h3>{esc(c["label"])}</h3><p>{esc(c["summary"])}</p>'
-        + "".join(f'<a href="{esc(h)}">{n}</a> ' for n, h in c["links"]) + "</li>"
+        f'<li class="ph-feat" data-feature="{esc(c["id"])}"><h3>{esc(c["label"])}</h3>'
+        + (f'<p>{esc(c["summary"])}</p>' if c["summary"] and c["summary"] != c["label"] else "")
+        + ('<div class="ph-links">' + "".join(f'<a href="{esc(h)}">{n}</a>' for n, h in c["links"]) + "</div>"
+           if c["links"] else "") + "</li>"
         for c in cards)
     return f'<section class="ph-features"><h2>Main features</h2><ul class="ph-feat-grid">{lis}</ul></section>'
 
@@ -438,7 +453,7 @@ def data_sources(vault_dir: Path, project: str) -> list[dict]:
         if rsync:
             ok, cause, fix = False, rsync[0], rsync[1]
         if key == "spec" and err:
-            cause, fix = err, "Add the missing file, or link to create it."
+            cause, fix = err, "Add the missing file, then Resync."
         elif key in ("commander", "sprints_history") and err and "timed out" not in err.lower() \
                 and "connection" not in err.lower():
             cause = f"Commander returned an error: {err[:80]}"
@@ -479,10 +494,13 @@ def render_data_sources(vault_dir: Path, project: str) -> str:
             lis.append(f'<li class="ph-src ok"><span class="ph-dot" aria-hidden="true"></span>'
                        f'<b>{esc(e["label"])}</b> <span class="ph-state">read</span></li>')
         else:
+            fix = esc(e["fix"]) + (' <a href="../resync.html" data-resync-toggle aria-controls="resync-panel">'
+                                   'Open Resync</a>' if "Resync" in e["fix"] else "")
             lis.append(f'<li class="ph-src missing"><span class="ph-sq" aria-hidden="true"></span>'
                        f'<b>{esc(e["label"])}</b> <span class="ph-state">missing</span>'
-                       f'<span class="ph-cause">{esc(e["cause"])} {esc(e["fix"])}</span></li>')
-    return f'<section class="ph-sources"><h2>Data sources</h2><ul class="ph-src-list">{"".join(lis)}</ul></section>'
+                       f'<span class="ph-cause">{esc(e["cause"])} {fix}</span></li>')
+    return (f'<section class="ph-sources" id="data-sources"><h2>Data sources</h2>'
+            f'<ul class="ph-src-list">{"".join(lis)}</ul></section>')
 
 
 def recent_changes(vault_dir: Path, project: str, limit: int = 5) -> list[dict]:
@@ -538,13 +556,14 @@ def render_body(vault_dir: Path, project: str, situation_href: str | None = None
         chips.append(f'<span class="ph-chip">Last change {parts}</span>')
     origin = f"From {source}" if source.endswith(".md") else (
         "From the capability card" if source == "capability card" else f"Fallback: {source}")
-    sit = (f'<p class="ph-note"><a href="{esc(situation_href)}">Situation</a> — the latest '
-           'state of this project.</p>') if situation_href else ""
+    origin_html = esc(origin) + (f' · <a href="{esc(situation_href)}">Latest situation</a>'
+                                 if situation_href else "")
     panels = (("How it runs", render_how_it_runs(vault_dir, project, targets_yaml)),
               ("Main features", render_main_features(vault_dir, project, trace_page)),
-              ("Data sources", render_data_sources(vault_dir, project)),
-              ("Recent changes", render_recent_changes(vault_dir, project, targets_yaml)))
-    sections_html = "".join(h for _, h in panels if h)
+              ("Recent changes", render_recent_changes(vault_dir, project, targets_yaml)),
+              ("Data sources", render_data_sources(vault_dir, project)))
+    pair = "".join(h for n, h in panels[2:] if h)
+    sections_html = "".join(h for _, h in panels[:2] if h) + (f'<div class="ph-pair">{pair}</div>' if pair else "")
     hidden = [n for n, h in panels if not h]
     if hidden:
         sections_html += f'<p class="ph-hidden">Nothing to show for: {esc(", ".join(hidden))}.</p>'
@@ -553,43 +572,14 @@ def render_body(vault_dir: Path, project: str, situation_href: str | None = None
         f'<div class="ph-label">{esc(label)}</div>'
         f"<h1>{esc(project)}</h1>"
         f'<p class="ph-desc">{esc(text)}</p>'
-        f'<div class="ph-source">{esc(origin)}</div>'
-        f'<div class="ph-chips">{"".join(chips)}</div>{sit}</section>'
+        f'<div class="ph-source">{origin_html}</div>'
+        f'<div class="ph-chips">{"".join(chips)}</div></section>'
         + render_start_here(vault_dir, project)
         + sections_html
     )
 
 
+# Page styles live in site/assets/lookout.css between the ux:overview markers.
 CSS = """\
 .ph-shot { width: 100%; max-width: 220px; border: 1px solid var(--rule); border-radius: 6px; display: block; }
-.project-home { display: flex; flex-direction: column; gap: 12px; }
-.project-home .ph-label { font: 500 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2, var(--ink)); }
-.project-home h1 { margin: 0; }
-.project-home .ph-desc { margin: 0; font-size: 18px; line-height: 1.5; max-width: 760px; }
-.project-home .ph-source { font-size: 13px; color: var(--ink-2, var(--ink)); opacity: .8; }
-.project-home .ph-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.project-home .ph-chip { padding: 6px 10px; border: 1px solid var(--rule); border-radius: 999px; font-size: 13px; background: var(--paper); }
-.ph-start h2 { margin: 24px 0 12px; }
-.ph-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-width: 760px; }
-.ph-card a { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper); color: var(--ink); text-decoration: none; }
-.ph-card.accent a { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); font-weight: 600; }
-.ph-num { font: 500 12px var(--mono); color: var(--ink-2, var(--ink)); }
-.ph-clear { margin-top: 24px; color: var(--ink-2, var(--ink)); }
-.ph-strip { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
-.ph-rt { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper); max-width: 240px; font-size: 13px; }
-.ph-rt em { font-style: normal; color: var(--ink-2, var(--ink)); }
-.ph-arrow { align-self: center; color: var(--ink-2, var(--ink)); }
-.ph-feat-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
-.ph-feat { padding: 12px 14px; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper); }
-.ph-feat h3 { margin: 0 0 4px; font-size: 15px; }
-.ph-feat p { margin: 0 0 8px; font-size: 13px; }
-.ph-src-list, .ph-change-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-width: 760px; }
-.ph-src { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 14px; }
-.ph-dot { width: 9px; height: 9px; border-radius: 50%; background: #2e9e5b; display: inline-block; }
-.ph-sq { width: 9px; height: 9px; background: var(--accent); display: inline-block; }
-.ph-cause { flex-basis: 100%; padding-left: 19px; font-size: 13px; color: var(--ink-2, var(--ink)); }
-.ph-change { font-size: 14px; }
-.ph-change time { font: 500 12px var(--mono); margin-right: 8px; }
-.ph-hidden { font-size: 13px; color: var(--ink-2, var(--ink)); opacity: .8; }
-.ph-feat a { margin-right: 8px; font-size: 13px; }
 """
