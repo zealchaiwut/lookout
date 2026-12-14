@@ -342,6 +342,20 @@ a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visibl
 /* --- */
 
 /* ux:resync */
+.rs-signin-head { display: flex; align-items: center; gap: 8px; }
+.rs-dot { width: 10px; height: 10px; border-radius: 5px; background: var(--muted); flex: none; }
+.rs-dot-ok { background: var(--ok, #2f7d4f); }
+.rs-dot-bad { background: var(--accent); }
+.rs-start { font-size: 16px; font-weight: 600; }
+.rs-fail-note { margin: 0; padding: 12px 14px; border-radius: 8px; font-size: 13px; line-height: 1.5;
+  background: color-mix(in srgb, var(--accent) 7%, var(--paper-2)); border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--paper-2)); }
+@media (max-width: 640px) {
+  .rs-form { gap: 12px; }
+  .rs-form legend { margin-bottom: 4px; }
+  .rs-form fieldset { gap: 6px; }
+  .rs-step { min-height: 36px; gap: 10px; }
+  .rs-note { max-width: 50%; }
+}
 /* /ux:resync */
 
 /* --- */

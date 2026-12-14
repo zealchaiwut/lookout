@@ -1454,7 +1454,8 @@ def _resync_forms(project: str | None, n_projects: int = 1) -> str:
         'Never production.</span></span></label>'
         '<label class="rs-opt rs-indent"><input type="checkbox" name="sizes" value="1" checked> '
         'Desktop and phone sizes<input type="hidden" name="sizes_present" value="1"></label>'
-        '<span class="rs-signin" data-signin><b data-signin-label>Sign-in state</b>'
+        '<span class="rs-signin" data-signin><span class="rs-signin-head"><span class="rs-dot" data-signin-dot aria-hidden="true"></span>'
+        '<b data-signin-label>Sign-in state is checked when a run starts</b></span>'
         '<span class="rs-sub">UAT test login via LOOKOUT_UAT_TOKEN. If it is not set, Lookout uses your saved session.</span>'
         f'<button type="submit" class="btn btn-secondary" formaction="/login/{p}" data-login{marker}>Log in to UAT</button>'
         '<span class="rs-sub">Opens a Chrome window on this Mac. Log in there, then close it.</span></span>'
@@ -1464,6 +1465,8 @@ def _resync_forms(project: str | None, n_projects: int = 1) -> str:
         f'<button type="submit" class="btn btn-primary rs-start" data-start{marker}>Start resync</button>'
         '<p class="rs-status" role="status" aria-live="polite" data-rs-status></p>'
         f'<ol class="rs-steps" aria-label="Progress">{steps}</ol>'
+        '<p class="rs-fail-note">If a step fails, the rest still runs. The project home shows what failed and how to fix it, '
+        'for example: <b>UAT session expired: Log in to UAT, or set LOOKOUT_UAT_TOKEN.</b></p>'
         '</form>'
     )
 

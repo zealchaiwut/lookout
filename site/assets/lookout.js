@@ -627,7 +627,11 @@ document.querySelectorAll('section.fp').forEach(function(sec){
       }
       var any = Object.keys(st.signin || {})[0];
       var lab = form.querySelector("[data-signin-label]");
-      if (any && lab) lab.textContent = st.signin[any].label;
+      if (any && lab) {
+        lab.textContent = st.signin[any].label;
+        var dot = form.querySelector("[data-signin-dot]");
+        if (dot) dot.className = "rs-dot " + (st.signin[any].state === "needs_login" ? "rs-dot-bad" : "rs-dot-ok");
+      }
     }
     function poll() {
       send("/resync/status", { headers: { Accept: "application/json" } })
@@ -638,7 +642,11 @@ document.querySelectorAll('section.fp').forEach(function(sec){
           clearInterval(timer);
           if (start) { start.disabled = false; start.textContent = "Run again"; }
           var failed = (st.steps || []).some(function (s) { return s.state === "failed" || s.state === "needs_login"; });
-          if (!failed) location.assign(location.href);
+          if (!failed) {
+            var done = form.querySelector("[data-rs-status]");
+            if (done) done.textContent = "Done. Reloading the pages with the new data.";
+            setTimeout(function () { location.assign(location.href); }, 1500);
+          }
         })
         .catch(function () {});
     }
@@ -655,6 +663,8 @@ document.querySelectorAll('section.fp').forEach(function(sec){
         clearInterval(timer);
         timer = setInterval(poll, 1000);
         poll();
+        var ol = form.querySelector(".rs-steps");
+        if (ol && ol.scrollIntoView) ol.scrollIntoView({ block: "nearest" });
       });
     });
     if (location.protocol === "file:") return; // opened from disk: there is no server to ask
