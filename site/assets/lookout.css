@@ -313,6 +313,23 @@ a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visibl
 /* ux:overview */
 /* /ux:overview */
 
+/* ux:a4 shared diagram sizing */
+.trace-diagram, .mp-diagram { overflow-x: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; scrollbar-width: thin; }
+.trace-diagram { margin: 12px 0; border: 1px solid var(--rule-solid); border-radius: 12px; padding: 8px 16px; background: var(--paper-2); }
+.trace-diagram svg { margin: 0; }
+.trace-diagram::before, .mp-diagram::before { display: none; content: "Scroll sideways to see the whole diagram"; position: sticky; left: 0; width: max-content; font: 500 12px var(--font-label); color: var(--muted); padding-bottom: 6px; }
+@media (max-width: 720px) {
+  .trace-diagram svg { min-width: 1200px; }
+  .trace-diagram svg[viewBox^="0 0 7"] { min-width: 790px; }
+  .trace-diagram svg[viewBox^="0 0 17"] { min-width: 1760px; }
+  .trace-diagram svg[viewBox^="0 0 26"] { min-width: 2660px; }
+  .trace-diagram svg[viewBox^="0 0 29"] { min-width: 3000px; }
+  .trace-diagram svg[viewBox^="0 0 3"] { min-width: 3100px; }
+  .trace-diagram::before, .mp-diagram::before { display: block; }
+}
+.trace-diagram:focus-visible, .mp-diagram:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* /ux:a4 */
+
 /* --- */
 /* ux:diagrams */
 /* /ux:diagrams */
