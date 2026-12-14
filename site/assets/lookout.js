@@ -310,7 +310,9 @@ document.querySelectorAll('section.fp').forEach(function(sec){
  sec.querySelectorAll('.chip').forEach(function(c){c.addEventListener('click',function(e){e.preventDefault();
   filt=c.dataset.filter;sec.querySelectorAll('.chip').forEach(function(x){x.classList.toggle('on',x===c);x.setAttribute('aria-pressed',x===c?'true':'false')});apply();});});
  sec.querySelectorAll('.fp-row a').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();
-  show(a.parentNode.dataset.id);});});
+  show(a.parentNode.dataset.id);
+  if(window.matchMedia&&window.matchMedia('(max-width: 800px)').matches){var dd=sec.querySelector('.detail.sel');
+   if(dd&&dd.scrollIntoView)dd.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});}});});
  sec.querySelectorAll('.next-area').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();
   area(a.dataset.next);});});
  function hash(){var h=decodeURIComponent(location.hash.slice(1)),pre='d-'+sec.dataset.project+'-',id=null;
@@ -339,7 +341,7 @@ document.querySelectorAll('section.fp').forEach(function(sec){
  function apply(d){var id=d.id,lab={confirmed:'Confirmed',dismissed:'Dismissed',candidate:'To review'}[d.status]||d.status;
   var r=sec.querySelector('.fp-row[data-id="'+id+'"]'),det=sec.querySelector('.detail[data-id="'+id+'"]');
   if(r){r.dataset.status=d.status;var b=r.querySelector('.badge');b.className='badge '+d.status;b.textContent=lab;r.querySelector('.rl b').textContent=d.label;}
-  if(det){det.dataset.status=d.status;var s=det.querySelector('.status');s.className='status '+d.status;s.textContent=d.status;
+  if(det){det.dataset.status=d.status;var s=det.querySelector('.status');s.className='status '+d.status;s.textContent=lab;
    if(d.status==='candidate'&&!det.querySelector('.rq-actions')&&acts[id])det.querySelector('h3').insertAdjacentElement('afterend',acts[id]);
    var h=det.querySelector('h3');h.firstChild.nodeValue=d.label+' ';var inp=det.querySelector('input[name=label]');if(inp)inp.value=d.label;}
   var c=d.counts,pct=c.total?Math.round(100*c.reviewed/c.total):0;
