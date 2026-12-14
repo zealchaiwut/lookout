@@ -166,6 +166,7 @@ def next_actions(vault_dir: Path, project: str) -> list[dict]:
     if pages:
         n = len(pages)
         acts.append({"n": n, "text": f"Check {n} wiki page{'s' * (n != 1)} with unverified steps or open questions",
+                     "sub": "Opens " + str(pages[0]).replace("-", " ").replace("_", " "),
                      "href": project_url(project, "wiki", pages[0], rel_to=_HOME(project))})
     n = _missing_sources(vault_dir, project)
     if n:
@@ -200,7 +201,8 @@ def render_start_here(vault_dir: Path, project: str) -> str:
         return '<p class="ph-clear">All clear — nothing is waiting on you.</p>'
     cards = "".join(
         f'<li class="ph-card{" accent" if i == 0 else ""}"><a href="{html.escape(a["href"])}">'
-        f'<span class="ph-num">{i + 1}</span><span class="ph-text">{html.escape(a["text"])}</span></a></li>'
+        f'<span class="ph-num">{i + 1}</span><span class="ph-text"><b>{html.escape(a["text"])}</b>'
+        + (f'<small>{html.escape(a["sub"])}</small>' if a.get("sub") else "") + '</span></a></li>'
         for i, a in enumerate(acts))
     return f'<section class="ph-start"><h2>Start here</h2><ol class="ph-cards">{cards}{extra}</ol></section>'
 
@@ -359,7 +361,8 @@ def render_main_features(vault_dir: Path, project: str, trace_page: bool = True)
         return ""
     esc = html.escape
     lis = "".join(
-        f'<li class="ph-feat" data-feature="{esc(c["id"])}"><h3>{esc(c["label"])}</h3><p>{esc(c["summary"])}</p>'
+        f'<li class="ph-feat" data-feature="{esc(c["id"])}"><h3>{esc(c["label"])}</h3>'
+        + (f'<p>{esc(c["summary"])}</p>' if c["summary"] != c["label"] else "")
         + "".join(f'<a href="{esc(h)}">{n}</a> ' for n, h in c["links"]) + "</li>"
         for c in cards)
     return f'<section class="ph-features"><h2>Main features</h2><ul class="ph-feat-grid">{lis}</ul></section>'
@@ -478,6 +481,12 @@ def _commander_entry(entries: list[dict]) -> None:
         c["cause"] = c["fix"] = ""
 
 
+def _fix_link(fix: str) -> str:
+    """Fix text with the first word Resync linked to the Resync page (works without JS)."""
+    t = html.escape(fix)
+    return t + (' <a class="ph-act" href="../resync.html">Open Resync</a>' if "Resync" in t else "")
+
+
 def render_data_sources(vault_dir: Path, project: str) -> str:
     entries = data_sources(vault_dir, project)
     _commander_entry(entries)
@@ -490,7 +499,7 @@ def render_data_sources(vault_dir: Path, project: str) -> str:
         else:
             lis.append(f'<li class="ph-src missing"><span class="ph-sq" aria-hidden="true"></span>'
                        f'<b>{esc(e["label"])}</b> <span class="ph-state">missing</span>'
-                       f'<span class="ph-cause">{esc(e["cause"])} {esc(e["fix"])}</span></li>')
+                       f'<span class="ph-cause">{esc(e["cause"])} {_fix_link(e["fix"])}</span></li>')
     return f'<section class="ph-sources"><h2>Data sources</h2><ul class="ph-src-list">{"".join(lis)}</ul></section>'
 
 
