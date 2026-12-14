@@ -303,6 +303,70 @@ a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visibl
 
 /* --- */
 /* ux:wiki */
+.layout:has(.wiki-layout) > .sidebar { display: none; }
+.wiki-layout { flex-wrap: nowrap; gap: 32px; max-width: none; }
+.wiki-layout .on-this-page { flex: 0 0 216px; max-width: 216px; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; }
+.wiki-layout .on-this-page a, .wiki-layout .on-this-page summary { min-height: 44px; display: flex; align-items: center; box-sizing: border-box; }
+.wiki-layout .on-this-page summary { padding: 6px 12px; font-size: 13px; color: var(--muted); cursor: pointer; }
+.wiki-layout .on-this-page a.nav-current { color: var(--on-ink); background: var(--ink); }
+.wiki-layout .on-this-page .nav-off { display: block; padding: 6px 12px; font-size: 13px; }
+.wiki-main { flex: 1 1 0; }
+.wiki-main a { color: var(--link); }
+.wiki-main .wiki-title { font: 400 48px/1.05 var(--font-title); letter-spacing: 0; }
+.wiki-main h2 { font: 400 28px/1.15 var(--font-title); }
+.wiki-main code { font-size: 12px; }
+.wiki-links { gap: 8px; }
+.wiki-links a, .step-meta a, .step-meta code { min-height: 44px; display: inline-flex; align-items: center; box-sizing: border-box; }
+.wiki-links a { padding: 0 14px; border: 1px solid var(--rule-solid); border-radius: 8px; background: var(--paper-2); text-decoration: none; }
+.wiki-chips .chip { background: var(--paper-2); font-size: 13px; }
+.screen-card a { min-height: 44px; display: inline-flex; align-items: center; }
+.step-card { background: var(--paper-2); border-color: var(--rule); padding: 12px 16px; }
+.step-card:not(.step-bad) .step-formula { display: none; }
+.step-card:not(.step-bad):target .step-formula { display: block; }
+.step-card.step-bad { border: 2px solid var(--accent); background: var(--accent-tint-2); padding: 18px 16px; }
+.step-card.step-bad .step-num { font-size: 40px; width: 32px; }
+.step-card.step-bad .badge-step { background: var(--accent); color: var(--on-ink); font-weight: 600; }
+.step-num { min-width: 32px; min-height: 44px; display: inline-flex; align-items: flex-start; color: var(--muted); }
+.step-card:not(.step-bad) .badge-step { background: transparent; color: var(--muted); font-weight: 400; padding-left: 0; padding-right: 0; }
+.step-card:not(.step-bad) .step-body b { font-weight: 500; }
+.step-meta { overflow-wrap: anywhere; word-break: break-word; display: flex; flex-wrap: wrap; column-gap: 8px; align-items: center; }
+.step-code { overflow-wrap: anywhere; }
+.lead-bad { color: var(--kind-bug); font-weight: 600; }
+.settings-table td:first-child code { white-space: nowrap; }
+.settings-table td, .settings-table th { vertical-align: top; }
+.settings-table td a { display: inline-flex; min-height: 24px; align-items: center; overflow-wrap: anywhere; }
+.wiki-main .q-answer summary { display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; background: var(--ink); color: var(--on-ink);
+  border-radius: 8px; cursor: pointer; font-weight: 500; list-style: none; }
+.q-answer summary::-webkit-details-marker { display: none; }
+.q-answer[open] summary { background: var(--muted); }
+.q-answer button { min-height: 44px; }
+.q-answer input, .q-answer textarea { max-width: 100%; box-sizing: border-box; }
+.wiki-questions { border-color: var(--accent); background: var(--paper-2); }
+.issue-list a { display: inline-flex; min-height: 44px; align-items: center; }
+.api-schema > summary, .nav-more > summary { cursor: pointer; }
+.api-schema > summary { display: inline-flex; align-items: center; min-height: 44px; color: var(--link); }
+.wiki-section h3 { font-size: 16px; margin: 1.2rem 0 .4rem; }
+.wiki-section .table-wrap { background: var(--paper-2); }
+.empty-note { max-width: 60ch; }
+.wiki-main :focus-visible, .on-this-page :focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+@media (max-width: 900px) {
+  .wiki-layout { flex-direction: column; gap: 16px; }
+  .wiki-layout .on-this-page { flex: none; max-width: none; width: 100%; position: static; max-height: none; flex-direction: row; flex-wrap: nowrap;
+    overflow-x: auto; gap: 4px; padding-bottom: 4px; }
+  .wiki-layout .on-this-page .nav-label, .wiki-layout .on-this-page .nav-more { display: none; }
+  .wiki-layout .on-this-page a { flex: none; white-space: nowrap; }
+  .wiki-main { width: 100%; }
+  .wiki-main .wiki-title { font-size: 40px; }
+  .wiki-where { flex-basis: 100%; min-width: 0; }
+  .settings-table, .settings-table tbody, .settings-table tr, .settings-table td { display: block; width: 100%; box-sizing: border-box; }
+  .settings-table thead { position: absolute; left: -9999px; }
+  .settings-table tr { padding: 10px 0; border-bottom: 1px solid var(--rule); }
+  .settings-table td { border: 0; padding: 4px 16px; overflow-wrap: anywhere; }
+  .settings-table td::before { content: attr(data-label); display: block; font: 500 11px var(--font-label); color: var(--muted); text-transform: uppercase; }
+  .step-card { flex-wrap: wrap; }
+  .step-card .badge-step { margin-left: 48px; }
+}
+@media (prefers-reduced-motion: no-preference) { .wiki-main a, .wiki-links a { transition: background-color .15s; } }
 /* /ux:wiki */
 
 /* --- */
