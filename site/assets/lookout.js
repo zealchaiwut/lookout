@@ -600,6 +600,7 @@ document.querySelectorAll('section.fp').forEach(function(sec){
       if (summary && total && (st.running || done || bad)) {
         summary.textContent = st.running ? "Step " + Math.min(done + bad + 1, total) + " of " + total + " running"
           : bad ? bad + " of " + total + " steps need attention" : "All " + total + " steps finished";
+        summary.classList.toggle("rs-summary-bad", !!bad && !st.running);
       }
       var any = Object.keys(st.signin || {})[0];
       var lab = form.querySelector("[data-signin-label]");
@@ -607,6 +608,11 @@ document.querySelectorAll('section.fp').forEach(function(sec){
         lab.textContent = st.signin[any].label;
         if (box) box.setAttribute("data-state", st.signin[any].state === "needs_login" ? "needs_login" : "ok");
       }
+    }
+    function reveal(el) {
+      if (!el || !el.scrollIntoView) return;
+      var calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+      el.scrollIntoView({ block: "nearest", behavior: calm ? "auto" : "smooth" });
     }
     function poll() {
       send("/resync/status", { headers: { Accept: "application/json" } })
@@ -617,7 +623,10 @@ document.querySelectorAll('section.fp').forEach(function(sec){
           clearInterval(timer);
           if (start) { start.disabled = false; start.textContent = "Run again"; }
           var failed = (st.steps || []).some(function (s) { return s.state === "failed" || s.state === "needs_login"; });
-          if (!failed) location.assign(location.href);
+          if (failed) { reveal(form.querySelector(".rs-failed, .rs-needs_login")); return; }
+          // The pages reload to show new data; remember the result so the panel can say it finished.
+          try { sessionStorage.setItem("rs-finished", "1"); } catch (e) {}
+          location.assign(location.href);
         })
         .catch(function () {});
     }
@@ -634,10 +643,20 @@ document.querySelectorAll('section.fp').forEach(function(sec){
         clearInterval(timer);
         timer = setInterval(poll, 1000);
         poll();
+        reveal(summary);
       });
     });
     send("/resync/status", { headers: { Accept: "application/json" } }).then(function (r) { return r.json(); })
-      .then(function (st) { if (st.running) { timer = setInterval(poll, 1000); paint(st); } }).catch(function () {});
+      .then(function (st) {
+        if (st.running) { timer = setInterval(poll, 1000); paint(st); return; }
+        var fin = false;
+        try { fin = sessionStorage.getItem("rs-finished") === "1"; sessionStorage.removeItem("rs-finished"); } catch (e) {}
+        if (!fin || !(st.steps || []).length) return;
+        paint(st);
+        if (summary) summary.textContent = "Resync finished. These pages show the new data.";
+        var tg = document.querySelector("[data-resync-toggle]");
+        if (tg && form.closest("#resync-panel")) tg.click();
+      }).catch(function () {});
   });
 })();
 

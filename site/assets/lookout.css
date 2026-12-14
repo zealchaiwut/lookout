@@ -336,6 +336,28 @@ a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visibl
 
 /* --- */
 /* ux:resync */
+.rs-sub { line-height: 1.45; }
+.rs-opt > span:not(.rs-est) { min-width: 0; }
+.rs-opt .rs-sub { display: inline-block; margin-top: 2px; }
+.rs-signin { margin-left: 26px; }
+.rs-signin-head b { font-weight: 600; }
+.rs-signin:not([data-state]) .rs-dot { background: transparent; border: 2px solid var(--muted); box-sizing: border-box; }
+.rs-summary { font-weight: 600; color: var(--ink); }
+.rs-summary.rs-summary-bad { color: var(--accent); }
+.rs-step[class*="rs-failed"] .rs-label, .rs-step.rs-needs_login .rs-label { font-weight: 600; }
+.rs-done .rs-note { color: var(--muted); }
+.rs-pending .rs-label { color: var(--muted); }
+.rs-pending .rs-mark { background: var(--rule-soft); border: 1px solid var(--rule-solid); box-sizing: border-box; color: var(--muted); }
+@media (max-width: 720px) {
+  .rs-form { gap: 10px; }
+  .rs-form fieldset { gap: 6px; }
+  .rs-form legend { margin-bottom: 4px; }
+  .rs-signin { margin-left: 0; padding: 10px 12px; gap: 6px; }
+  .rs-indent { padding-left: 24px; min-height: 40px; }
+  .rs-opt .rs-sub { display: block; }
+  .rs-note { max-width: 50%; }
+  .rs-step { min-height: 36px; }
+}
 /* /ux:resync */
 
 /* --- */
