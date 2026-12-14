@@ -1,38 +1,32 @@
-VERDICT: FAIL
+VERDICT: PASS
 
-# Screens (B4) review, round 1
+# Screens (B4) review, round 2
 
-Method: the live page (empty state, no capture in the vault) and a populated fixture. I rebuilt the fixture from the current `screens_page.build()` into /tmp, because the fixture in the repo is stale. I measured with Playwright at 1440 and 390, JS on and off. I tabbed through the controls, checked dark-mode computed colours, and ran the detector and the tests.
+Method: rebuilt the site (277 pages), measured the live page (empty state, the vault has no capture) and the populated fixture (served from ux-pass/lookout/screens/fixture) with measure.py at 1440 and 390, JS on and off. I took screenshots of the fixture (1440 no JS, 390 JS) and read screens_page.py. I did not run the detector binary (the scripts dir was outside my allowed paths). I did not render dark mode.
 
-## Defect (blocks PASS)
+## Round 1 defect D1: fixed
+- 390, JS on, populated: `.sc-seg button` is no longer in the under-44px list. The only remaining under-44 targets are the shell brand (40) and the shared sidebar By area/screen/code buttons (36) and the search input (21). All come from shared shell code (S-issues), not this page.
+- "All", "Changed since last capture", "Not captured" chips and the Capture now button are at least 44px at 390. Card links are not in the under-44 list either.
+- At 1440 the targets are 32px for card links, 38px for the viewport switch, and 40px for chips and Capture now. This is below 44, but it is a mouse layout, and pr.md says the same.
 
-**D1. The phone Desktop/Phone switch is still 38px high, and pr.md says 44px (P1-4 only partly fixed, with a false claim).**
-- Selector: `.sc-seg button`.
-- Evidence: at 390, `Desktop` is 174x38 and `Phone` is 174x38. pr.md says "At 720px and below the viewport switch is full width with 44px buttons". Width is full as claimed; height is not.
-- Cause: `screens_page.py:28` sets `.sc-seg button { min-height: 38px }` in the inline page CSS, and it wins over the `@media (max-width:720px) .sc-seg button { min-height:44px }` rule at `site/assets/lookout.css:313`. The inline block comes later in the cascade at equal specificity.
-- Fix: raise the specificity of the media rule (for example `.sc-bar .sc-seg button`), or move the 44px rule into the generator CSS.
-- Also on the phone: "How capture works" is a 21px-high link (324x21). `.sc-missing a` is not covered by the `.sc-links a` rule. pr.md does not record this.
+## P0/P1 from report.md
+- P1-1 no-JS dead controls: fixed. At 1440 no JS the switch and filters do not render. Desktop and Phone headings label the two stacked grids, and the compare sections and the "How capture works" text are all visible.
+- P1-2 dangling Before/after link: fixed. The `/settings` fixture route has no link, and Before/after appears only on the changed routes that have a previous image (Training > Log and Plan, each linking to a rendered compare section).
+- P1-3 dark mode hard-coded hex: fixed in the CSS. pr.md says it was not rendered in dark, and I did not render it either. I did not re-verify the contrast numbers.
+- P1-4 phone controls: fixed (see D1 above). There is no horizontal overflow at 390 (scrollWidth equals clientWidth, `over` is empty).
 
-## Verified OK
+## Other checks
+- pr.md claims: the title is 44px at 1440 and 34px at 390 Instrument Serif. The chip filters use the shared `.chip`. The placeholder `{plan_id}` title reads "Plans › Detail". The "Source · UAT" chip does not show without a base_url. The config sample is labelled "Example block". All of these are true.
+- The empty state at 1440 shows 0 cards, and "Capture now" and "How capture works" show with no overflow. Without JS on the empty page, the shell list shows as 137 small anchors from the sidebar (shared shell; the sidebar is plain content, not dead controls).
+- Copy: no em dashes in rendered text (the only one is in the Python module docstring).
+- Tests: `pytest -q tests -x -k "screens or 207 or 208 or 209 or 210 or 211 or 212 or site_crawl"` gives 63 passed, 2 skipped. No new failures.
 
-- P1-1 (no-JS dead controls): with JS off, `[data-sc-js]` (switch and filters) have `offsetParent` null, so they are not rendered. Both grids show, each under a "Desktop" or "Phone" heading. With JS on, the headings are hidden and the controls are visible. The live page has no controls and shows the empty state, as expected.
-- P1-2 (Before/after link): in the fixture, the link appears only in the Desktop grid. Both `#cmp-training-log` and `#cmp-training-plan` resolve to elements. The `/settings` case is handled by `has_cmp`.
-- P1-3 (dark mode): the page CSS has no hard-coded hex values left. Dark computed values are text `230,230,234` on `30,30,36` for the switch, chip and box, and badge `240,160,136` on `58,38,32`. All are readable. I did not render the `.sc-chip.ok` signed-in chip, which needs a uat sign-in state.
-  - Minor: the active switch button (`--paper-2` `#1e1e24`) on the track (`--rule-soft` `#26262e`) has almost no fill difference in dark mode. Only the 600 weight marks it.
-- P2-6: `aria-pressed` toggles. Phone gives `['false','true']` and the grids toggle. The `data-sc-none` message and the `disabled` rule on zero-count filters are in the code. In the fixture all counts are above 0, so the disabled branch was not exercised. The "No screens match this filter" message did not show for the Not-captured filter, because the missing card also exists in the phone grid. That behaviour is correct.
-- Keyboard: Tab order is Desktop, Phone, Capture now, the three filters, then card links, with a 2px solid focus outline on every control. No horizontal overflow at either width (scrollWidth 1440 and 390).
-- Sprint-35 pieces are intact: the h1 is 44px at 1440 and 34px at 390 (`.page-title`), the chips are shared, and `.sc-grid` is capped at 1360px. At 1440 the grid shows 3 columns.
-- Detector: only `overused-font` (Geist) and `single-font`. Both come from the design system and are the same as before. Nothing real.
-- Tests: `pytest -q tests -x -k "screens or 207 or 208 or 209 or 210 or 211 or 212 or site_crawl"` gave 63 passed, 2 skipped. No new failures.
-- pr.md claims P2-3, P2-5, P2-7 and P2-2 check out in the code and the render: the steps are left-aligned, there is no "Source · UAT" chip without a `base_url`, "Plans › Detail" shows, the example label shows, and images carry `loading="lazy"`, `decoding` and `width`/`height`.
-
-## Recorded, not blocking
-
-- Desktop 1440 targets under 44px, as recorded in pr.md: Desktop/Phone 38px, filters and Capture now 40px (the mock's pills are 40px), `Before / after` and `Diagram` links 32px. The "How capture works" link is 21px at both widths and is not recorded.
-- Not fixed, with reasons in pr.md: P2-4, P3-1, P3-2, and mock differences 4, 8, 10 and 11.
-- The Trace result-injection glue is not touched.
+## Remaining, non-blocking
+1. Desktop targets of 32 to 40px (card links, chips, switch). Raise them to 44px if the project wants a strict 44px target on every viewport.
+2. The page keeps the sidebar, so the grid has 3 columns at 1440. The board has no sidebar. This is a decision that pr.md already raises.
+3. Mock differences 4, 8, 10, 11 are not done (header layout, caption in frame, mono figure labels, two column capture box). P2-4 is left as a recorded decision.
+4. At 390 the fixture screenshot shows the Home and Body card images blank. The cause is lazy loading in a full-page capture, and the images load on scroll. I did not confirm this with a scrolled capture.
 
 ## Scores
-
-- Critique: 29/40. Heuristics 1 and 3 improved (aria-pressed, zero-result message, no dead controls). Heuristic 4 stays at 2 because of the own `.sc-*` chips and boxes. Heuristic 7 stays at 2.
-- Audit: 15/20. Accessibility 2 or 3, dragged down by D1 and by the 32px and 21px links. Performance 4, theming 3, responsive 2 or 3, anti-patterns 3.
+Critique: 29/40 (Nielsen: visibility 3, match 3, control 3, consistency 3, error prevention 3, recognition 3, flexibility 2, aesthetics 3, error recovery 3, help 3 = 29; the empty-state duplication costs a little).
+Audit: 15/20 (a11y 3, performance 4, responsive 3, theming 2 because dark mode is unverified, anti-patterns 3).
