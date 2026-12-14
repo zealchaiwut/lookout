@@ -310,7 +310,9 @@ document.querySelectorAll('section.fp').forEach(function(sec){
  sec.querySelectorAll('.chip').forEach(function(c){c.addEventListener('click',function(e){e.preventDefault();
   filt=c.dataset.filter;sec.querySelectorAll('.chip').forEach(function(x){x.classList.toggle('on',x===c);x.setAttribute('aria-pressed',x===c?'true':'false')});apply();});});
  sec.querySelectorAll('.fp-row a').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();
-  show(a.parentNode.dataset.id);});});
+  show(a.parentNode.dataset.id);
+  if(window.matchMedia&&window.matchMedia('(max-width: 800px)').matches){var dd=sec.querySelector('.detail.sel');
+   if(dd&&dd.scrollIntoView)dd.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});}});});
  sec.querySelectorAll('.next-area').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();
   area(a.dataset.next);});});
  function hash(){var h=decodeURIComponent(location.hash.slice(1)),pre='d-'+sec.dataset.project+'-',id=null;
@@ -339,7 +341,7 @@ document.querySelectorAll('section.fp').forEach(function(sec){
  function apply(d){var id=d.id,lab={confirmed:'Confirmed',dismissed:'Dismissed',candidate:'To review'}[d.status]||d.status;
   var r=sec.querySelector('.fp-row[data-id="'+id+'"]'),det=sec.querySelector('.detail[data-id="'+id+'"]');
   if(r){r.dataset.status=d.status;var b=r.querySelector('.badge');b.className='badge '+d.status;b.textContent=lab;r.querySelector('.rl b').textContent=d.label;}
-  if(det){det.dataset.status=d.status;var s=det.querySelector('.status');s.className='status '+d.status;s.textContent=d.status;
+  if(det){det.dataset.status=d.status;var s=det.querySelector('.status');s.className='status '+d.status;s.textContent=lab;
    if(d.status==='candidate'&&!det.querySelector('.rq-actions')&&acts[id])det.querySelector('h3').insertAdjacentElement('afterend',acts[id]);
    var h=det.querySelector('h3');h.firstChild.nodeValue=d.label+' ';var inp=det.querySelector('input[name=label]');if(inp)inp.value=d.label;}
   var c=d.counts,pct=c.total?Math.round(100*c.reviewed/c.total):0;
@@ -567,12 +569,19 @@ document.querySelectorAll('section.fp').forEach(function(sec){
   chip("[data-filter-kind]", "data-filter-kind", "kind", true);
   var sel = page.querySelector("[data-filter-feature]");
   if (sel) sel.addEventListener("change", function () { state.feature = sel.value; apply(); });
-  rows.forEach(function (r) {
-    r.classList.add("is-collapsed");
-    r.querySelector("[data-finding-toggle]").addEventListener("click", function (e) {
-      if (e.target.closest("form,a")) return;
-      r.classList.toggle("is-collapsed");
+  var LABEL = {confirmed: "Confirmed", dismissed: "Dismissed"};
+  page.classList.add("js");
+  function setOpen(r, open) {
+    r.classList.toggle("is-collapsed", !open);
+    var t = r.querySelector("[data-finding-toggle]");
+    if (t) t.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+  rows.forEach(function (r, i) {
+    setOpen(r, i === 0);
+    r.querySelector("[data-finding-toggle]").addEventListener("click", function () {
+      setOpen(r, r.classList.contains("is-collapsed"));
     });
+    var err = r.querySelector(".finding-error");
     r.querySelectorAll("form[data-finding-action]").forEach(function (f) {
       // Post into a hidden frame: the JSON reply updates the row, the page never reloads.
       var fr = page.querySelector("iframe[name=finding-sink]");
@@ -584,14 +593,19 @@ document.querySelectorAll('section.fp').forEach(function(sec){
       f.addEventListener("submit", function () {
         var redirect = f.querySelector("input[name=redirect]");
         if (redirect) redirect.disabled = true;  // ask for JSON, not the 303 back to the page
+        if (err) err.hidden = true;
         fr.onload = function () {
           var j = null;
-          try { j = JSON.parse(fr.contentDocument.body.textContent); } catch (err) { j = null; }
+          try { j = JSON.parse(fr.contentDocument.body.textContent); } catch (e2) { j = null; }
           if (redirect) redirect.disabled = false;
-          if (!j || !j.ok) { window.alert("Could not save. Is the site served with serve_site.py?"); return; }
+          if (!j || !j.ok) {
+            if (err) { err.textContent = "Could not save this change. Try again."; err.hidden = false; }
+            return;
+          }
           r.setAttribute("data-status", j.status);
           var bd = r.querySelector("[data-status-badge]");
-          bd.textContent = j.status; bd.className = "badge badge-" + j.status;
+          bd.textContent = LABEL[j.status] || ""; bd.hidden = !LABEL[j.status];
+          bd.className = "badge badge-" + j.status;
           counts(); apply();
         };
       });
@@ -628,7 +642,11 @@ document.querySelectorAll('section.fp').forEach(function(sec){
       }
       var any = Object.keys(st.signin || {})[0];
       var lab = form.querySelector("[data-signin-label]");
-      if (any && lab) lab.textContent = st.signin[any].label;
+      if (any && lab) {
+        lab.textContent = st.signin[any].label;
+        var dot = form.querySelector("[data-signin-dot]");
+        if (dot) dot.className = "rs-dot " + (st.signin[any].state === "needs_login" ? "rs-dot-bad" : "rs-dot-ok");
+      }
     }
     function poll() {
       send("/resync/status", { headers: { Accept: "application/json" } })
@@ -639,7 +657,11 @@ document.querySelectorAll('section.fp').forEach(function(sec){
           clearInterval(timer);
           if (start) { start.disabled = false; start.textContent = "Run again"; }
           var failed = (st.steps || []).some(function (s) { return s.state === "failed" || s.state === "needs_login"; });
-          if (!failed) location.assign(location.href);
+          if (!failed) {
+            var done = form.querySelector("[data-rs-status]");
+            if (done) done.textContent = "Done. Reloading the pages with the new data.";
+            setTimeout(function () { location.assign(location.href); }, 1500);
+          }
         })
         .catch(function () {});
     }
@@ -656,6 +678,8 @@ document.querySelectorAll('section.fp').forEach(function(sec){
         clearInterval(timer);
         timer = setInterval(poll, 1000);
         poll();
+        var ol = form.querySelector(".rs-steps");
+        if (ol && ol.scrollIntoView) ol.scrollIntoView({ block: "nearest" });
       });
     });
     if (location.protocol === "file:") return; // opened from disk: there is no server to ask
@@ -669,11 +693,15 @@ document.querySelectorAll('section.fp').forEach(function(sec){
   var root = document.querySelector("[data-sc]");
   if (!root) return;
   var vp = "desktop", flt = "all";
+  document.querySelectorAll("[data-sc-js]").forEach(function (n) { n.hidden = false; });
+  document.querySelectorAll("[data-sc-nojs]").forEach(function (n) { n.hidden = true; });
   function apply() {
     root.querySelectorAll("[data-sc-grid]").forEach(function (g) { g.hidden = g.getAttribute("data-vp") !== vp; });
     root.querySelectorAll(".sc-card").forEach(function (c) {
       c.hidden = flt !== "all" && c.getAttribute("data-flag") !== flt;
     });
+    var none = root.querySelector("[data-sc-none]");
+    if (none) none.hidden = !!root.querySelector("[data-sc-grid]:not([hidden]) .sc-card:not([hidden])");
   }
   document.querySelectorAll("[data-sc-vp]").forEach(function (b) {
     b.addEventListener("click", function () {
