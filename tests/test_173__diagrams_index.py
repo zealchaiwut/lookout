@@ -67,8 +67,8 @@ def _html(site):
 
 def test_173__title_chips_and_counts(site):
     h = _html(site)
-    assert "<h1>Diagrams</h1>" in h
-    for lab in ("All · 6", "System · 1", "Screens · 3", "Features · 2"):
+    assert '<h1 class="page-title">Diagrams</h1>' in h
+    for lab in ("All · 5 of 6", "System · 1", "Screens · 2 of 3", "Features · 2"):
         assert lab in h
 
 

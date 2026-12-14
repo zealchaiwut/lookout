@@ -371,7 +371,7 @@ document.querySelectorAll('section.fp').forEach(function(sec){
     chips.forEach(function (c) {
       c.addEventListener("click", function () {
         var f = c.getAttribute("data-dx-filter");
-        chips.forEach(function (x) { x.classList.toggle("on", x === c); });
+        chips.forEach(function (x) { x.classList.toggle("on", x === c); x.classList.toggle("filter-chip--active", x === c); x.setAttribute("aria-pressed", x === c ? "true" : "false"); });
         document.querySelectorAll(".dx-card").forEach(function (card) {
           card.hidden = f !== "all" && card.getAttribute("data-kind") !== f;
         });

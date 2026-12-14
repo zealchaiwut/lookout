@@ -332,6 +332,17 @@ a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visibl
 
 /* --- */
 /* ux:diagrams */
+.dx-section .dx-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 16px; }
+.dx-section[data-kind="grid"] .dx-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
+.dx-card .dx-thumb { height: 150px; background: var(--paper); }
+.dx-card .dx-body { padding: 14px 16px; }
+.dx-card .dx-body b { color: var(--ink); }
+.dx-card.dx-missing .dx-thumb.dx-band { height: auto; min-height: 150px; flex-direction: column; gap: 10px; padding: 16px 24px; text-align: center; background: var(--accent-tint-2); border-bottom-color: var(--accent-tint-2); }
+.dx-card[data-kind="system"] { border: 1.5px solid var(--ink); }
+.dx-card[data-kind="system"].dx-missing { border: 1.5px dashed var(--accent); }
+.dx-card .dx-build { background: var(--paper-2); color: var(--accent); border-color: var(--accent); }
+.dx-card .dx-build:disabled { opacity: .6; cursor: not-allowed; }
+.dx-card:focus-visible, .dx-build:focus-visible, .filter-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* /ux:diagrams */
 
 /* --- */

@@ -46,7 +46,7 @@ def test_174__missing_card_has_reason_and_button(site):
     assert "could not resolve" in card
     assert "Build diagram" in card
     assert 'action="/build/diagram/proj/screen/frontend-pages-training-log-html-performance"' in card
-    assert "dx-missing { border: 2px dashed" in (site / "style.css").read_text()
+    assert "dx-missing { border: 1px dashed" in (site / "style.css").read_text()
 
 
 def test_174__missing_diagram_url_redirects_never_404(server):
