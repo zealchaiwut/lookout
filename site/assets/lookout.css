@@ -318,6 +318,25 @@ a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visibl
 /* --- */
 
 /* ux:diagrams */
+/* A4 shared diagram sizing: diagrams keep natural size inside a scroll container
+   (Trace, Map, Diagrams feature pages) with an edge-shadow scroll cue. */
+.dx-view, .trace-diagram, .mp-diagram {
+  overflow-x: auto; max-width: 100%; overscroll-behavior-x: contain;
+  background-image:
+    linear-gradient(to right, var(--paper-2) 30%, transparent),
+    linear-gradient(to left, var(--paper-2) 30%, transparent),
+    linear-gradient(to right, rgba(0,0,0,.16), transparent),
+    linear-gradient(to left, rgba(0,0,0,.16), transparent);
+  background-position: left center, right center, left center, right center;
+  background-size: 24px 100%, 24px 100%, 10px 100%, 10px 100%;
+  background-repeat: no-repeat;
+  background-attachment: local, local, scroll, scroll;
+}
+.dx-view, .trace-diagram { background-color: var(--paper-2); }
+.dx-view { margin: 0 0 16px; }
+.dx-view > svg[role="img"] { max-width: none !important; width: var(--dw, 100%); height: auto; }
+.dx-view:focus-visible, .trace-diagram:focus-visible, .mp-diagram:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mp-kind { font-size: 11px; }
 /* /ux:diagrams */
 
 /* --- */

@@ -36,6 +36,15 @@ CSS = """
 .dx-thumb svg { max-width: 100%; height: 90px; }
 """
 
+def _scroll_figure(svg):
+    """Wrap a feature diagram in a keyboard-reachable scroll container; the CSS keeps
+    the diagram at its natural width (--dw) so it scrolls instead of shrinking."""
+    m = re.search(r'viewBox="0 0 (\d+(?:\.\d+)?) ', svg)
+    dw = f' style="--dw:{m.group(1)}px"' if m else ""
+    return (f'<figure class="dx-view" tabindex="0" role="group" '
+            f'aria-label="Diagram, scrolls sideways when wide"{dw}>{svg}</figure>')
+
+
 _ORDER = {"page": 0, "script": 1, "api": 2, "python": 3, "llm": 4, "db": 5}
 
 
@@ -242,7 +251,7 @@ def build(vault, project, targets_yaml=None, only=None):
         fname = f"feature-{_slug(f['id'])}.html"
         label = f.get("label") or f["id"]
         if nodes:
-            body = "".join(f'<figure>{d["svg"]}</figure>' for d in dr.render_diagrams(g, runtimes))
+            body = "".join(_scroll_figure(d["svg"]) for d in dr.render_diagrams(g, runtimes))
             summ = _plural(len(nodes), "node")
         else:
             body = "<p>No diagram has been traced for this feature yet.</p>"
