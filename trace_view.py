@@ -313,9 +313,10 @@ def render_trace_results(graphs: dict, query: str, extras: dict = None) -> str:
 
 def _search_form(query: str) -> str:
     return ('<form class="trace-search" role="search" action="index.html" method="get">'
+            '<label class="trace-field"><span>Symptom</span>'
             f'<input type="search" name="q" value="{escape(query)}" data-trace-search '
-            'placeholder="Describe a symptom, e.g. duplicate activity after sync" aria-label="Symptom search">'
-            '<button type="submit">Trace</button></form>')
+            'placeholder="e.g. duplicate activity after sync" aria-label="Symptom search"></label>'
+            '<button type="submit" class="btn btn-primary">Trace</button></form>')
 
 
 def _trace_context(project, graphs, vault):
@@ -337,25 +338,31 @@ def _feature_section(project, slug, g, vault, findings, hist, heading="h2") -> s
     extra = {"findings": findings, "history": hist.get(slug, {})}
     out = [f'<section class="trace-feature" id="trace-{escape(slug)}">'
            f'<{heading}>{escape(g.get("title") or slug)}</{heading}>']
+    n_nodes = len(build_trace_graph(g, "")["nodes"])
     try:
-        out.append(f'<figure class="trace-diagram" data-diagram="trace-{escape(slug)}">'
-                   f'{render_trace_svg(g, "", ctx)}</figure>' + render_trace_panel(g, "", ctx, extra))
+        out.append('<div class="trace-body"><figure class="trace-diagram" '
+                   f'data-diagram="trace-{escape(slug)}"><figcaption class="trace-toolbar">'
+                   f'<span>{n_nodes} nodes</span><span class="trace-hint">Click any box to open it</span>'
+                   f'<a class="trace-text-link" href="#trace-text-{escape(slug)}">Open as text list</a>'
+                   '</figcaption><div class="trace-scroll" tabindex="0" role="region" '
+                   f'aria-label="Trace diagram, scrolls sideways">{render_trace_svg(g, "", ctx)}</div></figure>'
+                   + render_trace_panel(g, "", ctx, extra) + '</div>')
     except Exception as exc:  # the text list below still renders
         print(f"trace_view: diagram skipped for {slug}: {exc}", file=sys.stderr)
-    out.append(f'<p><a class="trace-text-link" href="#trace-text-{escape(slug)}">Open as text list</a></p>'
-               f'<div class="trace-text" id="trace-text-{escape(slug)}">')
+    out.append(f'<details class="trace-details" id="trace-text-{escape(slug)}"><summary>Text list</summary>'
+               '<div class="trace-text">')
     for s in start_nodes(g):
         out.append(f'<h3>From {escape(nodes[s]["title"])} {_badge(nodes[s])}</h3><ol class="trace-paths">')
         for path in trace_back(g, s):
             out.append("<li>" + " -> ".join(
                 f'{escape(nodes[i]["title"])} {_badge(nodes[i])}' for i in path) + "</li>")
         out.append("</ol>")
-    out.append("</div></section>")
+    out.append("</div></details></section>")
     return "\n".join(out).replace(" -> ", " → ")
 
 
 def render_trace_empty(project: str) -> str:
-    return (f'<section class="trace-view"><h1>Trace — {escape(project)}</h1><div class="empty-state">'
+    return (f'<section class="trace-view"><h1>Trace</h1><div class="empty-state">'
             f'No traces for <strong>{escape(project)}</strong> yet. Traces are built from the feature graphs, '
             f'so confirm features, then run <code>python3 trace_graph.py {escape(project)} &lt;feature-id&gt;</code> '
             f'or Resync {escape(project)}.</div></section>')
@@ -366,11 +373,10 @@ def render_trace_html(project: str, graphs: dict, vault=None, query: str = "") -
     Each feature's diagram lives on its own page, <project>/trace/<feature-id>.html."""
     extras = search_extras(vault, project, graphs) if vault is not None else {}
     entries = build_index(graphs, extras)
-    out = [f'<section class="trace-view"><h1>Trace — {escape(project)}</h1>',
-           '<p class="legend">Search a symptom (feature, node, symbol, file or table words). '
-           'Each trace walks back from an endpoint to its sources.</p>',
+    out = ['<section class="trace-view"><h1>Trace</h1>',
+           '<p class="legend">Start from what you saw on screen; follow it back to the code and the data.</p>',
            _search_form(query), render_trace_results(graphs, query, extras),
-           '<ul class="trace-index">']
+           '<h2 class="trace-h">Features</h2><ul class="trace-index trace-feats">']
     anchors = _table_anchors(t for g in graphs.values() for n in g["nodes"]
                              for t in (n.get("reads") or []) + (n.get("writes") or []))
     tables = {}
@@ -378,18 +384,21 @@ def render_trace_html(project: str, graphs: dict, vault=None, query: str = "") -
         for n in g["nodes"]:
             for t in (n.get("reads") or []) + (n.get("writes") or []):
                 tables.setdefault(t, set()).add(slug)
+    rows = {"feature": [], "table": []}
     for e in entries:
         if e["kind"] == "node":
             continue
         href = f"{e['feature']}.html" if e["kind"] == "feature" else \
             f"{sorted(tables.get(e['label']) or [''])[0]}.html#" + anchors.get(e["label"], "table-" + anchor_slug(e["label"]))
-        out.append(f'<li data-index="{escape(" ".join(tokens(e["label"] + " " + " ".join(t for _, t in e["fields"]))))}" '
-                   f'data-kind="{e["kind"]}"><span class="tag">{e["kind"].upper()}</span> '
-                   f'<a href="{escape(href)}">{escape(e["label"])}</a></li>')
-    out.append("</ul>")
-    out.append('<section class="trace-features"><h2>Features</h2><ul>' + "".join(
-        f'<li><a href="{escape(s)}.html">{escape(g.get("title") or s)}</a></li>'
-        for s, g in sorted(graphs.items())) + "</ul></section>")
+        cls = "chip" if e["kind"] == "feature" else "trace-table"
+        rows.setdefault(e["kind"], []).append(
+            f'<li data-index="{escape(" ".join(tokens(e["label"] + " " + " ".join(t for _, t in e["fields"]))))}" '
+            f'data-kind="{e["kind"]}"><a class="{cls}" href="{escape(href)}">{escape(e["label"])}</a></li>')
+    out.append("".join(rows["feature"]) + "</ul>")
+    others = [r for k, v in rows.items() if k != "feature" for r in v]
+    if others:
+        out.append(f'<details class="trace-details"><summary>Tables ({len(others)})</summary>'
+                   '<ul class="trace-index trace-tabs">' + "".join(others) + "</ul></details>")
     out.append("</section>")
     return "\n".join(out)
 
@@ -399,7 +408,7 @@ def render_trace_feature(project: str, slug: str, graphs: dict, vault=None) -> s
     g = graphs[slug]
     findings, hist = _trace_context(project, graphs, vault)
     anchors = _table_anchors(t for n in g["nodes"] for t in (n.get("reads") or []) + (n.get("writes") or []))
-    out = [f'<section class="trace-view"><p><a href="index.html">← Trace — {escape(project)}</a></p>',
+    out = [f'<section class="trace-view"><p><a class="trace-back" href="index.html">← Trace</a></p>',
            _feature_section(project, slug, g, vault, findings, hist, "h1")]
     tables = sorted({t for n in g["nodes"] for t in (n.get("reads") or []) + (n.get("writes") or [])})
     if tables:
@@ -557,13 +566,15 @@ def _panel_html(tg: dict, g: dict, ctx: dict, extra: dict) -> str:
         hist = len((extra.get("history") or {}).get(i) or [])
         settings = orig.get("settings") or []
         links = n["links"]
-        btn = (f'<a class="tp-btn" data-act="code" href="{esc(links["code"])}">Open code on GitHub</a>' if links["code"] else "") + \
-              f'<a class="tp-btn" data-act="wiki" href="{esc(links["wiki"])}">Wiki</a>'
-        rows = [("Runs on", esc(n["badge"])), ("File", f"<code>{esc(file)}</code>" if file else "—"),
-                ("Called by", lst(callers)), ("Calls", lst(callees)),
-                ("Writes" if n["runtime"] != "table" else "Written by", lst(writes or writers)),
-                ("Related settings", ", ".join(esc(x) for x in settings) or "—"),
-                ("Findings", str(len(fnd))), ("History", f"{hist} change(s)")]
+        btn = (f'<a class="tp-btn btn btn-primary" data-act="code" href="{esc(links["code"])}">Open code on GitHub</a>' if links["code"] else "") + \
+              f'<a class="tp-btn btn btn-secondary" data-act="wiki" href="{esc(links["wiki"])}">Wiki: {esc(g.get("title") or g.get("slug") or "feature")}</a>'
+        rows = [("Runs on", esc(n["badge"])), ("File", f"<code>{esc(file)}</code>" if file else ""),
+                ("Called by", lst(callers) if callers else ""), ("Calls", lst(callees) if callees else ""),
+                ("Writes" if n["runtime"] != "table" else "Written by", lst(writes or writers) if (writes or writers) else ""),
+                ("Related settings", ", ".join(esc(x) for x in settings)),
+                ("Findings", str(len(fnd)) if fnd else ""),
+                ("History", f"{hist} change{'s' if hist != 1 else ''}" if hist else "")]
+        rows = [(k, v) for k, v in rows if v]
         shot = ""
         if n["runtime"] == "screen" and ctx.get("vault") is not None:
             try:

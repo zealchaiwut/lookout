@@ -291,6 +291,53 @@ a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visibl
 
 /* --- */
 /* ux:trace */
+.trace-view .legend { margin: 0; color: var(--muted); font-size: 15px; }
+.trace-view h1 { font: 400 44px/1.1 'Instrument Serif', serif; margin: 0 0 6px; }
+.trace-search { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0; max-width: 720px; }
+.trace-field { flex: 1 1 280px; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px;
+  border: 1.5px solid var(--ink); border-radius: 10px; background: var(--paper-2); color: var(--muted); font-size: 14px; }
+.trace-field:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.trace-field input { flex: 1; min-width: 0; border: 0; background: transparent; outline: none; font-size: 16px; color: var(--ink); }
+.trace-search .btn { min-height: 48px; }
+.trace-results { margin: 8px 0 16px; display: flex; flex-direction: column; gap: 8px; }
+.trace-results p { margin: 0; }
+.trace-results .chips, .trace-feats, .trace-top { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0; }
+.trace-results .chip.best { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+.trace-h { font-size: 15px; margin: 20px 0 8px; color: var(--muted); font-weight: 500; }
+.trace-feats li[hidden], .trace-tabs li[hidden] { display: none; }
+.trace-details { margin: 16px 0; }
+.trace-details > summary { cursor: pointer; display: flex; align-items: center; min-height: 44px; font-size: 14px; color: var(--muted); }
+.trace-tabs { display: flex; flex-wrap: wrap; gap: 4px 16px; list-style: none; padding: 0; margin: 4px 0 0; font-family: var(--font-label); font-size: 13px; }
+.trace-tabs a { display: inline-flex; align-items: center; min-height: 44px; }
+.trace-back { display: inline-flex; align-items: center; min-height: 44px; }
+.trace-feature h1, .trace-feature h2 { font: 400 36px/1.15 'Instrument Serif', serif; margin: 0 0 12px; }
+.trace-body { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+.trace-diagram { flex: 999 1 560px; min-width: 0; margin: 0; background: var(--paper-2); border: 1px solid var(--rule-solid); border-radius: 12px; padding: 12px 16px; }
+.trace-toolbar { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; padding: 0 0 8px; border-bottom: 1px solid var(--rule-solid); font-size: 13px; color: var(--muted); }
+.trace-text-link { margin-left: auto; display: inline-flex; align-items: center; min-height: 44px; }
+.trace-scroll { overflow-x: auto; }
+.trace-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.trace-scroll svg { min-width: 2984px; }
+.trace-diagram .node-link:focus-visible .node rect { stroke: var(--accent); stroke-width: 3; }
+.trace-diagram .node.sel rect { stroke: var(--accent); stroke-width: 3; }
+.trace-body > .tp { flex: 1 1 280px; max-width: 320px; margin: 0; min-width: 0; }
+.tp dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 12px; margin: 10px 0; }
+.tp dd { margin: 0; overflow-wrap: anywhere; min-width: 0; }
+.tp dt { color: var(--muted); }
+.tp-links { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.tp-links .tp-btn { min-height: 44px; }
+.trace-text h3 { font-size: 14px; margin: 14px 0 4px; }
+.trace-text .runtime { font-family: var(--font-label); font-size: 11px; color: var(--muted); margin-left: 4px; }
+.trace-paths { padding-left: 1.2em; font-size: 14px; }
+.content .tp-links a.tp-btn { display: flex; padding: 0 18px; margin: 0; }
+.content .trace-feats a.chip, .content .trace-results a.chip { display: inline-flex; align-items: center; padding: 0 14px; margin: 0; min-height: 44px; line-height: 1.2; }
+.content .trace-results .chip.best { color: var(--on-ink); }
+.content .trace-tabs a, .content .trace-text-link, .content .trace-back { padding: 0; margin: 0; }
+@media (max-width: 720px) {
+  .trace-view h1, .trace-feature h1 { font-size: 34px; }
+  .trace-body > .tp { max-width: none; flex-basis: 100%; }
+  .trace-hint { display: none; }
+}
 /* /ux:trace */
 
 /* --- */

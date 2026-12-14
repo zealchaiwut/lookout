@@ -470,6 +470,16 @@ document.querySelectorAll('section.fp').forEach(function(sec){
   fromHash();
 })();
 
+// Trace: "Open as text list" opens the collapsed text list it points to.
+(function () {
+  "use strict";
+  function open() {
+    var d = location.hash && document.getElementById(location.hash.slice(1));
+    if (d && d.tagName === "DETAILS") d.open = true;
+  }
+  window.addEventListener("hashchange", open); open();
+})();
+
 // Trace side panel (#178): clicking a box swaps the panel; without JS the link navigates
 // and the panel shows the focal node.
 (function () {
