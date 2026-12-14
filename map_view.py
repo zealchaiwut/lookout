@@ -492,7 +492,7 @@ def render_map_page(project: str, graphs: dict, vault=None, targets_yaml=None, o
         main.append(
             f'<section class="mp-feature" id="feature-{esc(s)}" data-mp-feature="{esc(s)}">'
             f'<header class="mp-head"><div><div class="mp-kicker">Map · {esc(area_of(s))}</div>'
-            f'<h2>{esc(f["title"])}</h2></div>'
+            f'<h1 class="mp-title">{esc(f["title"])}</h1></div>'
             '<div role="group" aria-label="View" class="mp-switch">'
             '<button type="button" data-view="all" aria-pressed="true">Whole feature</button>'
             '<button type="button" data-view="focus" aria-pressed="false">Focus on selected</button>'

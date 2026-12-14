@@ -394,7 +394,7 @@ def render_page(project: str, findings: list, github: str = "", notes_html: str 
         f'<form method="post" action="/findings/{e(project)}/export" class="findings-export">'
         '<button class="btn btn-secondary" type="submit">Export confirmed as bulk-create file</button></form>'
         '</div>'
-        + (f'<details class="findings-notes"><summary>Wiki debug notes</summary>{notes_html}</details>'
+        + (f'<details class="findings-notes"><summary>Wiki debug notes</summary>{notes_html.replace('<h1>', '<h2>').replace('</h1>', '</h2>')}</details>'
            if notes_html else "")
         + '</section>')
 

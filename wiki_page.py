@@ -485,7 +485,7 @@ CSS = """
 .wiki-head { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
 .wiki-head-main { flex: 1 1 360px; display: flex; flex-direction: column; gap: 10px; }
 .wiki-kind { font: 500 12px var(--mono); color: var(--text-muted); text-transform: uppercase; }
-.wiki-title { margin: 0; font-size: 40px; line-height: 1.05; }
+.wiki-title { margin: 0; line-height: 1.05; }
 .wiki-summary { margin: 0; font-size: 18px; line-height: 1.5; }
 .wiki-chips { display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px; }
 .wiki-chips .chip { margin: 0; padding: 5px 10px; background: var(--paper-2); }

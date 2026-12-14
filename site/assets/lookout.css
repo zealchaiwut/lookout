@@ -122,7 +122,7 @@
 .mp-picker a[aria-current="true"] { background: var(--ink); color: var(--on-ink); font-weight: 500; }
 .mp-main { flex: 999 1 700px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
 .mp-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
-.mp-head h2 { margin: 4px 0 0; font: 400 40px/1.1 var(--font-title); }
+.mp-head .mp-title { margin: 4px 0 0; }
 .mp-feature { display: flex; flex-direction: column; gap: 16px; margin-bottom: 24px; }
 .mp-switch { display: none; gap: 4px; background: var(--paper-2); border-radius: 8px; padding: 3px; }
 .mp-js .mp-switch { display: flex; }
@@ -280,3 +280,52 @@ a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visibl
     display: inline-block; padding-block: 12px; margin-block: -12px;
   }
 }
+
+/* ---- page-scoped blocks: one per page branch, keep edits inside its own markers ---- */
+/* ux:findings */
+/* /ux:findings */
+
+/* --- */
+
+/* ux:trace */
+/* /ux:trace */
+
+/* --- */
+
+/* ux:features */
+/* /ux:features */
+
+/* --- */
+
+/* ux:screens */
+/* /ux:screens */
+
+/* --- */
+
+/* ux:wiki */
+/* /ux:wiki */
+
+/* --- */
+
+/* ux:map */
+/* /ux:map */
+
+/* --- */
+
+/* ux:overview */
+/* /ux:overview */
+
+/* --- */
+
+/* ux:diagrams */
+/* /ux:diagrams */
+
+/* --- */
+
+/* ux:resync */
+/* /ux:resync */
+
+/* --- */
+
+/* ux:write */
+/* /ux:write */
