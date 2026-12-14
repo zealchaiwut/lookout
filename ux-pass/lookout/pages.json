@@ -1,0 +1,12 @@
+{
+  "overview": "/perf-coach/index.html",
+  "features": "/perf-coach/features/index.html",
+  "screens": "/perf-coach/screens/index.html",
+  "wiki": "/perf-coach/wiki/race-finish-estimate.html",
+  "diagrams": "/perf-coach/diagrams/index.html",
+  "map": "/perf-coach/map/race-finish-estimate.html",
+  "trace": "/perf-coach/trace/index.html",
+  "findings": "/perf-coach/findings/index.html",
+  "resync": "/perf-coach/index.html",
+  "note": "resync is a slide-over panel: open /perf-coach/index.html (any project page) and click the 'Resync' button in the top bar (a[data-resync-toggle], panel #resync-panel). Fallback no-JS page: /resync.html. Other projects: asset-studio, commander, crux, viral-radar (same sub-paths)."
+}
