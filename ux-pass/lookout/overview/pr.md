@@ -44,7 +44,19 @@ Files changed: `project_home.py` (markup: Start here sub-line, feature summary d
 
 ## Score estimate
 
-Critique about 31/40 (was 26), Audit about 17/20 (was 14).
+Withdrawn. The reviewer's re-measured 28/40 and 15/20 stood before round 2; round 2 fixes the defects behind them but has not been re-scored.
+
+## Round 2 (fix of review.md, verdict FAIL)
+
+Root cause confirmed: `lookout.css` loads before `style.css`, so equal-specificity overrides lost. All `ux:overview` selectors are now prefixed with `.ph-layout` (higher specificity), so they win. Re-measured computed styles at 1440 and 390, JS on:
+
+- `.ph-chip`, `.ph-card a`, `.ph-rt`, `.ph-feat`, `.ph-sources`, `.ph-start`: background `rgb(255,255,255)`, border `--rule-solid` (accent card keeps its accent border), radius 12px (chips stay pills).
+- `.ph-strip`: `display:grid`. `.ph-rt` widths are equal (164px in one row at 1440; 175px in a 2x2 grid at 390). scrollWidth equals the viewport.
+- `.ph-act` "Open Resync" links: 44.2px tall (was 38), via padding with an offsetting negative margin.
+- `.ph-num`: 33.6px Instrument Serif. Cards align to the top.
+- Tests: same selection, 113 passed, 2 skipped. After screenshots refreshed (live-1440, live-390, nojs-1440).
+
+Not done: the Journal missing row has no action link. Its fix text has no Resync step and there is no page to link to without new copy or data. Left as a decision.
 
 ## Tests
 
