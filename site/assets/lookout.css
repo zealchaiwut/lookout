@@ -283,6 +283,46 @@ a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visibl
 
 /* ---- page-scoped blocks: one per page branch, keep edits inside its own markers ---- */
 /* ux:findings */
+.findings-page .findings-filters { font-family: var(--font-body, inherit); }
+.findings-page:not(.js) .findings-filters { display: none; }
+.findings-page .chip-group { display: contents; }
+.findings-page .filter-chip { min-height: 44px; }
+.findings-feature select { min-height: 44px; font: inherit; }
+.findings-page .kind { border-radius: 999px; padding: 4px 10px; font: 500 13px/1.3 var(--font-body, inherit); white-space: nowrap; }
+.findings-page .finding-head { grid-template-columns: 170px minmax(0, 1fr) 190px 90px 220px; }
+.finding-main { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
+.finding-toggle { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; font-weight: 600; max-width: 100%; }
+.finding-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.finding-caret { flex: none; width: 8px; height: 8px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .15s; }
+.finding-row.is-collapsed .finding-caret { transform: rotate(-45deg); }
+.findings-page:not(.js) .finding-caret { display: none; }
+.findings-page:not(.js) .finding-toggle { min-height: 0; cursor: default; }
+@media (prefers-reduced-motion: reduce) { .finding-caret { transition: none; } }
+.finding-feature, .finding-nodate, .findings-page time { align-self: center; }
+.finding-nodate { color: var(--muted); font-size: 13px; }
+.finding-actions { align-self: center; justify-content: flex-start; }
+.finding-actions .btn { min-height: 44px; min-width: 88px; font-family: var(--font-body, inherit); }
+.finding-actions .badge[hidden] { display: none; }
+.finding-row:not(.is-collapsed) { background: var(--paper); }
+.finding-error { margin: 0; padding: 8px 20px; font-size: 14px; color: var(--kind-bug); }
+.finding-error[hidden] { display: none; }
+.finding-subhead { margin: 0 0 6px; font-weight: 600; }
+.finding-links a { display: inline-flex; align-items: center; min-height: 44px; }
+.finding-commits a { display: inline-flex; align-items: center; min-height: 44px; }
+.finding-more { padding-left: 190px; }
+@media (max-width: 899px) {
+  .findings-page .finding-head { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .finding-more { padding-left: 16px; }
+  .finding-error { padding: 8px 16px; }
+  .finding-actions { align-self: stretch; }
+  .finding-actions form { flex: 1 1 0; }
+  .finding-actions .btn { width: 100%; }
+  .finding-actions .badge { align-self: center; }
+  .findings-table { overflow-x: visible; }
+  .findings-feature { margin-left: 0; width: 100%; }
+  .findings-feature select { flex: 1; }
+  .findings-export, .findings-export .btn { width: 100%; }
+}
 /* /ux:findings */
 
 /* --- */
