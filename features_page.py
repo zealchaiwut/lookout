@@ -390,7 +390,7 @@ def _project_section(project, feats, by_rel, amap, vault=None):
     chips = [("candidate", "pending", "To review", c["pending"]), ("confirmed", "confirmed", "Confirmed", c["confirmed"]),
              ("dismissed", "dismissed", "Dismissed", c["dismissed"]), ("screen", "screen", "Has a screen", c["screen"]),
              ("dup", "dups", "Likely duplicates", c["dups"])]
-    chip_html = "".join(f'<a class="chip{" on" if k == "candidate" else ""}" data-filter="{k}" '
+    chip_html = "".join(f'<a class="chip{" on" if k == "candidate" else ""}" data-filter="{k}" role="button" aria-pressed="{"true" if k == "candidate" else "false"}" '
                         f'href="#p-{ESC(project)}" data-c="{ck}">{ESC(t)} · {n}</a>'
                         for k, ck, t, n in chips)
     area_html = []
@@ -478,9 +478,6 @@ CSS = """\
 .fp-progress .bar { height: 8px; border-radius: 4px; background: var(--border); overflow: hidden; }
 .fp-progress .bar div { height: 8px; background: var(--text); }
 .chips { display: flex; flex-wrap: wrap; gap: .5rem; margin: .8rem 0; }
-.chip { min-height: 2.2rem; display: inline-flex; align-items: center; padding: 0 .9rem; border-radius: 999px;
-  border: 1px solid var(--border); text-decoration: none; color: var(--text); }
-.chip.on { background: var(--text); color: var(--bg); border-color: var(--text); }
 .fp-list { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
 .fp-areahead { display: flex; justify-content: space-between; padding: .6rem 1rem; border-bottom: 1px solid var(--border); }
 .fp-rows { list-style: none; margin: 0; padding: 0; }

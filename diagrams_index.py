@@ -19,10 +19,9 @@ ESC = html.escape
 CSS = """
 .dx-lead { max-width: 46rem; color: var(--muted, #666); }
 .dx-chips { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
-button.chip { background: transparent; font: inherit; cursor: pointer; color: var(--text); }
 .dx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1rem; }
 .dx-card { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 12px;
-  overflow: hidden; text-decoration: none; color: var(--text); background: var(--bg); }
+  overflow: hidden; text-decoration: none; color: var(--text); background: var(--paper-2); }
 .dx-card[hidden], .dx-section[hidden] { display: none; }
 .dx-card .dx-thumb { height: 110px; display: flex; align-items: center; justify-content: center;
   border-bottom: 1px solid var(--border); }
@@ -257,7 +256,7 @@ def build(vault, project, targets_yaml=None, only=None):
     chips = [("all", "All", total), ("system", "System", 1), ("screen", "Screens", n_screens),
              ("feature", "Features", nfeat)]
     chip_html = "".join(
-        f'<button type="button" class="chip{" on" if k == "all" else ""}" data-dx-filter="{k}">{lab} · {n}</button>'
+        f'<button type="button" class="chip{" on" if k == "all" else ""}" aria-pressed="{"true" if k == "all" else "false"}" data-dx-filter="{k}">{lab} · {n}</button>'
         for k, lab, n in chips)
     body = (f'<h1>Diagrams</h1><p class="dx-lead">Every screen and confirmed feature gets one. '
             'Pick a card to open it full size.</p>'

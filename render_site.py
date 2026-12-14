@@ -1130,7 +1130,7 @@ def render_sidebar(tree: dict, current, from_note) -> str:
 # ---------------------------------------------------------------------------
 
 FONTS_URL = (
-    "https://fonts.googleapis.com/css2?family=Geist+Mono&family=Geist:wght@400;600"
+    "https://fonts.googleapis.com/css2?family=Geist+Mono&family=Geist:wght@400;500;600;700"
     "&family=Instrument+Serif&display=swap"
 )
 TOKENS_SRC = REPO_ROOT / "site" / "assets" / "lookout.css"
@@ -1592,11 +1592,11 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .search-hit.active, a.search-hit:hover { background: var(--accent-tint); }
 .shell-search {
   flex: 1 1 auto; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px;
-  border: 1px solid var(--rule-solid); border-radius: var(--radius); background: var(--paper); color: var(--muted);
+  border: 1px solid var(--rule-ctl); border-radius: var(--radius); background: var(--paper-2); color: var(--muted);
 }
 .shell-search input {
   flex: 1; min-width: 0; max-width: 100%; border: 0; background: transparent;
-  font: 15px var(--font-node); color: var(--ink); outline: none;
+  font: 15px var(--font-node); color: var(--ink);
 }
 .shell-resync {
   display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; white-space: nowrap;

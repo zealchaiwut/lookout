@@ -488,7 +488,7 @@ CSS = """
 .wiki-title { margin: 0; font-size: 40px; line-height: 1.05; }
 .wiki-summary { margin: 0; font-size: 18px; line-height: 1.5; }
 .wiki-chips { display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px; }
-.wiki-chips .chip { margin: 0; padding: 5px 10px; background: var(--bg); }
+.wiki-chips .chip { margin: 0; padding: 5px 10px; background: var(--paper-2); }
 .wiki-links { display: flex; gap: 16px; font-size: 14px; }
 .wiki-where { flex: 0 1 380px; min-width: 280px; }
 .wiki-where-cap { font: 500 12px var(--mono); color: var(--text-muted); margin-bottom: 6px; }
@@ -523,7 +523,7 @@ CSS = """
 .h-label { width: 92px; flex: none; font: 500 13px var(--mono); }
 .h-text { flex: 1 1 300px; font-size: 14px; line-height: 1.5; }
 .h-ev { padding: 2px 0; }
-.chip { display: inline-block; margin-left: .3rem; padding: 0 .4rem; font-size: 12px;
+.chip[class*="chip-"] { display: inline-block; min-height: 0; margin-left: .3rem; padding: 0 .4rem; font-size: 12px;
   border: 1px solid var(--border); border-radius: 999px; }
 .chip-replaces { background: var(--surface); color: var(--accent); }
 .q-answer { margin-top: 6px; }

@@ -370,10 +370,10 @@ def render_page(project: str, findings: list, github: str = "", notes_html: str 
     feats = sorted({f["feature"] for f in findings if f["feature"]})
     chips = "".join(
         f'<button type="button" class="filter-chip{" filter-chip--active" if v == "new" else ""}" '
-        f'data-filter-status="{v}">{t}</button>'
+        f'aria-pressed="{"true" if v == "new" else "false"}" data-filter-status="{v}">{t}</button>'
         for v, t in (("new", "To triage"), ("confirmed", "Confirmed"), ("dismissed", "Dismissed")))
     chips += '<span class="chip-sep"></span>' + "".join(
-        f'<button type="button" class="filter-chip" data-filter-kind="{e(k)}">{e(k)}</button>' for k in KINDS)
+        f'<button type="button" class="filter-chip" aria-pressed="false" data-filter-kind="{e(k)}">{e(k)}</button>' for k in KINDS)
     opts = '<option value="">All features</option>' + "".join(
         f'<option value="{e(s)}">{e(s)}</option>' for s in feats)
     rows = "".join(_row(project, f, github) for f in findings) or \

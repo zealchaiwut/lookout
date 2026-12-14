@@ -288,7 +288,7 @@ def build(vault, project, out_dir, targets_yaml=None) -> str:
             f'<figure><figcaption>{ESC(_stamp_label(stamp))} · AFTER</figcaption><img src="{ESC(b)}" alt="After">{box}</figure>'
             '</div></section>')
     filters = "".join(
-        f'<button type="button" class="chip{" on" if k == "all" else ""}" data-sc-filter="{k}">{lab} · {n}</button>'
+        f'<button type="button" class="chip{" on" if k == "all" else ""}" aria-pressed="{"true" if k == "all" else "false"}" data-sc-filter="{k}">{lab} · {n}</button>'
         for k, lab, n in (("all", "All", len(routes)), ("changed", "Changed since last capture", len(changed)),
                           ("missing", "Not captured", len(notcap))))
     return (head + '<div class="sc-chips">' + "".join(chips) + "</div>"

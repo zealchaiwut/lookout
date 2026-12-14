@@ -308,7 +308,7 @@ document.querySelectorAll('section.fp').forEach(function(sec){
  function area(a){sec.querySelectorAll('.fp-area').forEach(function(x){x.classList.toggle('cur',x.dataset.area===a)});
   var f=sec.querySelector('.fp-area.cur .fp-row:not([hidden])');if(f)show(f.dataset.id);}
  sec.querySelectorAll('.chip').forEach(function(c){c.addEventListener('click',function(e){e.preventDefault();
-  filt=c.dataset.filter;sec.querySelectorAll('.chip').forEach(function(x){x.classList.toggle('on',x===c)});apply();});});
+  filt=c.dataset.filter;sec.querySelectorAll('.chip').forEach(function(x){x.classList.toggle('on',x===c);x.setAttribute('aria-pressed',x===c?'true':'false')});apply();});});
  sec.querySelectorAll('.fp-row a').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();
   show(a.parentNode.dataset.id);});});
  sec.querySelectorAll('.next-area').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();
@@ -395,7 +395,7 @@ document.querySelectorAll('section.fp').forEach(function(sec){
     chips.forEach(function (c) {
       c.addEventListener("click", function () {
         var f = c.getAttribute("data-dx-filter");
-        chips.forEach(function (x) { x.classList.toggle("on", x === c); });
+        chips.forEach(function (x) { x.classList.toggle("on", x === c); x.setAttribute("aria-pressed", x === c ? "true" : "false"); });
         document.querySelectorAll(".dx-card").forEach(function (card) {
           card.hidden = f !== "all" && card.getAttribute("data-kind") !== f;
         });
@@ -556,6 +556,7 @@ document.querySelectorAll('section.fp').forEach(function(sec){
         state[key] = toggle && state[key] === v ? "" : v;
         page.querySelectorAll(sel).forEach(function (o) {
           o.classList.toggle("filter-chip--active", state[key] === o.getAttribute(attr));
+          o.setAttribute("aria-pressed", state[key] === o.getAttribute(attr) ? "true" : "false");
         });
         apply();
       });
@@ -676,14 +677,14 @@ document.querySelectorAll('section.fp').forEach(function(sec){
   document.querySelectorAll("[data-sc-vp]").forEach(function (b) {
     b.addEventListener("click", function () {
       vp = b.getAttribute("data-sc-vp");
-      document.querySelectorAll("[data-sc-vp]").forEach(function (x) { x.classList.toggle("on", x === b); });
+      document.querySelectorAll("[data-sc-vp]").forEach(function (x) { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
       apply();
     });
   });
   document.querySelectorAll("[data-sc-filter]").forEach(function (b) {
     b.addEventListener("click", function () {
       flt = b.getAttribute("data-sc-filter");
-      document.querySelectorAll("[data-sc-filter]").forEach(function (x) { x.classList.toggle("on", x === b); });
+      document.querySelectorAll("[data-sc-filter]").forEach(function (x) { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
       apply();
     });
   });
