@@ -209,6 +209,9 @@ def _where(vault, project, f):
     return f'<div class="where"><h4>Where you see it</h4>{body}</div>'
 
 
+_STATUS_LABEL = {"candidate": "To review", "confirmed": "Confirmed", "dismissed": "Dismissed"}
+
+
 def _slug(s):
     return re.sub(r"[^a-z0-9]+", "-", str(s).lower()).strip("-") or "uncategorized"
 
@@ -226,7 +229,8 @@ def _actions(project, f, confirmed_ids, pre=None):
     pv = f' value="{ESC(pre)}"' if pre else ""
     # One shared <datalist id="merge-targets-<project>"> per page keeps the page small (#202).
     merge = (_form(project, fid, "merge", "Merge into",
-                   f'<input name="into" list="merge-targets-{ESC(project)}"{pv} aria-label="Merge into">')
+                   f'<input name="into" list="merge-targets-{ESC(project)}"{pv} placeholder="Confirmed feature" '
+                   f'aria-label="Merge into: pick a confirmed feature">')
              if has_targets else "")
     rename = _form(project, fid, "rename", "Rename",
                    f'<input name="label" value="{ESC(f.get("label") or fid)}" '
@@ -263,7 +267,7 @@ def _detail(project, f, by_rel, atlas_map=None, confirmed_ids=None, hint=None, w
         else:
             missing.append(label)
     if missing:  # one grey tile, not one per gap: keeps a 150-feature page small
-        tiles.append(f'<span class="tile off" aria-disabled="true">No {ESC(" / ".join(missing))}</span>')
+        tiles.append(f'<span class="tile off" aria-disabled="true">Not linked yet: {ESC(" / ".join(m.lower() for m in missing))}</span>')
 
     def ul(items):
         return ("<ul>" + "".join(f"<li><code>{ESC(str(i))}</code></li>" for i in items) + "</ul>"
@@ -290,7 +294,7 @@ def _detail(project, f, by_rel, atlas_map=None, confirmed_ids=None, hint=None, w
     return (
         f'<article class="detail" id="d-{ESC(project)}-{ESC(fid)}" data-id="{ESC(fid)}" data-status="{ESC(status)}">'
         f'<div class="kind">{ESC(kind)} · {ESC(area)}</div>'
-        f'<h3>{ESC(f.get("label") or fid)} <span class="status {ESC(status)}">{ESC(status)}</span></h3>'
+        f'<h3>{ESC(f.get("label") or fid)} <span class="status {ESC(status)}">{ESC(_STATUS_LABEL.get(status, "To review"))}</span></h3>'
         + (f'<p class="summary">{ESC(summ)}</p>' if summ else "") + dup + actions + where +
         '<div class="evidence"><h4>Evidence</h4>'
         + _evidence_block("Entry point", eps[:1], ul) + _evidence_block("Files", f.get("files"), ul)
@@ -308,7 +312,7 @@ def _stub(project, f):
     return (f'<article class="detail stub" id="d-{ESC(project)}-{ESC(fid)}" data-id="{ESC(fid)}" '
             f'data-status="{ESC(status)}" data-lazy="1">'
             f'<div class="kind">{ESC(status.capitalize())} · {ESC(_area(f))}</div>'
-            f'<h3>{ESC(f.get("label") or fid)} <span class="status {ESC(status)}">{ESC(status)}</span></h3>'
+            f'<h3>{ESC(f.get("label") or fid)} <span class="status {ESC(status)}">{ESC(_STATUS_LABEL.get(status, "To review"))}</span></h3>'
             + (f'<p class="summary">{ESC(summ)}</p>' if summ else "")
             + (f'<h5>Entry point</h5><p><code>{ESC(_entry(f))}</code></p>' if _entry(f) else "")
             + f'<h5>Found by</h5><p>{ESC(found_by(f))}</p></article>')
@@ -385,12 +389,12 @@ def _project_section(project, feats, by_rel, amap, vault=None):
             f'features, merge pieces of the same one, dismiss the rest.</p></div>'
             f'<div class="fp-progress"><div class="pl"><b data-c="reviewed-line">{c["reviewed"]} of {c["total"]} reviewed</b>'
             f'<span data-c="confirmed-line">{c["confirmed"]} confirmed</span></div>'
-            f'<div class="bar" role="progressbar" aria-valuenow="{pct}" aria-valuemin="0" aria-valuemax="100">'
+            f'<div class="bar" role="progressbar" aria-label="Features reviewed" aria-valuenow="{pct}" aria-valuemin="0" aria-valuemax="100">'
             f'<div style="width:{pct}%"></div></div></div></div>')
     chips = [("candidate", "pending", "To review", c["pending"]), ("confirmed", "confirmed", "Confirmed", c["confirmed"]),
              ("dismissed", "dismissed", "Dismissed", c["dismissed"]), ("screen", "screen", "Has a screen", c["screen"]),
              ("dup", "dups", "Likely duplicates", c["dups"])]
-    chip_html = "".join(f'<a class="chip{" on" if k == "candidate" else ""}" data-filter="{k}" '
+    chip_html = "".join(f'<a class="chip{" on" if k == "candidate" else ""}" data-filter="{k}" role="button" aria-pressed="{"true" if k == "candidate" else "false"}" '
                         f'href="#p-{ESC(project)}" data-c="{ck}">{ESC(t)} · {n}</a>'
                         for k, ck, t, n in chips)
     area_html = []
@@ -413,16 +417,17 @@ def _project_section(project, feats, by_rel, amap, vault=None):
         .replace('class="detail stub"', 'class="detail stub sel"' if f["id"] == sel_id else 'class="detail stub"', 1)
         for f in live)
     cs = counts(allf)
-    strip = (f'<p class="fp-foundby">Found by: {cs["docs"]} from your docs · {cs["code"]} from code signals · '
-             f'{cs["llm"]} from LLM names and groups</p>')
+    strip = (f'<details class="fp-foundby"><summary>Where these came from</summary><p>Found by: {cs["docs"]} from your docs · '
+             f'{cs["code"]} from signals in the code · {cs["llm"]} named by the model.</p></details>')
     dl = (f'<datalist id="merge-targets-{ESC(project)}">'
           + "".join(f'<option value="{ESC(i)}">' for i in confirmed_ids) + "</datalist>")
-    return (f'<section class="fp" id="p-{ESC(project)}" data-project="{ESC(project)}"><h2>{ESC(project)}</h2>{head}{strip}{dl}'
-            f'<div class="chips" aria-label="Filters">{chip_html}</div>'
-            f'<h3 class="rq-h">Review queue <span class="count" data-c="pending">{c["pending"]}</span></h3>'
-            f'<div class="fp-cols"><div class="fp-list">{"".join(area_html)}</div>'
-            f'<div class="details">{details}</div></div>'
-            f'<details class="fp-all"><summary>All features by area</summary>{_tree(project, [f for f in live if f.get("status") == "confirmed"])}</details>')
+    return (f'<section class="fp" id="p-{ESC(project)}" data-project="{ESC(project)}">{head}{dl}'
+            f'<div class="fp-filterrow"><div class="chips" role="group" aria-label="Filter suggestions">{chip_html}</div>'
+            f'<p class="fp-keys" aria-label="Keyboard shortcuts"><kbd>C</kbd> confirm · <kbd>M</kbd> merge · <kbd>R</kbd> rename · <kbd>D</kbd> dismiss · <kbd>J</kbd>/<kbd>K</kbd> next</p></div>'
+            f'<h2 class="rq-h">Review queue <span class="count" data-c="pending">{c["pending"]}</span></h2>'
+            f'<div class="fp-cols"><div class="fp-list" role="region" aria-label="Suggestions">{"".join(area_html)}</div>'
+            f'<div class="details" role="region" aria-label="Selected suggestion">{details}</div></div>'
+            f'{strip}<details class="fp-all"><summary>All features by area</summary>{_tree(project, [f for f in live if f.get("status") == "confirmed"])}</details>')
 
 
 def render_body(vault: Path, projects: list, notes: list) -> str:
@@ -451,12 +456,10 @@ def render_body(vault: Path, projects: list, notes: list) -> str:
                 f"{ESC(projects[0]) if len(projects) == 1 else '&lt;target&gt;'}</code> to suggest features.</div>")
     return (f"<h1>Features</h1><p class=\"fp-counts\">{total['features']} features · "
             f"{total['areas']} areas</p>"
-            '<p class="fp-note">Review buttons work only while <code>serve_site.py</code> is running.</p>'
             + "".join(sections))
 
 
 CSS = """\
-.fp-foundby { color: var(--muted, #666); font-size: .85rem; margin: .5rem 0 1rem; }
 .fp-cols { display: grid; grid-template-columns: minmax(18rem, 30rem) 1fr; gap: 1.5rem; align-items: start; }
 .fp .feature-tree ul { list-style: none; padding-left: .8rem; margin: 0; }
 .fp .ft-leaf { display: flex; gap: .4rem; align-items: center; }
@@ -478,9 +481,6 @@ CSS = """\
 .fp-progress .bar { height: 8px; border-radius: 4px; background: var(--border); overflow: hidden; }
 .fp-progress .bar div { height: 8px; background: var(--text); }
 .chips { display: flex; flex-wrap: wrap; gap: .5rem; margin: .8rem 0; }
-.chip { min-height: 2.2rem; display: inline-flex; align-items: center; padding: 0 .9rem; border-radius: 999px;
-  border: 1px solid var(--border); text-decoration: none; color: var(--text); }
-.chip.on { background: var(--text); color: var(--bg); border-color: var(--text); }
 .fp-list { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
 .fp-areahead { display: flex; justify-content: space-between; padding: .6rem 1rem; border-bottom: 1px solid var(--border); }
 .fp-rows { list-style: none; margin: 0; padding: 0; }
@@ -492,7 +492,7 @@ CSS = """\
 .fp-row .entry { font-family: var(--mono, monospace); font-size: .8rem; color: var(--text-muted, #666);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .badge { flex: none; padding: .15rem .6rem; border-radius: 999px; font-size: .8rem; border: 1px solid var(--border); }
-.badge.confirmed { color: #1f6b3d; } .badge.candidate { color: #a63a19; }
+.badge.confirmed { color: var(--ok); } .badge.candidate { color: var(--kind-bug); }
 .detail .kind { font-family: var(--mono, monospace); font-size: .8rem; text-transform: uppercase; color: var(--text-muted, #666); }
 .hint { border: 1px solid var(--accent); border-radius: 6px; padding: .5rem .8rem; margin: .5rem 0; }
 .hint .why { color: var(--text-muted, #666); }

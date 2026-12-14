@@ -94,7 +94,7 @@ def test_106__version_stamp_reads_manifest_not_clock(built):
     # older snapshot sha must not leak; project without sha shows blank placeholder
     t2 = (built / "notes/projects/beta/situation.html").read_text()
     stamp2 = re.search(r'class="version-stamp"[^>]*>(.*?)</span>', t2).group(1)
-    assert stamp2 == "trunk · — · 2026-04-01"
+    assert stamp2 == "trunk · 2026-04-01"
     assert "OLDOLD" not in t + t2
 
 

@@ -155,7 +155,7 @@ def render_history(vault: Path, project: str, slug: str) -> str:
             '<a href="#history" data-hist-filter="all">All changes</a> · '
             '<a href="#history-decisions" data-hist-filter="decisions">Decisions only</a></p>')
     if not dec_lis and not ev_lis:
-        return body + "<p>No history recorded for this feature yet.</p>"
+        return body + "<p>No history recorded for this feature yet. Decisions you record under Open questions land here.</p>"
     if dec_lis:
         body += ('<h3 id="history-decisions">Decisions</h3><ul class="history" data-hist-group="decisions">'
                  + "".join(dec_lis) + "</ul>")
@@ -236,9 +236,18 @@ def _step_card(s: dict, finding, github: str, prefix: str, project: str = "") ->
     badge = ('<span class="badge-step badge-disagree">Docs disagree</span>' if bad
              else '<span class="badge-step badge-verified">Verified</span>')
     return (f'<li class="step-card{" step-bad" if bad else ""}" id="step-{s["n"]}">'
-            f'<a class="step-num" href="#step-{s["n"]}">{s["n"]}</a><span class="step-body"><b>{ESC(s["title"])}</b>{why}'
+            f'<a class="step-num" href="#step-{s["n"]}" aria-label="Step {s["n"]}">{s["n"]}</a><span class="step-body"><b>{ESC(s["title"])}</b>{why}'
             f'<code class="step-formula">{ESC(s["formula"])}</code>'
             f'<span class="step-meta">{code}{link}</span></span>{badge}</li>')
+
+
+def _fold_columns(m) -> str:
+    """Long column lists fold into a details; the names stay in the DOM without JS."""
+    cols = re.findall(r"<code>.*?</code>", m.group(2), flags=re.S)
+    if len(cols) <= 8:
+        return m.group(0)
+    return (f'{m.group(1)} {" ".join(cols[:8])} <details class="cols-more"><summary>{len(cols) - 8} more columns</summary>'
+            f'{" ".join(cols[8:])}</details>{m.group(3)}')
 
 
 def _setting_rows(rows: list, steps: list, github: str) -> str:
@@ -251,11 +260,11 @@ def _setting_rows(rows: list, steps: list, github: str) -> str:
         used = next((s for s in steps if re.search(rf"\b{re.escape(name)}\b", s["formula"] + " " + s["reads"])), None)
         near = used or next((s for s in steps if s["file"] == file), None)
         if used:
-            what = f'Used in step {used["n"]}: {used["title"]}'
+            what = f'Step {used["n"]}: {used["title"]}'
         elif near:
-            what = f'Tunes the calculation in step {near["n"]}: {near["title"]}'
+            what = f'Near step {near["n"]}: {near["title"]}'
         else:
-            what = f"Tuning value defined in {Path(file).name}"
+            what = f"Defined in {Path(file).name}"
         url = _gh(github, file, ln)
         where = f'<a href="{ESC(url)}">{ESC(loc)}</a>' if url else f"<code>{ESC(loc)}</code>"
         out.append(f'<tr><td><code>{ESC(name)}</code></td><td>{ESC(value)}</td><td>{ESC(what)}</td><td>{where}</td></tr>')
@@ -433,7 +442,7 @@ def render_page(vault: Path, note, render_md, github: str = "") -> str:
     elif screen:
         slot = f'<div class="screen-card"><b>{ESC(screen)}</b><span>screen</span></div>'
     else:
-        slot = '<div class="screen-card"><span>No screen shows this feature directly.</span></div>'
+        slot = '<div class="screen-card"><span>No screen links to this feature, so there is no capture to show. Screens that use it appear here once the capture config names it.</span></div>'
     head = (
         '<header class="wiki-head"><div class="wiki-head-main">'
         f'<div class="wiki-kind">{ESC(kind)}</div><h1 class="wiki-title">{ESC(title)}</h1>'
@@ -446,30 +455,33 @@ def render_page(vault: Path, note, render_md, github: str = "") -> str:
         f'<div class="wiki-where"><div class="wiki-where-cap">Where it shows · {ESC(screen or "no screen")}</div>{slot}</div>'
         "</header>")
 
+    nbad = len(flagged)
+    bad_note = (f'{nbad} of {len(steps)} steps disagree with the docs. ' if nbad else '')
     calc = "".join(_step_card(s, flagged.get(s["n"]), github, prefix, project) for s in steps) \
         or "<li>No calculation steps recorded yet.</li>"
     calc_sec = ('<section class="wiki-section" id="calc" aria-labelledby="calc-h"><h2 id="calc-h">How it is calculated</h2>'
-                '<p class="muted">Each step was checked against the code. A step that couldn\'t be checked becomes an open question.</p>'
+                f'<p class="muted">Each step was checked against the code. {bad_note}A step that couldn\'t be checked becomes an open question.</p>'
                 f'<ol class="calc-steps">{calc}</ol></section>')
     settings = _settings_section(_setting_rows(_table_rows(by.get("tunables", "")), steps, github))
     api_md = "\n\n".join(f"## {h}\n\n{b}" for h, b in sections if h.strip().lower() not in _GENERATED_SECTIONS)
     api_md = re.sub(r"^## ", "### ", api_md, flags=re.M)
     api_sec = ('<section class="wiki-section" id="api" aria-labelledby="api-h"><h2 id="api-h">API and data</h2>'
-               + render_md(api_md) + "</section>")
-    hist_rows = _history_rows(vault, project, slug) or "<p>No history recorded for this feature yet.</p>"
+               + re.sub(r"(<p>Access: [^<]*Columns:)(.*?)(</p>)", _fold_columns, render_md(api_md), flags=re.S)
+               + "</section>")
+    hist_rows = _history_rows(vault, project, slug) or "<p>No history recorded for this feature yet. Decisions you record under Open questions land here.</p>"
     hist_sec = ('<section class="wiki-section" id="history" data-history aria-labelledby="hist-h">'
                 f'<h2 id="hist-h">History and decisions</h2><div class="history-table">{hist_rows}</div></section>')
     q_body = f'<ul class="q-list">{"".join(_question_li(project, slug, q) for q in questions)}</ul>' \
-        if questions else "<p>None.</p>"
+        if questions else "<p>No open questions. Every step was checked against the code.</p>"
     q_sec = f'<section class="wiki-section wiki-questions" id="questions" aria-labelledby="q-h"><h2 id="q-h">Open questions</h2>{q_body}</section>'
     issues = "".join(
         f'<li><span class="kind-tag">{ESC(f["kind"])}</span> <b>{ESC(f["title"])}</b><br>'
         f'<span class="muted">{ESC(f["detail"])}</span> '
         f'<a href="{ESC(prefix)}{ESC(project)}/findings/index.html#{ESC(f["id"])}">Open the finding</a></li>' for f in findings)
     i_sec = ('<section class="wiki-section" id="issues" aria-labelledby="i-h"><h2 id="i-h">Known issues</h2>'
-             + (f'<ul class="issue-list">{issues}</ul>' if issues else "<p>None.</p>") + "</section>")
+             + (f'<ul class="issue-list">{issues}</ul>' if issues else "<p>No known issues for this feature.</p>") + "</section>")
     return (f'<div class="wiki-layout">{_nav(vault, project, slug, cat, counts)}'
-            f'<main class="wiki-main">{head}{calc_sec}{settings}{api_sec}{hist_sec}{q_sec}{i_sec}</main></div>')
+            f'<div class="wiki-main">{head}{calc_sec}{settings}{api_sec}{hist_sec}{q_sec}{i_sec}</div></div>')
 
 
 CSS = """
@@ -485,10 +497,10 @@ CSS = """
 .wiki-head { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
 .wiki-head-main { flex: 1 1 360px; display: flex; flex-direction: column; gap: 10px; }
 .wiki-kind { font: 500 12px var(--mono); color: var(--text-muted); text-transform: uppercase; }
-.wiki-title { margin: 0; font-size: 40px; line-height: 1.05; }
+.wiki-title { margin: 0; line-height: 1.05; }
 .wiki-summary { margin: 0; font-size: 18px; line-height: 1.5; }
 .wiki-chips { display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px; }
-.wiki-chips .chip { margin: 0; padding: 5px 10px; background: var(--bg); }
+.wiki-chips .chip { margin: 0; padding: 5px 10px; background: var(--paper-2); }
 .wiki-links { display: flex; gap: 16px; font-size: 14px; }
 .wiki-where { flex: 0 1 380px; min-width: 280px; }
 .wiki-where-cap { font: 500 12px var(--mono); color: var(--text-muted); margin-bottom: 6px; }
@@ -523,7 +535,7 @@ CSS = """
 .h-label { width: 92px; flex: none; font: 500 13px var(--mono); }
 .h-text { flex: 1 1 300px; font-size: 14px; line-height: 1.5; }
 .h-ev { padding: 2px 0; }
-.chip { display: inline-block; margin-left: .3rem; padding: 0 .4rem; font-size: 12px;
+.chip[class*="chip-"] { display: inline-block; min-height: 0; margin-left: .3rem; padding: 0 .4rem; font-size: 12px;
   border: 1px solid var(--border); border-radius: 999px; }
 .chip-replaces { background: var(--surface); color: var(--accent); }
 .q-answer { margin-top: 6px; }

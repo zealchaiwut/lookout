@@ -1,0 +1,30 @@
+.wiki-main .step-num { font-family: var(--font-title); font-size: 32px; min-width: 44px; min-height: 44px; display: inline-flex; align-items: flex-start; }
+.wiki-main .step-card { background: var(--paper-2); border-color: var(--rule); }
+.wiki-main .step-card:not(.step-bad) .badge-verified { background: transparent; color: var(--muted); font-weight: 400; padding-inline: 0; }
+.wiki-main .step-card:not(.step-bad) .step-formula { background: var(--rule-soft); }
+.wiki-main .step-card.step-bad { border: 1.5px solid var(--accent); background: var(--accent-tint-2); }
+.wiki-main .step-bad .step-num { color: var(--accent); }
+.wiki-main .badge-disagree { background: var(--kind-bug-bg); color: var(--kind-bug); font-weight: 600; }
+.wiki-main .step-meta { display: flex; flex-wrap: wrap; gap: 0 12px; align-items: center; overflow-wrap: anywhere; }
+.wiki-main .step-meta a, .wiki-main .wiki-links a, .wiki-main .issue-list a, .on-this-page a {
+  display: inline-flex; align-items: center; min-height: 44px; }
+.wiki-main .wiki-links { gap: 8px 20px; }
+.wiki-main .q-answer summary { display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border-radius: var(--radius);
+  background: var(--ink); color: var(--on-ink); cursor: pointer; list-style: none; }
+.wiki-main .q-answer summary::-webkit-details-marker { display: none; }
+.wiki-main .wiki-questions { border-color: var(--accent); }
+.wiki-main .settings-table td:first-child code { white-space: nowrap; }
+.wiki-main .settings-table td:nth-child(4) { overflow-wrap: anywhere; }
+.wiki-main .cols-more summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; color: var(--link); }
+.wiki-main .wiki-section > h3 { margin-top: 1.2rem; }
+.wiki-main .screen-card span { max-width: 52ch; line-height: 1.5; }
+.wiki-main a:focus-visible, .wiki-main summary:focus-visible, .on-this-page a:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+@media (max-width: 720px) {
+  .wiki-main .table-wrap { border: 0; background: transparent; overflow: visible; }
+  .wiki-main .settings-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .wiki-main .settings-table, .wiki-main .settings-table tbody, .wiki-main .settings-table tr, .wiki-main .settings-table td { display: block; width: 100%; }
+  .wiki-main .settings-table tr { background: var(--paper-2); border: 1px solid var(--rule); border-radius: var(--radius); padding: 8px 0; margin-bottom: 10px; }
+  .wiki-main .settings-table td { border: 0; padding: 4px 16px; }
+  .wiki-main .settings-table td:nth-child(2)::before { content: "Value: "; color: var(--muted); }
+  .wiki-main .settings-table td:nth-child(3)::before { content: "Changes: "; color: var(--muted); }
+}

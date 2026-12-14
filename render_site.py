@@ -1130,7 +1130,7 @@ def render_sidebar(tree: dict, current, from_note) -> str:
 # ---------------------------------------------------------------------------
 
 FONTS_URL = (
-    "https://fonts.googleapis.com/css2?family=Geist+Mono&family=Geist:wght@400;600"
+    "https://fonts.googleapis.com/css2?family=Geist+Mono&family=Geist:wght@400;500;600;700"
     "&family=Instrument+Serif&display=swap"
 )
 TOKENS_SRC = REPO_ROOT / "site" / "assets" / "lookout.css"
@@ -1168,11 +1168,6 @@ body {
   height: 100vh; position: sticky; top: 0; overflow-y: auto;
   padding: 1rem 0.75rem 3rem;
 }
-.sidebar .brand {
-  font-family: var(--mono); font-weight: 600; letter-spacing: .02em;
-  padding: 0 .5rem .75rem; display: block; color: var(--text);
-  text-decoration: none; border-bottom: 1px solid var(--rule); margin-bottom: .75rem;
-}
 .tree ul { list-style: none; margin: 0; padding-left: .85rem; }
 .tree li { margin: 0; }
 .tree a {
@@ -1193,7 +1188,7 @@ body {
 .tree details details { margin-left: .5rem; }
 .count { color: var(--text-muted); font-weight: 400; }
 .content { flex: 1 1 auto; min-width: 0; padding: 2rem 2.5rem 6rem; }
-.inner > *:not(.table-wrap):is(p, ul, ol, blockquote, h1, h2, h3) { max-width: 72ch; }
+.inner > *:not(.table-wrap):not(.fp):not(.wiki-layout):not(.sc-grid):not(.dx-grid):not([class^="ph-"]):not(.trace-feature):is(p, ul, ol, blockquote, h1, h2, h3) { max-width: 72ch; }
 .content { max-width: 1280px; }
 .inner > .table-wrap, .inner > table { max-width: 100%; }
 .sidebar-toggle { display: none; }
@@ -1202,7 +1197,11 @@ body {
   font-family: var(--mono); font-size: 12.5px; color: var(--text-muted);
   margin-bottom: .35rem;
 }
-h1 { font-size: 1.6rem; margin: 0 0 1.25rem; line-height: 1.25; }
+h1, .page-title {
+  font-family: var(--font-title); font-weight: 400; font-size: 44px; line-height: 1.1;
+  letter-spacing: normal; color: var(--ink); margin: 0 0 .75rem;
+}
+.page-title--sm { font-size: 36px; }
 h2 {
   font-size: 1.12rem; margin: 2rem 0 .6rem; padding-bottom: .3rem;
   border-bottom: 1px solid var(--rule);
@@ -1213,7 +1212,7 @@ a { color: var(--accent); }
 ul, ol { margin: .6rem 0; padding-left: 1.4rem; }
 li { margin: .18rem 0; }
 code {
-  font-family: var(--mono); font-size: .875em;
+  font-family: var(--mono); font-size: 13px;
   background: var(--code-bg); padding: .1em .32em; border-radius: 3px;
 }
 pre {
@@ -1288,12 +1287,24 @@ td code, th code { white-space: pre-wrap; word-break: break-word; }
 .fleet-facts dd { margin: 0; font-variant-numeric: tabular-nums; }
 .fleet-vault { margin-top: 1.5rem; font-size: 13px; }
 @media (max-width: 720px) {
-  .layout { display: block; }
   .sidebar {
     width: auto; flex: none; height: auto; position: static;
     border-right: none; border-bottom: 1px solid var(--rule);
   }
-  .content { padding: 1.25rem 1rem 4rem; }
+  .content { padding: .75rem 1rem 4rem; }
+  h1, .page-title { font-size: 34px; }
+  .page-title--sm { font-size: 30px; }
+  /* Content first: the sidebar follows it (no JS) or becomes a drawer (JS). */
+  .layout { display: block; }
+  .layout { display: flex; flex-direction: column; align-items: stretch; }
+  .sidebar { order: 2; border-bottom: 0; border-top: 1px solid var(--rule); }
+  .sidebar .tree a, .sidebar .tree summary, .sidebar .feature-tree summary,
+  .feature-tree .ft-pending a, .feature-tree .ft-badge, .feature-tree .ft-leaf > a,
+  .feature-tree .wiki-write button, .feature-tree .ft-suggested a {
+    display: flex; align-items: center; min-height: 44px; box-sizing: border-box;
+  }
+  .feature-tree .ft-badge { justify-content: center; min-width: 44px; }
+  .feature-tree .ft-leaf { flex-wrap: wrap; }
   .inner, .inner > * { max-width: 100%; min-width: 0; }
   .inner img, .inner svg, .inner pre, .inner table { max-width: 100%; }
   .inner { overflow-wrap: anywhere; }
@@ -1427,15 +1438,15 @@ def _resync_forms(project: str | None, n_projects: int = 1) -> str:
     p = esc(project or "")
     action = f"/resync/{p}" if project else "/resync"
     steps = "".join(
-        f'<li class="rs-step rs-pending" data-step="{k}"><span class="rs-mark" aria-hidden="true">{i}</span>'
+        f'<li class="rs-step rs-pending" data-step="{k}" data-n="{i}"><span class="rs-mark" aria-hidden="true">{i}</span>'
         f'<span class="rs-label">{esc(l)}</span><span class="rs-note"></span></li>'
         for i, (k, l) in enumerate(resync.STEPS, 1))
-    this = (f'<label class="rs-opt"><input type="radio" name="scope" value="project" checked> '
+    this = (f'<label class="rs-opt rs-scope"><input type="radio" name="scope" value="project" checked> '
             f'{p} only <span class="rs-est">{resync.estimate(1)}</span></label>') if project else ""
     return (
         f'<form class="rs-form" method="post" action="{action}" data-project="{p}" data-all-action="/resync">'
         f'<fieldset><legend>What to resync</legend>{this}'
-        f'<label class="rs-opt"><input type="radio" name="scope" value="all"{"" if project else " checked"}> '
+        f'<label class="rs-opt rs-scope"><input type="radio" name="scope" value="all"{"" if project else " checked"}> '
         f'All {n_projects} projects <span class="rs-est">{resync.estimate(n_projects)}</span></label></fieldset>'
         '<fieldset><legend>Options</legend>'
         '<label class="rs-opt resync-capture"><input type="checkbox" name="capture" value="1" checked data-resync-capture> '
@@ -1443,7 +1454,8 @@ def _resync_forms(project: str | None, n_projects: int = 1) -> str:
         'Never production.</span></span></label>'
         '<label class="rs-opt rs-indent"><input type="checkbox" name="sizes" value="1" checked> '
         'Desktop and phone sizes<input type="hidden" name="sizes_present" value="1"></label>'
-        '<span class="rs-signin" data-signin><b data-signin-label>Sign-in state</b>'
+        '<span class="rs-signin" data-signin><span class="rs-signin-head"><span class="rs-dot" data-signin-dot aria-hidden="true"></span>'
+        '<b data-signin-label>Sign-in state is checked when a run starts</b></span>'
         '<span class="rs-sub">UAT test login via LOOKOUT_UAT_TOKEN. If it is not set, Lookout uses your saved session.</span>'
         f'<button type="submit" class="btn btn-secondary" formaction="/login/{p}" data-login{marker}>Log in to UAT</button>'
         '<span class="rs-sub">Opens a Chrome window on this Mac. Log in there, then close it.</span></span>'
@@ -1451,7 +1463,10 @@ def _resync_forms(project: str | None, n_projects: int = 1) -> str:
         '<span class="rs-sub">Naming, wiki narrative, decision suggestions. Uses the ICA API.</span></span></label>'
         '</fieldset>'
         f'<button type="submit" class="btn btn-primary rs-start" data-start{marker}>Start resync</button>'
+        '<p class="rs-status" role="status" aria-live="polite" data-rs-status></p>'
         f'<ol class="rs-steps" aria-label="Progress">{steps}</ol>'
+        '<p class="rs-fail-note">If a step fails, the rest still runs. The project home shows what failed and how to fix it, '
+        'for example: <b>UAT session expired: Log in to UAT, or set LOOKOUT_UAT_TOKEN.</b></p>'
         '</form>'
     )
 
@@ -1501,7 +1516,7 @@ def render_shell_header(page_type: str, prefix: str, config: dict, stamp: dict |
         f'data-search-index="{esc(prefix + project + "/search-index.json") if project else ""}" data-prefix="{esc(prefix)}">'
         f'{_SEARCH_ICON}<input type="search" name="q" placeholder="Search features, APIs, files, findings" '
         'aria-label="Search"></form>'
-        f'<a class="shell-resync" href="{esc(prefix)}resync.html" aria-label="Resync" data-resync-toggle>'
+        f'<a class="shell-resync" href="{esc(prefix)}resync.html" aria-label="Resync" aria-controls="resync-panel" aria-expanded="false" data-resync-toggle>'
         f'{_RESYNC_ICON}<span class="shell-resync-label">Resync</span>{_CARET}</a>'
         '</div>'
         '<div class="resync-backdrop" data-resync-close></div>'
@@ -1516,9 +1531,12 @@ def render_shell_header(page_type: str, prefix: str, config: dict, stamp: dict |
 
 def render_shell_footer(stamp: dict) -> str:
     esc = html.escape
-    parts = [stamp.get("branch") or "—", stamp.get("sha") or "—", stamp.get("date") or "—"]
+    # Only fields the build actually recorded: an empty sha or date is left out, never filled with a dash.
+    parts = [stamp.get(k) for k in ("branch", "sha", "date") if stamp.get(k)]
+    if not parts:
+        return '<footer class="shell-footer"></footer>'
     return ('<footer class="shell-footer"><span class="version-stamp" title="branch · sha · snapshot date">'
-            f'{esc(parts[0])} · {esc(parts[1])} · {esc(parts[2])}</span></footer>')
+            + " · ".join(esc(x) for x in parts) + '</span></footer>')
 
 
 def _shell(page_type, prefix, config, vault_dir, project, sections):
@@ -1528,7 +1546,7 @@ def _shell(page_type, prefix, config, vault_dir, project, sections):
 
 
 def render_resync_page_body(project: str | None, n_projects: int = 1) -> str:
-    return ('<h1>Resync</h1><p>Re-reads the code and the running app, then rebuilds these pages.</p>'
+    return ('<h1 class="page-title page-title--sm">Resync</h1><p>Re-reads the code and the running app, then rebuilds these pages.</p>'
             f'<div class="resync-page">{_resync_forms(project, n_projects)}</div>'
             '<p class="resync-hint">These buttons work when the site is served with '
             '<code>serve_site.py</code> (localhost only); on a static copy they stay disabled.</p>')
@@ -1536,7 +1554,7 @@ def render_resync_page_body(project: str | None, n_projects: int = 1) -> str:
 
 def render_go_body(project: str, page_type: str, index_href: str) -> str:
     label = NAV_LABELS[page_type]
-    return (f'<h1>{html.escape(label)}</h1><div class="empty-state">'
+    return (f'<h1 class="page-title">{html.escape(label)}</h1><div class="empty-state">'
             f'There is no {html.escape(label)} page for <strong>{html.escape(project)}</strong> yet.<br>'
             f'<a href="{html.escape(index_href)}">Go to the {html.escape(project)} index</a></div>')
 
@@ -1574,7 +1592,7 @@ html, body { max-width: 100%; overflow-x: hidden; }
   list-style: none; background: var(--paper-2); border: 1px solid var(--rule);
   border-radius: var(--radius);
 }
-.shell-projects li a { display: block; padding: 8px 10px; color: var(--ink); text-decoration: none; border-radius: 6px; white-space: nowrap; }
+.shell-projects li a { display: flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 0 10px; color: var(--ink); text-decoration: none; border-radius: 6px; white-space: nowrap; }
 .shell-projects li a:hover, .shell-projects li a[aria-current] { background: var(--accent-tint); }
 .shell-nav { display: flex; flex-wrap: wrap; gap: 4px; flex: 1 1 520px; }
 .shell-nav a {
@@ -1591,52 +1609,18 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .search-hit.active, a.search-hit:hover { background: var(--accent-tint); }
 .shell-search {
   flex: 1 1 auto; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px;
-  border: 1px solid var(--rule-solid); border-radius: var(--radius); background: var(--paper); color: var(--muted);
+  border: 1px solid var(--rule-ctl); border-radius: var(--radius); background: var(--paper-2); color: var(--muted);
 }
 .shell-search input {
   flex: 1; min-width: 0; max-width: 100%; border: 0; background: transparent;
-  font: 15px var(--font-node); color: var(--ink); outline: none;
+  font: 15px var(--font-node); color: var(--ink);
 }
 .shell-resync {
   display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; white-space: nowrap;
   border: 1px solid var(--rule-solid); border-radius: var(--radius); background: var(--paper-2);
   color: var(--ink); font-size: 15px; font-weight: 500; text-decoration: none;
 }
-.resync-panel {
-  position: fixed; right: 0; top: 0; bottom: 0; z-index: 20; width: min(520px, 100%); overflow-y: auto;
-  box-sizing: border-box; padding: 28px; background: var(--paper-2); border-left: 1px solid var(--rule);
-  display: flex; flex-direction: column; gap: 16px;
-}
-.rs-form { display: flex; flex-direction: column; gap: 18px; }
-.rs-form fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.rs-form legend { font-weight: 600; margin-bottom: 8px; }
-.rs-opt { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; }
-.rs-indent { padding-left: 26px; }
-.rs-est, .rs-sub { color: var(--muted); font-size: 13px; }
-.rs-est { margin-left: auto; }
-.rs-signin { display: flex; flex-direction: column; gap: 8px; margin-left: 26px; padding: 12px 14px;
-  border: 1px solid var(--rule); border-radius: var(--radius); font-size: 13px; }
-.rs-start { min-height: 48px; }
-.rs-steps { list-style: none; margin: 0; padding: 0; }
-.rs-step { display: flex; align-items: center; gap: 12px; min-height: 40px; border-bottom: 1px solid var(--rule); }
-.rs-label { flex: 1; }
-.rs-note { font-family: var(--font-label); font-size: 12px; color: var(--muted); }
-.rs-mark { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px;
-  border-radius: 12px; background: var(--rule); font-size: 12px; font-weight: 600; }
-.rs-running .rs-mark { background: var(--accent); color: var(--paper-2); }
-.rs-done .rs-mark { background: var(--ink); color: var(--paper-2); }
-.rs-failed .rs-mark, .rs-needs_login .rs-mark { background: var(--paper-2); color: var(--accent); border: 2px solid var(--accent); }
-.rs-failed .rs-note, .rs-needs_login .rs-note { color: var(--accent); }
-.resync-panel:not(.open) { display: none; }
-.resync-backdrop { display: none; }
-.resync-backdrop.open { display: block; position: fixed; inset: 0; z-index: 19; background: color-mix(in srgb, var(--ink) 45%, transparent); }
-.resync-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.resync-title { font: 400 28px/1.1 var(--font-title); margin: 0; padding: 0; border: 0; }
-.resync-close { min-width: 44px; min-height: 44px; border: 1px solid var(--rule-solid); border-radius: 8px;
-  background: var(--paper-2); color: var(--ink); font-size: 24px; line-height: 1; cursor: pointer; }
 .shell-resync-label { display: inline; }
-.resync-hint { color: var(--muted); font-size: 13px; margin: 0; }
-.resync-page { display: flex; flex-wrap: wrap; gap: 8px; margin: 1rem 0; }
 .shell-footer { display: flex; justify-content: flex-end; padding: 12px 16px; border-top: 1px solid var(--rule); }
 .version-stamp { font-family: var(--font-label); font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 @media (min-width: 1100px) {
@@ -1863,7 +1847,8 @@ FEATURE_TREE_CSS = """\
 .feature-tree .ft-tabs button[aria-selected="true"] { background: var(--paper); font-weight: 600; }
 .feature-tree.ft-js .ft-variant > summary { display: none; }
 .feature-tree .ft-heading { font: 500 12px var(--mono); text-transform: uppercase; letter-spacing: .06em; margin: 0 0 8px 4px; }
-.feature-tree .ft-pending { margin-top: 20px; padding: 12px; border: 1px dashed var(--accent); border-radius: 8px; font-size: 13px; line-height: 1.45; }
+.feature-tree .ft-pending { margin-top: 20px; padding: 12px; border: 1px solid var(--rule-solid); border-radius: 8px; background: var(--paper-2); font-size: 13px; line-height: 1.45; }
+.feature-tree .ft-pending a { display: inline-flex; align-items: center; min-height: 44px; }
 .feature-tree .ft-empty, .feature-tree .ft-none { font-size: 13px; line-height: 1.45; }
 .feature-tree .ft-unwritten { flex-wrap: wrap; }
 .feature-tree .ft-reason { flex-basis: 100%; font-size: 12px; color: var(--text-muted); padding-left: 1rem; }
@@ -1878,6 +1863,11 @@ FEATURE_TREE_CSS = """\
 
 def _page(title: str, crumb: str, body: str, sidebar: str, css_href: str, home_href: str,
           header: str = "", footer: str = "") -> str:
+    # No sidebar content: no empty aside and no Features button. No crumb text: no crumb line.
+    side_toggle = ('<button type="button" class="sidebar-toggle" data-sidebar-toggle aria-expanded="false">Features</button>\n'
+                   '<div class="drawer-backdrop" data-sidebar-close></div>\n') if sidebar.strip() else ""
+    side_aside = f'<aside class="sidebar">\n{sidebar}\n</aside>\n' if sidebar.strip() else ""
+    crumb_html = f'<div class="crumb">{html.escape(crumb)}</div>\n' if crumb else ""
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -1893,16 +1883,9 @@ def _page(title: str, crumb: str, body: str, sidebar: str, css_href: str, home_h
 </head>
 <body>
 {header}
-<button type="button" class="sidebar-toggle" data-sidebar-toggle aria-expanded="false">Features</button>
-<div class="drawer-backdrop" data-sidebar-close></div>
-<div class="layout">
-<aside class="sidebar">
-<a class="brand" href="{html.escape(home_href)}">lookout</a>
-{sidebar}
-</aside>
-<main class="content"><div class="inner">
-<div class="crumb">{html.escape(crumb)}</div>
-{body}
+{side_toggle}<div class="layout">
+{side_aside}<main class="content"><div class="inner">
+{crumb_html}{body}
 </div></main>
 </div>
 {footer}
@@ -2041,7 +2024,7 @@ def _write_fallback_pages(out_dir: Path, vault_dir: Path, config: dict, sections
     targets = list(config.get("targets", []))
     dest = out_dir / "resync.html"
     header, footer = _shell("overview", "", config, vault_dir, targets[0] if targets else None, sections)
-    page = _page("Resync — lookout", "resync",
+    page = _page("Resync — lookout", "",
                  render_resync_page_body(targets[0] if targets else None, len(targets)), "",
                  "style.css", "index.html", header, footer)
     dest.write_text(page.replace("<body>", "<body data-shell-fallback>", 1), encoding="utf-8")
@@ -2092,9 +2075,9 @@ def write_diagrams(vault_dir, out_dir, config, sections, proj, targets_yaml=None
     shell = _shell("diagrams", "../../", config, vault_dir, proj, sections)
     for fname, (ptitle, pbody) in [("index.html", ("Diagrams", dbody))] + sorted(dpages.items()):
         if fname != "index.html":
-            pbody = (f'<p><a href="index.html">← Diagrams</a></p><h1>{html.escape(ptitle)}</h1>' + pbody)
+            pbody = (f'<p><a href="index.html">← Diagrams</a></p><h1 class="page-title">{html.escape(ptitle)}</h1>' + pbody)
         (ddir / fname).write_text(_page(
-            f"{ptitle} — {proj} — lookout", "diagrams", pbody,
+            f"{ptitle} — {proj} — lookout", "", pbody,
             sidebar_fn(proj, f"{proj}/diagrams/{fname}") if sidebar_fn else "",
             "../../style.css", "../../index.html", *shell), encoding="utf-8")
     return True
@@ -2158,7 +2141,7 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
         prefix = "../" * depth
         header, footer = _shell(page_type_for(note), prefix, config, vault_dir, project, sections)
         page = _page(
-            title, crumb,
+            title, "" if wp.is_wiki_note(note) else crumb,
             body if wp.is_wiki_note(note) else f"<h1>{html.escape(note.title)}</h1>\n{badge}\n{extra}{body}",
             sidebar, css_href, home_href, header, footer,
         )
@@ -2178,7 +2161,7 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
         dest = out_dir / proj / tab / fname
         dest.parent.mkdir(parents=True, exist_ok=True)
         pre = "../" * (2 + depth_extra)
-        dest.write_text(_page(f"{title} — {proj} — lookout", tab, body, sidebar_for(proj, f"{proj}/{tab}/{fname}"), pre + "style.css", pre + "index.html",
+        dest.write_text(_page(f"{title} — {proj} — lookout", "", body, sidebar_for(proj, f"{proj}/{tab}/{fname}"), pre + "style.css", pre + "index.html",
                               *_shell(tab, pre, config, vault_dir, proj, sections)), encoding="utf-8")
 
     def empty(label, proj, what):
@@ -2251,7 +2234,7 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
                 write_tab(proj, "trace", "index.html", "Trace", tv.render_trace_empty(proj))
                 notes_html = ""
             write_tab(proj, "findings", "index.html", "Findings",
-                      fd.render_page(proj, found, str(_tc.get("github") or ""), notes_html))
+                      fd.render_page(proj, found, str(_tc.get("github") or ""), notes_html, linked=set(graphs)))
         except Exception as exc:  # a broken graph must not cost the site
             print(f"render_site: map/trace/findings pages skipped for {proj}: {exc}", file=sys.stderr)
 
@@ -2269,7 +2252,7 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
             hdest = out_dir / proj / "index.html"
             hdest.parent.mkdir(parents=True, exist_ok=True)
             hdest.write_text(_page(
-                f"{proj} — lookout", proj, ph.render_body(vault_dir, proj, sit_href, targets_yaml,
+                f"{proj} — lookout", "", ph.render_body(vault_dir, proj, sit_href, targets_yaml,
                                                    trace_page=bool(_mv.load_graphs(vault_dir, proj))),
                 side, "../style.css", "../index.html",
                 *_shell("overview", "../", config, vault_dir, proj, sections),
@@ -2289,7 +2272,7 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
         for proj in sorted(tree["projects"]):
             indexes[proj] = si.write_index(vault_dir, out_dir, proj)
         (out_dir / "search.html").write_text(_page(
-            "Search — lookout", "search", si.render_search_body(indexes), "", "style.css", "index.html",
+            "Search — lookout", "", si.render_search_body(indexes), "", "style.css", "index.html",
             *_shell("wiki", "", config, vault_dir, None, sections),
         ).replace("<body>", "<body data-shell-fallback>", 1), encoding="utf-8")
     except Exception as exc:  # a broken index must not cost the site
@@ -2300,7 +2283,7 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
     _vi = next((n for n in notes if n.rel.as_posix() == "index.md"), None)
     _vault_href = _vi.out_rel.as_posix() if _vi else ""
     landing = _page(
-        "lookout", "index",
+        "lookout", "",
         _landing_body(tree, notes, vault_dir, all_projects, targets_yaml, _vault_href),
         "",
         "style.css", "index.html",
