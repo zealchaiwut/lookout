@@ -313,7 +313,8 @@ a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visibl
 .mp-picker a { min-height: 44px; display: flex; align-items: center; }
 .content .mp-picker a[aria-current="true"]:not(.btn):not(.chip):not(.filter-chip):not(.card):not(.mp-box):not(.mp-chip):not(.dx-card):not(.sc-card) { color: var(--on-ink); }
 .mp-filter { min-height: 44px; }
-.mp-filter input { min-height: 40px; }
+.mp-filter input { min-height: 44px; }
+.mp-chip { display: inline-flex; align-items: center; min-height: 44px; }
 .mp-switch { background: var(--paper); border: 1px solid var(--rule-solid); }
 .mp-switch button { min-height: 44px; }
 .mp-switch button[aria-pressed="true"] { background: var(--paper-2); box-shadow: 0 0 0 1px var(--rule-solid); }

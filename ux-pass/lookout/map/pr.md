@@ -27,7 +27,7 @@ Page `/perf-coach/map/race-finish-estimate.html`. Files: `map_view.py`, `map_lay
 Surface tokens, link colour, h1, diagram scroll shadow, 44px inline link targets on phone.
 
 ## Not fixed
-- Diagram still scrolls sideways: at 1440 the Neon band is cut at about 980px and at 390 most of the width is hidden. Scaling the diagram or stacking bands would need a layout change to map_layout.py's lane routing; the hint and keyboard-scrollable region are the mitigation.
+- Diagram still scrolls sideways on phone (940px canvas in a 356px frame). The hint and keyboard-scrollable region are the mitigation. It fits at 1440 (see Round 2).
 - The skip-layer edge lanes above the bands make the top of the canvas tall; they are the existing routing grammar (test_213) and were left alone.
 - P3-1 unused runtime label ("Local Mac Mini (launchd jobs)") comes from targets.yaml data. P3-3 footer sha is shared shell code. Not touched.
 - Box click still intercepts the link (selection first); the panel link is the route to code.
@@ -38,8 +38,16 @@ Critique about 30/40 (from 24), audit about 16/20 (from 13).
 ## Tests
 `pytest -k "map or 176 or 213 or 207..212 or site_crawl or static_site"`: 139 passed. 3 failures, all in the known list (test_static_site__88 ac8 x2, ac10). Test changed: `test_213__above_nine_boxes_...` now asserts one canvas instead of the Overview split (the split is what this package removes).
 
+## Round 2 (review FAIL fixes)
+- D1 fixed: the canvas was 1262px, wider than before the change. Tightened map_layout constants only (BOX_W 152 to 120, BAND_PAD 18 to 10, GAP_PAD 14 to 6, CH_STEP 14 to 8, LANE_STEP 14 to 10, LANE_TOP 14 to 8, MARGIN 16 to 4). Canvas is now 940px, inside the 978px frame at 1440, so nothing scrolls there and the Neon band is whole. Routing grammar is unchanged (own lane per edge, no shared segments); test_213 passes. Some long table names still wrap mid-word (`RacePredicti/on`); no text is cut. At 390 the canvas still scrolls sideways (940 vs 356, about 62% hidden, was 72% in round 1 and 54% before the change); the hint and focusable region stay. Stacking the Neon band under Render on phone would need a different layout and is not done.
+- D2 improved only: lane and margin constants cut the empty top by about 40px. The lanes above the bands remain (one lane per skip-layer edge, test_213 grammar).
+- D3 not changed: the `<title>` em dash comes from the shared builder (`render_site.py` write_tab, `{title} — {proj} — lookout`, used by every page). Belongs to the shell; recorded.
+- D4 fixed: `.mp-chip` and `.mp-filter input` now `min-height: 44px`. `a.shell-brand` (40) is shared.
+- D5 no change (board band tint is close enough).
+
 ## Remaining
-Fit the diagram to the container (scale or stack bands) so nothing scrolls.
+- Phone still scrolls the diagram sideways.
+- Shared title em dash (D3).
 
 ## Needs a decision
 - Accept a scrolling diagram on phone, or approve a stacked or scaled layout in map_layout.py?
