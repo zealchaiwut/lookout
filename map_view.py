@@ -362,54 +362,11 @@ def _canvas(f, bands, band_of, labels, focal, code_href, trace_href, shot_for, a
             f'{"".join(parts)}{svg}{"".join(boxes)}</div>')
 
 
-def _split(f, bands, band_of, focal):
-    """Above MAX_BOXES: [(title, sub-feature, bands, band_of)] — an overview of one box per band
-    group, then one detail per group (<= MAX_BOXES boxes each), as the diagram rules require."""
-    groups = []
-    for b in bands:
-        ids = [i for i in f["nodes"] if band_of[i] == b]
-        k = -(-len(ids) // MAX_BOXES) if ids else 0
-        size = -(-len(ids) // k) if k else 0
-        for j in range(k):
-            groups.append((b, f"{b} {j + 1}/{k}" if k > 1 else b, ids[j * size:(j + 1) * size]))
-    gid = {i: f"group{gi}" for gi, (_, _, ids) in enumerate(groups) for i in ids}
-    ov_nodes = {}
-    for gi, (b, label, ids) in enumerate(groups):
-        ov_nodes[f"group{gi}"] = {"id": f"group{gi}", "type": "group", "title": f"{label} ({len(ids)})",
-                                  "kind": "Group", "summary": f"{len(ids)} boxes in {label}.",
-                                  "rank": gi, "row": 0, "href": f"#detail-{f['slug']}-{gi}", "table": False}
-    counts = {}
-    for e in f["edges"]:
-        a, b = gid[e["from"]], gid[e["to"]]
-        if a != b:
-            counts[(a, b)] = counts.get((a, b), 0) + 1
-    ov_edges = [{"from": a, "to": b, "verb": f"{c} link" + ("s" if c > 1 else "")} for (a, b), c in counts.items()]
-    ov = dict(f, nodes=ov_nodes, edges=ov_edges, title=f"{f['title']} — overview")
-    ov_band = {nid: groups[int(nid[5:])][0] for nid in ov_nodes}
-    out = [("Overview", ov, bands, ov_band, None)]
-    for gi, (b, label, ids) in enumerate(groups):
-        keep = set(ids)
-        sub_nodes = {i: f["nodes"][i] for i in ids}
-        sub = dict(f, nodes=sub_nodes, title=f"{f['title']} — {label}",
-                   edges=[e for e in f["edges"] if e["from"] in keep and e["to"] in keep])
-        out.append((label, sub, [b], {i: b for i in ids}, focal if focal in keep else None))
-    return out
-
-
 def _diagram(f, labels, zones, code_href, trace_href, shot_for=lambda n: ""):
     esc, slug = escape, f["slug"]
     bands, band_of = _band_order(f, labels, zones)
     focal = next((i for i in f["entries"] if i in f["nodes"]), next(iter(f["nodes"])))
-    if len(f["nodes"]) <= MAX_BOXES:
-        html = _canvas(f, bands, band_of, labels, focal, code_href, trace_href, shot_for)
-    else:
-        html = []
-        for k, (title, sub, sb, so, sfocal) in enumerate(_split(f, bands, band_of, focal)):
-            anchor = f' id="detail-{esc(slug)}-{k - 1}"' if k else ""
-            html.append(f'<h3 class="mp-part">{esc(title)}</h3>' if k else '<h3 class="mp-part">Overview</h3>')
-            html.append(_canvas(sub, sb, so, labels, sfocal, code_href, trace_href,
-                                shot_for, anchor))
-        html = "".join(html)
+    html = _canvas(f, bands, band_of, labels, focal, code_href, trace_href, shot_for)
     unused = [labels[k] for k in labels if k not in bands and k not in ("browser", "external")]
     note = (f'<p class="mp-unused">{esc(", ".join(unused))}: not used by this feature</p>' if unused else "")
     return f'{html}{note}', focal
@@ -497,8 +454,9 @@ def render_map_page(project: str, graphs: dict, vault=None, targets_yaml=None, o
             '<button type="button" data-view="all" aria-pressed="true">Whole feature</button>'
             '<button type="button" data-view="focus" aria-pressed="false">Focus on selected</button>'
             '</div></header>'
-            f'<figure class="map-diagram mp-diagram" data-map="{esc(s)}">{diagram}</figure>'
-            '<div class="mp-panels"><section class="mp-selected" aria-label="Selected box" '
+            f'<figure class="map-diagram mp-diagram" data-map="{esc(s)}" tabindex="0" role="region" aria-label="{esc(f["title"])} diagram, scrolls sideways when wide">{diagram}</figure>'
+            '<p class="mp-hint">Swipe sideways to see the whole diagram.</p>'
+            '<div class="mp-panels"><section class="mp-selected" aria-label="Selected box" aria-live="polite" '
             f'data-wiki="{esc(wiki)}" data-trace="{esc(trace_href)}">'
             f'{_panel(f["nodes"][focal], code_href(f["nodes"][focal]), wiki, trace_href)}</section>'
             '<section class="mp-also" aria-label="Also part of"><b>Also part of</b>'
@@ -507,15 +465,15 @@ def render_map_page(project: str, graphs: dict, vault=None, targets_yaml=None, o
     if only is None:
         intro = ('<p class="mp-muted">Pick a feature to see its map, one feature per page.</p>'
                  if feats else "")
-        return (f'<section class="map-view mp" data-mp><h1 class="mp-title">Map — {esc(project)}</h1>{intro}'
+        return (f'<section class="map-view mp" data-mp><h1 class="mp-title">Map: {esc(project)}</h1>{intro}'
                 f'<div class="mp-layout">{"".join(side)}<div class="mp-main"></div></div></section>')
-    return (f'<section class="map-view mp" data-mp><p><a href="index.html">← Map — {esc(project)}</a></p>'
+    return (f'<section class="map-view mp" data-mp>'
             f'<div class="mp-layout">{"".join(side)}<div class="mp-main">{"".join(main)}</div></div></section>')
 
 
 def render_map_empty(project: str) -> str:
     esc = escape
-    return (f'<section class="map-view mp"><h1 class="mp-title">Map — {esc(project)}</h1><div class="empty-state">'
+    return (f'<section class="map-view mp"><h1 class="mp-title">Map: {esc(project)}</h1><div class="empty-state">'
             f'No map for <strong>{esc(project)}</strong> yet. The map is drawn from the feature graphs, so confirm '
             f'features, then run <code>python3 trace_graph.py {esc(project)} &lt;feature-id&gt;</code> '
             f'or Resync {esc(project)}.</div></section>')
