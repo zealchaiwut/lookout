@@ -601,6 +601,7 @@ document.querySelectorAll('section.fp').forEach(function(sec){
 /* Resync panel: start in place, poll /resync/status, reload the site when the run finishes. */
 (function () {
   var send = window.fetch.bind(window);
+  var GLYPH = { done: "✓", running: "•", failed: "!", needs_login: "!" };
   var NOTE = { running: "running", done: "done", failed: "failed", needs_login: "needs login", skipped: "skipped" };
   document.querySelectorAll(".rs-form").forEach(function (form) {
     var timer = null;
@@ -610,8 +611,19 @@ document.querySelectorAll('section.fp').forEach(function(sec){
         var li = form.querySelector('[data-step="' + s.key + '"]');
         if (!li) return;
         li.className = "rs-step rs-" + s.state;
+        var mk = li.querySelector(".rs-mark");
+        if (mk) mk.textContent = GLYPH[s.state] || li.getAttribute("data-n") || mk.textContent;
         li.querySelector(".rs-note").textContent = s.note || NOTE[s.state] || "";
       });
+      var live = form.querySelector("[data-rs-status]");
+      if (live) {
+        var all = st.steps || [];
+        var dn = all.filter(function (s) { return s.state === "done"; }).length;
+        var bad = all.filter(function (s) { return s.state === "failed" || s.state === "needs_login"; }).length;
+        live.textContent = !all.length ? "" : st.running ? "Running: " + dn + " of " + all.length + " steps done."
+          : bad ? "Finished with " + bad + (bad === 1 ? " step" : " steps") + " needing attention."
+          : dn ? "Finished: " + dn + " of " + all.length + " steps done." : "";
+      }
       var any = Object.keys(st.signin || {})[0];
       var lab = form.querySelector("[data-signin-label]");
       if (any && lab) lab.textContent = st.signin[any].label;
