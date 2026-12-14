@@ -531,7 +531,9 @@ document.querySelectorAll('section.fp').forEach(function(sec){
         var v = b.getAttribute(attr);
         state[key] = toggle && state[key] === v ? "" : v;
         page.querySelectorAll(sel).forEach(function (o) {
-          o.classList.toggle("filter-chip--active", state[key] === o.getAttribute(attr));
+          var on = state[key] === o.getAttribute(attr);
+          o.classList.toggle("filter-chip--active", on);
+          o.setAttribute("aria-pressed", on ? "true" : "false");
         });
         apply();
       });
@@ -541,31 +543,37 @@ document.querySelectorAll('section.fp').forEach(function(sec){
   chip("[data-filter-kind]", "data-filter-kind", "kind", true);
   var sel = page.querySelector("[data-filter-feature]");
   if (sel) sel.addEventListener("change", function () { state.feature = sel.value; apply(); });
-  rows.forEach(function (r) {
-    r.classList.add("is-collapsed");
-    r.querySelector("[data-finding-toggle]").addEventListener("click", function (e) {
-      if (e.target.closest("form,a")) return;
-      r.classList.toggle("is-collapsed");
-    });
+  var fr = page.querySelector("iframe[name=finding-sink]");
+  if (!fr) {
+    fr = document.createElement("iframe"); fr.name = "finding-sink"; fr.hidden = true;
+    fr.title = "Saving"; page.appendChild(fr);
+  }
+  function setOpen(r, open) {
+    r.classList.toggle("is-collapsed", !open);
+    var t = r.querySelector("[data-finding-toggle]");
+    if (t) t.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+  rows.forEach(function (r, i) {
+    setOpen(r, i === 0);  // the first row is open; the rest open on demand
+    var t = r.querySelector("[data-finding-toggle]");
+    if (t) t.addEventListener("click", function () { setOpen(r, r.classList.contains("is-collapsed")); });
+    var err = r.querySelector("[data-finding-error]");
     r.querySelectorAll("form[data-finding-action]").forEach(function (f) {
       // Post into a hidden frame: the JSON reply updates the row, the page never reloads.
-      var fr = page.querySelector("iframe[name=finding-sink]");
-      if (!fr) {
-        fr = doc.createElement("iframe"); fr.name = "finding-sink"; fr.hidden = true;
-        fr.title = "Saving"; page.appendChild(fr);
-      }
       f.target = "finding-sink";
       f.addEventListener("submit", function () {
         var redirect = f.querySelector("input[name=redirect]");
         if (redirect) redirect.disabled = true;  // ask for JSON, not the 303 back to the page
+        if (err) err.hidden = true;
         fr.onload = function () {
           var j = null;
-          try { j = JSON.parse(fr.contentDocument.body.textContent); } catch (err) { j = null; }
+          try { j = JSON.parse(fr.contentDocument.body.textContent); } catch (e2) { j = null; }
           if (redirect) redirect.disabled = false;
-          if (!j || !j.ok) { window.alert("Could not save. Is the site served with serve_site.py?"); return; }
+          if (!j || !j.ok) { if (err) err.hidden = false; return; }
           r.setAttribute("data-status", j.status);
           var bd = r.querySelector("[data-status-badge]");
-          bd.textContent = j.status; bd.className = "badge badge-" + j.status;
+          bd.textContent = j.status === "confirmed" ? "Confirmed" : j.status === "dismissed" ? "Dismissed" : "";
+          bd.hidden = !bd.textContent; bd.className = "badge badge-" + j.status;
           counts(); apply();
         };
       });

@@ -2179,7 +2179,8 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
                 write_tab(proj, "trace", "index.html", "Trace", tv.render_trace_empty(proj))
                 notes_html = ""
             write_tab(proj, "findings", "index.html", "Findings",
-                      fd.render_page(proj, found, str(_tc.get("github") or ""), notes_html))
+                      fd.render_page(proj, found, str(_tc.get("github") or ""), notes_html,
+                                    trace_slugs=sorted(graphs) if graphs else ()))
         except Exception as exc:  # a broken graph must not cost the site
             print(f"render_site: map/trace/findings pages skipped for {proj}: {exc}", file=sys.stderr)
 
