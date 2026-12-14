@@ -27,3 +27,6 @@
 10:52:53 worker p1-resync start (attempt 1)
 10:55:40 worker p1-resync ICA rc=0 167s in=24 out=18562 cacheRead=457942 cost=0.35828969999999993
 10:55:40 phase 1 results: overview=ok, features=ok, screens=ok, wiki=ok, diagrams=ok, map=ok, trace=ok, findings=ok, resync=ok
+10:55:41 committed: ux-pass: phase 1 diagnose reports (lookout)
+10:55:41 worker p1-summary start (attempt 1)
+10:57:25 worker p1-summary ICA rc=0 103s in=16 out=10359 cacheRead=245153 cost=0.2397223
