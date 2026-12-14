@@ -16,25 +16,8 @@ import features_page as fp
 import screen_diagrams as sd
 
 ESC = html.escape
-CSS = """
-.dx-lead { max-width: 46rem; color: var(--muted, #666); }
-.dx-chips { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
-.dx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1rem; }
-.dx-card { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 12px;
-  overflow: hidden; text-decoration: none; color: var(--text); background: var(--paper-2); }
-.dx-card[hidden], .dx-section[hidden] { display: none; }
-.dx-card .dx-thumb { height: 110px; display: flex; align-items: center; justify-content: center;
-  border-bottom: 1px solid var(--border); }
-.dx-card .dx-body { padding: .8rem 1rem; display: flex; flex-direction: column; gap: .25rem; }
-.dx-card .dx-kind { font-size: .7rem; text-transform: uppercase; color: var(--muted, #666); }
-.dx-card .dx-sum { font-size: .85rem; color: var(--muted, #666); }
-.dx-card.dx-missing { border: 2px dashed var(--accent, #bf4520); }
-.dx-card:target { outline: 3px solid var(--accent, #bf4520); outline-offset: 2px; }
-.dx-card .dx-reason { font-size: .85rem; color: var(--text); }
-.dx-card form { margin: .4rem 0 0; }
-.dx-shot { float: right; width: 160px; margin: 0 0 .6rem 1rem; border: 1px solid var(--border); border-radius: 8px; }
-.dx-thumb svg { max-width: 100%; height: 90px; }
-"""
+CSS = ".dx-card.dx-missing { border: 2px dashed var(--accent); }\n"  # rest lives in lookout.css (ux:diagrams)
+
 
 def _scroll_figure(svg):
     """Wrap a feature diagram in a keyboard-reachable scroll container; the CSS keeps
@@ -74,12 +57,17 @@ def _card(kind, title, summary, href, graph=None, missing=False, cid=None, build
     thumb = thumbnail(graph, runtimes) if graph and not missing else ""
     form = ""
     if missing and build:  # enabled only under serve_site (data-needs-server is stripped there)
-        form = (f'<form method="post" action="{ESC(build)}"><button type="submit" class="chip" '
-                f'disabled data-needs-server="1">Build diagram</button></form>')
+        form = (f'<form method="post" action="{ESC(build)}"><button type="submit" class="btn btn-secondary dx-build" '
+                f'disabled data-needs-server="1">Build diagram</button>'
+                f'<span class="dx-note">Works when served by the local server.</span></form>')
     sumcls = "dx-reason" if missing else "dx-sum"
-    inner = (f'<div class="dx-thumb" aria-hidden="true">{thumb}</div>'
-             f'<div class="dx-body"><span class="dx-kind">{ESC(kind)}</span><b>{ESC(title)}</b>'
-             f'<span class="{sumcls}">{ESC(summary)}</span>{form}</div>')
+    if missing:  # reason and Build sit in the tinted band; kind and title stay below
+        inner = (f'<div class="dx-thumb dx-band"><span class="{sumcls}">{ESC(summary)}</span>{form}</div>'
+                 f'<div class="dx-body"><span class="dx-kind">{ESC(kind)} · not built</span><b>{ESC(title)}</b></div>')
+    else:
+        inner = (f'<div class="dx-thumb" aria-hidden="true">{thumb}</div>'
+                 f'<div class="dx-body"><span class="dx-kind">{ESC(kind)}</span><b>{ESC(title)}</b>'
+                 f'<span class="{sumcls}">{ESC(summary)}</span></div>')
     idattr = f' id="{ESC(cid)}"' if cid else ""
     if missing or not href:
         return f'<div class="dx-card dx-missing"{idattr} data-kind="{kind.lower()}">{inner}</div>'
@@ -97,7 +85,10 @@ def _reason(s, scripts):
         c = bad[0]
         return (f"{Path(c['file']).name} calls {c.get('method', '')} {c.get('path', '')}".replace("  ", " ")
                 + ", which the code index could not resolve to a backend route.")
-    return f"{', '.join(scripts)} makes no API calls the code index could resolve."
+    if len(scripts) == 1:
+        return f"{scripts[0]} makes no API calls the code index could resolve."
+    names = " and ".join(scripts) if len(scripts) == 2 else f"{', '.join(scripts[:-1])} and {scripts[-1]}"
+    return f"{names} make no API calls the code index could resolve."
 
 
 def _plural(n, word):
@@ -260,15 +251,22 @@ def build(vault, project, targets_yaml=None, only=None):
             pages[fname] = (label, body)
         grid.append(_card("Feature", label, summ, fname, g if nodes else None, runtimes=runtimes))
 
-    n_screens = sum(sec.count('class="dx-card') for sec in screen_secs)
+    def _cnt(h):  # (built, total) from the card markup; missing cards carry dx-missing
+        tot = h.count('class="dx-card')
+        return tot - h.count('class="dx-card dx-missing'), tot
+    sc_b, n_screens = _cnt("".join(screen_secs))
+    sy_b, sy_t = _cnt(grid[0])
+    ft_b, ft_t = _cnt("".join(grid[1:]))
     total = n_screens + len(grid)
-    chips = [("all", "All", total), ("system", "System", 1), ("screen", "Screens", n_screens),
-             ("feature", "Features", nfeat)]
+    chips = [("all", "All", sc_b + sy_b + ft_b, total), ("system", "System", sy_b, sy_t),
+             ("screen", "Screens", sc_b, n_screens), ("feature", "Features", ft_b, ft_t)]
     chip_html = "".join(
-        f'<button type="button" class="chip{" on" if k == "all" else ""}" aria-pressed="{"true" if k == "all" else "false"}" data-dx-filter="{k}">{lab} · {n}</button>'
-        for k, lab, n in chips)
-    body = (f'<h1>Diagrams</h1><p class="dx-lead">Every screen and confirmed feature gets one. '
-            'Pick a card to open it full size.</p>'
+        f'<button type="button" class="filter-chip{" filter-chip--active" if k == "all" else ""}" '
+        f'aria-pressed="{"true" if k == "all" else "false"}" data-dx-filter="{k}" hidden>{lab} · {t}'
+        + (f'<span class="dx-built"> ({b} built)</span>' if b != t else "") + '</button>'
+        for k, lab, b, t in chips)
+    body = ('<h1 class="page-title">Diagrams</h1><p class="dx-lead">Every screen and confirmed feature gets one; '
+            'pick a card to open it full size. A card marked not built says why and can be built from here.</p>'
             f'<div class="dx-chips" role="group" aria-label="Filter diagrams" data-dx-chips>{chip_html}</div>'
             + "".join(screen_secs)
             + '<section class="dx-section" data-kind="grid" aria-labelledby="dx-sys"><h2 id="dx-sys">'
