@@ -58,3 +58,9 @@ Critique 24/40 to about 30/40. Audit 11/20 to about 15/20.
 - Shared: footer stamp sha, sidebar on the wiki page (the board has none), Geist 500/700 weights.
 - Trace result-injection glue fix is recorded only, not applied (not approved).
 - Helper files `measure.py`, `edit.py`, `ins.py`, `css.txt` in this folder are scratch; delete before committing.
+
+## Review round 1 fixes
+
+- **Phone answer form (defect 1):** `.q-answer form.rv` is now a stacked column. The textarea and Supersedes input are full width and at least 44 px tall, and the "Record decision" button is 44 px and fully on screen. Measured at 390: right edge of every form element 353 (limit 390), input 44 px, button 44 px.
+- **Folded columns (defect 2):** `_fold_columns` in `wiki_page.py` now joins the `<code>` chips with a space so they wrap, and `.cols-more code` has `overflow-wrap: anywhere`. Measured with all `details` open: max right edge 1392 at 1440 and 368 at 390.
+- Screenshots in `after/` refreshed. Tests: 96 passed, same 2 known failures.

@@ -336,6 +336,11 @@ a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visibl
   .wiki-main .settings-table td:nth-child(2)::before { content: "Value: "; color: var(--muted); }
   .wiki-main .settings-table td:nth-child(3)::before { content: "Changes: "; color: var(--muted); }
 }
+.wiki-main .q-answer form.rv { display: flex; flex-direction: column; align-items: stretch; flex-wrap: wrap; gap: 10px; width: 100%; }
+.wiki-main .q-answer form.rv label { display: block; width: 100%; }
+.wiki-main .q-answer form.rv textarea, .wiki-main .q-answer form.rv input[type="text"] { display: block; width: 100%; min-height: 44px; }
+.wiki-main .q-answer form.rv button { min-height: 44px; align-self: flex-start; }
+.wiki-main .cols-more code { overflow-wrap: anywhere; }
 /* /ux:wiki */
 
 /* --- */

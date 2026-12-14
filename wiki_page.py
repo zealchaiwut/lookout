@@ -246,8 +246,8 @@ def _fold_columns(m) -> str:
     cols = re.findall(r"<code>.*?</code>", m.group(2), flags=re.S)
     if len(cols) <= 8:
         return m.group(0)
-    return (f'{m.group(1)} {"".join(cols[:8])} <details class="cols-more"><summary>{len(cols) - 8} more columns</summary>'
-            f'{"".join(cols[8:])}</details>{m.group(3)}')
+    return (f'{m.group(1)} {" ".join(cols[:8])} <details class="cols-more"><summary>{len(cols) - 8} more columns</summary>'
+            f'{" ".join(cols[8:])}</details>{m.group(3)}')
 
 
 def _setting_rows(rows: list, steps: list, github: str) -> str:
