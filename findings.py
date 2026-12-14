@@ -157,7 +157,9 @@ def _contradiction_finding(feature, c, repo):
     return {
         "id": make_id("Code contradicts doc", feature, f'{c["doc"]["file"]}|{c["claim"]}'),
         "kind": "Code contradicts doc",
-        "title": f'{Path(c["doc"]["file"]).name} and {Path(c["code"]["file"]).name} disagree',
+        "title": (f'{Path(c["doc"]["file"]).name}: comment and code disagree'
+                  if Path(c["doc"]["file"]).name == Path(c["code"]["file"]).name
+                  else f'{Path(c["doc"]["file"]).name} and {Path(c["code"]["file"]).name} disagree'),
         "detail": c["claim"],
         "feature": feature, "since": "",
         "commits": [], "more_commits": 0,

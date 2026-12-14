@@ -26,11 +26,11 @@ Page height: 1440 px wide went from 5,323 px to 5,417 px (the first row is now o
 - Row expand is a real `<button class="finding-toggle">` with `aria-expanded` and `aria-controls`, a caret, 44 px high, visible focus ring. The first row opens by default (shows "Biggest changes since the doc was edited"), others collapse. No JS: all rows expanded, caret and button affordance hidden. (`findings.py` `_row`, `lookout.js`, CSS)
 - Chip state: chips grouped in `role="group"` with labels "Status" and "Kind", separator `aria-hidden`; `aria-pressed` already toggled. Chips are hidden without JS so there are no dead controls. Chip and select height 44 px.
 - Row state: no "new" pill. A badge shows only "Confirmed" or "Dismissed", updated in place after an action. `data-status` still carries the raw value.
-- Titles: "Code contradicts doc" rows now read "race_finish_estimate.py and race_finish_estimate.py disagree" style (file names only) instead of "<path> says something the code does not do". The claim stays in the detail line.
+- Titles: "Code contradicts doc" rows read "<file>: comment and code disagree" when doc and code are the same file, otherwise "<doc> and <code> disagree" (round 2, D1; `findings.py` `_contradiction_finding`). The claim stays in the detail line.
 - Dates: short form ("5 Aug") with `<time datetime>`; empty ones read "No date".
 - Feature is a link to its Trace page when one exists (`linked` argument, passed from `render_site.py`).
 - Error: the blocking `alert()` is replaced by a `role="alert"` inline message in the row: "Could not save this change. Try again." No mention of serve_site.py.
-- Kind badge: pill, Geist 13/500, scoped to the findings page only.
+- Kind badge: pill, Geist 13/500, scoped to the findings page only. Round 2 (D2): the invalid `font: ... var(--font-body, inherit)` shorthand is now longhands (13px, 500, 1.3, inherit family); the same undefined-var font-family on the filters and action buttons is now `inherit`.
 - Touch targets: Confirm, Dismiss, chips, select, expander and links in the expanded panel are 44 px.
 - Footer: adds "Confirmed findings can be sent to Commander as a fix sprint." and `aria-live` on the Showing count.
 - Form controls inherit the body font in this page.
@@ -51,7 +51,7 @@ Critique about 28/40 (from 20, sprint 35 already moved it to about 24). Audit ab
 
 ## Tests
 
-`pytest -q tests -k "180 or 181 or 134 or 207 to 212 or site_crawl or render_site"`: 63 passed, 2 skipped. Manual probe at 1440 and 390: no page errors, 1 h1, 44 px buttons, 38 rows collapsed and 1 open, toggle buttons present. I did not click Confirm or Dismiss (they POST).
+`pytest -q tests -k "180 or 181 or 134 or 207 to 212 or site_crawl or render_site"`: 66 passed, 2 skipped (round 2, including findings tests). Manual probe at 1440 and 390: no page errors, 1 h1, 44 px buttons, 38 rows collapsed and 1 open, toggle buttons present. I did not click Confirm or Dismiss (they POST).
 
 ## Remaining items
 
