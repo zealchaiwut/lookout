@@ -30,3 +30,6 @@
 10:55:41 committed: ux-pass: phase 1 diagnose reports (lookout)
 10:55:41 worker p1-summary start (attempt 1)
 10:57:25 worker p1-summary ICA rc=0 103s in=16 out=10359 cacheRead=245153 cost=0.2397223
+10:57:25 committed: ux-pass: SUMMARY (lookout)
+10:57:25 === CHECKPOINT: phase 1 complete. Waiting for operator approval of SUMMARY.md before phase 2.
+10:57:25 server stopped (pid 78299)
