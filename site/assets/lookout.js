@@ -395,9 +395,10 @@ document.querySelectorAll('section.fp').forEach(function(sec){
   document.querySelectorAll("[data-dx-chips]").forEach(function (bar) {
     var chips = bar.querySelectorAll("[data-dx-filter]");
     chips.forEach(function (c) {
+      c.hidden = false;
       c.addEventListener("click", function () {
         var f = c.getAttribute("data-dx-filter");
-        chips.forEach(function (x) { x.classList.toggle("on", x === c); x.setAttribute("aria-pressed", x === c ? "true" : "false"); });
+        chips.forEach(function (x) { x.classList.toggle("filter-chip--active", x === c); x.setAttribute("aria-pressed", x === c ? "true" : "false"); });
         document.querySelectorAll(".dx-card").forEach(function (card) {
           card.hidden = f !== "all" && card.getAttribute("data-kind") !== f;
         });
