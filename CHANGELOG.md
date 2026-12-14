@@ -5,6 +5,13 @@ sprint finishes. Dated per-sprint files live under [docs/changelog/](docs/change
 
 ## Unreleased
 
+- Map and diagram cards (sprint-36): `map_layout.py` layers the feature Map by
+  call depth with one lane per edge and full labels, checked by
+  `geometry_lint.py` (#213); Diagrams card thumbnails are scaled real diagrams
+  and the System card is always present (#214); screen cards come from the
+  screens map and `screen_views`, and Screens shows setup steps when nothing is
+  captured (#215). Changelog: [docs/changelog/sprint-36.md](docs/changelog/sprint-36.md).
+
 - Site UI rework (sprint-35): wiki list in the sidebar with "Not written yet"
   and a localhost-only "Write it" action (`POST /wiki/<project>/<feature>/write`,
   `resync.write_wiki`) plus Suggested topics (#208); Findings script fix and

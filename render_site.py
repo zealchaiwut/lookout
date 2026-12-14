@@ -620,10 +620,18 @@ def build_link_index(notes: list, vault_dir: Path) -> dict:
 # Inline rendering
 # ---------------------------------------------------------------------------
 
+_HREF_CACHE: dict = {}
+
+
 def _relative_href(from_out_rel: Path, to_out_rel: Path) -> str:
     """POSIX relative href between two output paths, for file:// browsing."""
-    rel = os.path.relpath(to_out_rel.as_posix(), start=from_out_rel.parent.as_posix())
-    return rel.replace("\\", "/")
+    key = (from_out_rel, to_out_rel)
+    hit = _HREF_CACHE.get(key)
+    if hit is None:
+        # Anchoring both paths at "/" keeps relpath from calling getcwd() for every link.
+        rel = os.path.relpath("/" + to_out_rel.as_posix(), start="/" + from_out_rel.parent.as_posix())
+        hit = _HREF_CACHE[key] = rel.replace("\\", "/")
+    return hit
 
 
 def render_inline(text: str, note=None, link_index=None) -> str:
@@ -1684,11 +1692,25 @@ def _catalog_entries(vault_dir: Path, project: str) -> list:
         return []
 
 
+_INDEX_SCREENS_CACHE: dict = {}
+
+
 def _index_screens(vault_dir: Path, project: str) -> list:
-    """Screen names from the latest code index `screens` map ([] when there is none)."""
+    """Screen names from the latest code index `screens` map ([] when there is none).
+
+    Called once per page, so the (large) index is parsed once per file version."""
     try:
-        idx = __import__("feature_catalog").latest_code_index(vault_dir, project) or {}
-        return [str(s["screen"]) for s in idx.get("screens") or [] if s.get("screen")]
+        raw = Path(vault_dir) / "projects" / project / "raw"
+        files = sorted(raw.glob("*/code_index.json"), reverse=True) if raw.is_dir() else []
+        if not files:
+            return []
+        st = files[0].stat()
+        key = (str(files[0]), st.st_mtime_ns, st.st_size)
+        if key not in _INDEX_SCREENS_CACHE:
+            idx = __import__("feature_catalog").latest_code_index(vault_dir, project) or {}
+            _INDEX_SCREENS_CACHE[key] = [str(s["screen"]) for s in idx.get("screens") or []
+                                         if s.get("screen")]
+        return list(_INDEX_SCREENS_CACHE[key])
     except Exception:
         return []
 
@@ -2062,7 +2084,7 @@ def write_diagrams(vault_dir, out_dir, config, sections, proj, targets_yaml=None
     """Write <proj>/diagrams/: the index plus every page, or with only=(kind, id) the
     index plus that one diagram page."""
     di = _diagrams_index()
-    if not di.has_content(vault_dir, proj):
+    if not di.has_content(vault_dir, proj, targets_yaml):
         return False
     dbody, dpages = di.build(vault_dir, proj, targets_yaml, only=only)
     ddir = out_dir / proj / "diagrams"
@@ -2197,14 +2219,9 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
     for proj in all_projects:
         try:
             sp = _screens_page()
-            if sp.has_content(vault_dir, proj, targets_yaml):
-                sdir = out_dir / proj / "screens"
-                sdir.mkdir(parents=True, exist_ok=True)
-                write_tab(proj, "screens", "index.html", "Screens", sp.build(vault_dir, proj, sdir, targets_yaml))
-            else:
-                write_tab(proj, "screens", "index.html", "Screens", empty(
-                    "Screens", proj, f"Add a <code>uat:</code> block to {html.escape(proj)} in targets.yaml, then run "
-                    f"<code>python3 capture.py {html.escape(proj)}</code>."))
+            sdir = out_dir / proj / "screens"
+            sdir.mkdir(parents=True, exist_ok=True)
+            write_tab(proj, "screens", "index.html", "Screens", sp.build(vault_dir, proj, sdir, targets_yaml))
         except Exception as exc:  # a broken capture must not cost the site
             print(f"render_site: screens page skipped for {proj}: {exc}", file=sys.stderr)
 
