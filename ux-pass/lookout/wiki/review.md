@@ -1,35 +1,42 @@
-VERDICT: FAIL
+VERDICT: PASS
 
-# Wiki B5 review, round 1
+# Wiki B5 review, round 2
 
-Page: `/perf-coach/wiki/race-finish-estimate.html`, re-measured on the served worktree after `render_site.py`, 1440 and 390, JS on and off. Code reviewed: `wiki_page.py`, `site/assets/lookout.css` (`/* ux:wiki */`).
+Page: `/perf-coach/wiki/race-finish-estimate.html`, re-rendered and re-measured on the served worktree (1440 and 390, JS on and off, all `details` opened for measuring). Code: `wiki_page.py`, `site/assets/lookout.css` (`/* ux:wiki */`). Board: `Wiki.dc.html`, SPEC Wiki row.
 
-## Defects (why FAIL)
+## Round 1 defects: both fixed
 
-1. **Phone: the answer form is cut off and "Record decision" cannot be reached.** Open "Answer and record decision" at 390. Measured right edges: `.q-answer form.rv > label` (Supersedes) 246-419, its `input` 246-419, `button` 424-449, on a 390 viewport. The textarea is 59-241 and sits beside the input in a flex row. `html` and `body` have `overflow-x: hidden`, so `scrollWidth` reads 390 but the submit button is entirely off screen, and the input is 23 px tall. Screenshot: `/tmp/rv-q.png` (the field is clipped at the right edge, no button visible). This is the primary action of the page and the area the pr.md calls fixed ("page no longer scrolls sideways", "answer control at least 44 px"). The 44 px rule `.wiki-main .q-answer form, label, textarea, input { max-width: 100% }` in `lookout.css:328` does not stop the row. It needs `flex-wrap: wrap` on `.rv` at phone width, or stacked fields, and a 44 px input/button. The `0 under 44` claim in pr.md is true only for links and summaries; the input is 23 px.
-2. **Folded API columns run off the right edge at 1440.** `.cols-more` content is built in `wiki_page.py` `_fold_columns` with `"".join(cols[8:])`, so the `<code>` chips have no whitespace between them and cannot wrap. Measured: `.cols-more code` right edges 1541, 1729, 1831, 2019, 2206 on a 1440 viewport (18 elements past the edge in `measure.py`); `/tmp/rv-cols.png` shows `threshold_pace_seconds_per_km_updated_at max_hr...` cut at the edge for `user_preferences`. The hidden column names are the whole point of the fold ("names stay in the DOM"), so they are visible but unreadable. Join with a space (or `, `) so they wrap, as the first 8 do. Desktop and phone, JS not needed.
+1. Phone answer form: at 390 the textarea is 59-353 (h57), the Supersedes input is 59-353 (h44) and the "Record decision" button is 59-173 (h44). Everything sits inside the 390 viewport and every field is at least 44 px (the textarea is 57). Fixed.
+2. Folded API columns: with every `details` open, 0 elements in `.wiki-main` or `.on-this-page` extend past the viewport at 1440 or 390 (round 1 found 18 past the edge). Fixed.
 
-Both are small fixes in `wiki_page.py` / `lookout.css`; nothing else blocks.
+## Re-measured
 
-## Checks that pass
+- Overflow: `scrollWidth` is 1440 and 390. The settings table is 858 wide in an 857 wrapper on desktop and 358 in 358 on phone (stacked cards). No sideways scroll.
+- Landmarks: 1 `<main>` at both widths, JS on and off (was 2).
+- Targets: 0 of the `.wiki-main` links, summaries, buttons and fields and `.on-this-page` links are under 44 px, at 1440 and 390 (phase 1: 46 of 65 under 24).
+- Type: h1 is Instrument Serif, 44 px at 1440 (mock 48) and 34 px at 390. h1 top is y=127 at 1440, so the sprint 35 two-column layout holds. At 390 it is y=599 because the sidebar stacks above, which is a sprint 35 decision.
+- Keyboard: 30 Tab presses go through the shell, the sidebar and the page in DOM order. Every stop has a 2 px solid outline, except the shell search input (outline none, 3 px box-shadow ring). That input belongs to the shared shell, not to B5.
+- No JS: 1 `main`, 54 KB of HTML, step cards and "Answer and record decision" are present. Heights are 7764 at 1440 and 13530 at 390. The form is a real POST and the folded columns are plain `details`. The page is complete without JS.
+- Detector (`detect.mjs`): 4 findings, the same set as phase 1. Overused font and single-font are the shared shell (Geist) and a detector artefact. There are 19 em dashes, down from 20, and they come from vault-generated `file — path` text; pr.md records this as not fixed. The numbered-section-markers finding is a false positive, since the steps are an ordered calculation.
+- Contrast, from the tokens: link `#2e5aa8` on paper 6.13. Ink on paper 11.82. Muted on paper 6.11. The flagged step's accent on its tint is 4.53 (above 4.5, and phase 1 passed it). No failures.
+- Screenshot at 390 (`/tmp/rv-390.png`): no clipping. Step cards are white, the flagged step is distinct, and the settings render as stacked cards.
 
-- Tests: `pytest -k "wiki or 182 or 129 or 207..212 or site_crawl"`: 96 passed, 2 failed (`test_126__tunable_values_match_source`, `test_static_site__88::test_ac10_live_vault_has_no_unresolved_wikilinks`). Both are named in pr.md as known; I could not read `/tmp/lookout_dev_failures.txt` from this sandbox, so I did not confirm the list myself. No other failures.
-- One `<main>` at 1440 and 390 (was 2). Issue 5 fixed.
-- Title Instrument Serif at both widths, h1 top y=127 (1440), 599 (390; the sprint 35 sidebar sits above). Issue 1 and 4 are sprint 35 plus step numbers via `--font-title`. Claims are true.
-- No-JS: 1440 height 7764 vs 7731 with JS (the `details` blocks are in the DOM and the form is a real POST), 390 13582, one `<main>`, same content. Page works without JS.
-- Targets (links, summaries in `.wiki-main` and `.on-this-page`): 0 under 44 px at 1440 and 390 with all `details` opened. Only form field `INPUT` (23 px) fails (see defect 1).
-- Keyboard: Tab runs through the shell, sidebar, and page controls in DOM order; every stop shows a 2 px solid outline (`:focus-visible` rule). No trap.
-- Contrast: `--muted` Verified text on `--paper-2` approx 6.1+; step num muted on white card is the same token; accent number on `--accent-tint-2` is above 4.5 per Phase 1 numbers. No new low-contrast pair found (`--soft` not used).
-- Settings table: 1440 table 857 in 858 wrapper, no sideways scroll; 390 stacked cards 358 in 358.
-- pr.md "Not fixed" list is honest (footer stamp, em dashes, type scale, fonts, back-to-top). Phase 1 P0/P1 items 1-6 are each fixed or recorded as sprint 35 / out of scope, except the two regressions above.
-- Em dashes remain in generated API text (20 per Phase 1); recorded, not a defect of this change.
+## pr.md claims checked
 
-## Scores (re-scored)
+- Single `<main>`, targets 44 px, no phone overflow, folded columns, answer form stacked: all true (numbers above).
+- "Already fixed by sprint 35" (layout, serif title, blue links, one sibling list): true on the current page.
+- Tests: `pytest -k "wiki or 182 or 129 or 207..212 or site_crawl"` gives 96 passed, 2 failed, 2 skipped. The two failures are `test_126__tunable_values_match_source` (a source-line lookup in an external repo) and `test_static_site__88::test_ac10_live_vault_has_no_unresolved_wikilinks`. Both are named in pr.md as known. I could not read `/tmp/lookout_dev_failures.txt` from this sandbox, so I did not confirm that list myself. Neither failure touches wiki markup or CSS. No new failures.
+- The helper files `measure.py`, `edit.py`, `ins.py` and `css.txt` are still in this folder. pr.md says to delete them before committing.
 
-Critique /40: 31. Visibility 3, match real world 3 (settings copy shorter), user control 3, consistency 3, error prevention 3, recognition 3 (rail is anchors only), flexibility 2 (still no jump-to-step or back-to-top), minimalist 3, error recovery 4 (empty states give cause and next step), help 4 -> 3 (nothing explains "Docs disagree"), total 30-31; the phone form defect would cost a point on error prevention if counted.
+## Remaining, not blocking
 
-Audit /20: 15. Accessibility 3 (one main, aria-labels, focus, targets; form input 23 px and cut-off button), Performance 3, Responsive 2 (form and folded codes clipped), Theming 3, Anti-patterns 3 (em dashes remain, fonts 500/700 still synthesised).
+- h1 is 44 px against 48 in the mock (nit).
+- The unfixed items are recorded in pr.md with reasons: footer stamp, sidebar width, Geist weights, the em dashes in generated text, the type scale, and "no history to check" (the replaces chip and superseded styles were never seen with data).
+- The Trace result-injection glue fix is recorded only, as instructed.
+- No P0 or P1 from `report.md` is unfixed. P1 issues 1 and 2 were fixed by sprint 35 and issues 3, 5 and 6 by this work. P2 issues 7 to 10 and 15 and 16 are fixed. Issues 11 to 14, 17 and 18 have recorded reasons.
 
-## Re-review
+## Scores
 
-Fix defects 1 and 2, rerun `/tmp`-style checks: at 390 the `.q-answer` form's right edges must be at most 390 and the button visible; at 1440 `.cols-more code` right edges at most 1440.
+Critique 30/40 (phase 1: 24). Visibility 3, match to the real world 3 (the settings copy is shorter, but the formulas remain), control 3, consistency 3, error prevention 3, recognition 3, efficiency 2 (no jump to step), minimalism 3, error recovery 3 (empty states now give cause and next step), help 2 (a note explaining "Docs disagree" is still missing).
+
+Audit 15/20 (phase 1: 11). Accessibility 3, performance 3, responsive 3, theming 3 (old hard-coded colours remain but are overridden), anti-patterns 3 (the em dashes and the shared font remain).
