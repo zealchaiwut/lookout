@@ -56,3 +56,10 @@ The Features review queue is one scrollable list of every suggestion in the curr
 Note: boards FeaturesReview2.dc.html and TraceExplorer.dc.html were not in this folder; the section follows the text of the issue.
 
 **Bulk actions (#248).** Row and group-header checkboxes in the review queue. Selecting any shows a dark bar: "N selected", Dismiss, Merge into, Confirm. One `POST /features/<target>/batch` (`action`, repeated `id`, `into`) applies the action through `catalog_review.review_batch` as a single write; the response carries the original file text as the undo token and one toast offers Undo (`action=undo`), restoring the file byte for byte.
+
+## Wiki topics in the left nav (#251)
+
+- The wiki feature list lives only in the left sidebar (By area); the wiki body holds no list.
+- A suggested docs/calculations topic opens `<project>/wiki/<id>.html`: a draft rendered from the doc, labelled "From your docs, not checked against code", with **Confirm as feature** and **Dismiss** buttons (POST `/features/<project>/confirm|dismiss`). No greyed non-links.
+- **On this page** is sticky and highlights the section in view (`nav-current`, set by lookout.js on scroll).
+- Boards FeaturesReview2.dc.html and TraceExplorer.dc.html were not in docs/design/ui-v2/; this follows the issue text.

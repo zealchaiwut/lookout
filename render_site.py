@@ -1830,10 +1830,12 @@ def render_feature_tree(project: str, entries: list, notes: list, current, vault
         review_page = esc(project_url(project, "features", rel_to=current.out_rel.as_posix()))
         sug = __import__("wiki_page").suggested_topics(vault_dir, project)
         if sug:
-            lis = "".join(f'<li><a href="{review_page}#d-{esc(project)}-{esc(f["id"])}">{esc(str(f.get("label") or f["id"]))}</a></li>'
-                          for f in sug)
+            lis = "".join(
+                f'<li class="{"current" if f["id"] == wiki_stem else ""}"><a href="{esc(f["id"])}.html"'
+                f'{" aria-current=\"page\"" if f["id"] == wiki_stem else ""}>{esc(str(f.get("label") or f["id"]))}</a></li>'
+                for f in sug)
             area_body += (f'<div class="ft-heading ft-suggested-h">Suggested · {len(sug)}</div>'
-                          f'<p class="ft-none">Topics from docs/calculations. Review them on the Features page.</p><ul class="ft-suggested">{lis}</ul>')
+                          f'<p class="ft-none">Drafts from docs/calculations. Open one to confirm or dismiss it.</p><ul class="ft-suggested">{lis}</ul>')
     elif pending:
         review = esc(("/".join([".."] * (len(current.out_rel.parts) - 1)) + "/" if current else "")
                      + project_url(project, "features"))
@@ -2197,6 +2199,15 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
         try:
             wp = __import__("wiki_page")
             write_tab(proj, "wiki", "index.html", "Wiki", wp.render_index(vault_dir, proj))
+            for f in wp.suggested_topics(vault_dir, proj):
+                fid = f["id"]
+                if (vault_dir / "projects" / proj / "wiki" / f"{fid}.md").is_file():
+                    continue  # a written wiki page wins
+                _note = type("N", (), {"rel": Path("projects") / proj / "wiki" / f"{fid}.md",
+                                    "out_rel": Path(proj) / "wiki" / f"{fid}.html", "path": Path(f"{fid}.md"),
+                                    "title": fid})()
+                write_tab(proj, "wiki", f"{fid}.html", str(f.get("label") or fid),
+                          wp.render_draft(vault_dir, proj, f, lambda t, n=_note: render_markdown(t, n, link_index), targets_yaml))
         except Exception as exc:
             print(f"render_site: wiki index skipped for {proj}: {exc}", file=sys.stderr)
 

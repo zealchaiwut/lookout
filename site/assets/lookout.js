@@ -770,3 +770,42 @@ document.querySelectorAll("button[data-write-wiki]").forEach(function (b) {
       .catch(function () { b.disabled = false; b.textContent = "Write it"; });
   });
 });
+
+/* #251: draft wiki pages post Confirm / Dismiss to the local server, then go back to the wiki index. */
+document.querySelectorAll("button[data-draft-action]").forEach(function (b) {
+  b.addEventListener("click", function (ev) {
+    var f = b.form;
+    if (!f || !window.fetch) return;
+    ev.preventDefault();
+    var label = b.textContent;
+    b.disabled = true; b.textContent = "Saving…";
+    fetch(f.getAttribute("action"), { method: "POST", headers: { "Accept": "application/json",
+      "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(new FormData(f)).toString() })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); location.href = "index.html"; })
+      .catch(function () { b.disabled = false; b.textContent = label; });
+  });
+});
+
+/* #251: "On this page" highlights the section in view. */
+(function () {
+  var nav = document.querySelector("nav.on-this-page");
+  if (!nav) return;
+  var links = Array.prototype.slice.call(nav.querySelectorAll('a[href^="#"]'));
+  var targets = links.map(function (a) { return document.getElementById(a.getAttribute("href").slice(1)); });
+  function mark(id) {
+    links.forEach(function (a) {
+      var on = a.getAttribute("href") === "#" + id;
+      a.classList.toggle("nav-current", on);
+      if (on) a.setAttribute("aria-current", "location"); else a.removeAttribute("aria-current");
+    });
+  }
+  function update() {
+    var cur = null;
+    targets.forEach(function (t) { if (t && t.getBoundingClientRect().top <= 120) cur = t; });
+    if (!cur) cur = targets.filter(Boolean)[0];
+    if (cur) mark(cur.id);
+  }
+  window.addEventListener("scroll", update, { passive: true });
+  window.addEventListener("hashchange", update);
+  update();
+})();
