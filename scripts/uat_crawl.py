@@ -7,7 +7,9 @@ Static checks (standard library, always run):
   links, fragments, header, cross_project, tabs, shared_tabs, size, placeholders
 Browser checks (only when Playwright is installed; skipped otherwise): every tab page of every
 target at 1440 and 390 px — console/page errors, one-line header, no horizontal scroll,
-fragment targets visible, nav clicks keep the project.
+fragment targets visible, nav clicks keep the project, no element wider than its panel, diagram
+labels >= 12 px, review queue moves both ways, every wiki sidebar item is a link (#256). The static
+diagram_links check fails on /diagrams/ links while ui.show_diagrams is false in targets.yaml.
 Failures that belong to Fix B / Fix C are listed in the report marked "expected" with the ticket
 that fixes them (EXPECTED_BROWSER below); they are never silently skipped.
 
@@ -154,6 +156,10 @@ def crawl(root: Path):
         for link in p.links:
             if not _resolve_legacy(root, page, link):
                 broken.append((rel, link))
+        if not show_diagrams:
+            for link in p.links:
+                if not _is_external(link) and re.search(r"(^|/)diagrams/", urldefrag(link)[0]):
+                    res["diagram_links"].append(f"{rel} -> {link}")
         text = "".join(p.text)
         for rx in PLACEHOLDERS:
             if rx.search(text):
@@ -172,10 +178,20 @@ def tab_pages(root: Path, project: str) -> list[str]:
 
 
 STATIC_CHECKS = ("links", "fragments", "header", "cross_project", "tabs", "shared_tabs", "size",
-                 "placeholders")
+                 "placeholders", "diagram_links")
 
 
-def static_checks(root: Path) -> dict[str, list[str]]:
+def show_diagrams_setting(config: Path) -> bool:
+    """ui.show_diagrams from a targets.yaml-style file; true when the file or key is absent (#256)."""
+    try:
+        text = config.read_text(encoding="utf-8")
+    except OSError:
+        return True
+    m = re.search(r"^ui:\s*\n(?:[ \t]+.*\n|\s*\n)*?[ \t]+show_diagrams:\s*(\S+)", text, re.M)
+    return not (m and m.group(1).strip("'\"").lower() in ("false", "no", "off", "0"))
+
+
+def static_checks(root: Path, show_diagrams: bool = True) -> dict[str, list[str]]:
     root = root.resolve()
     res: dict[str, list[str]] = {k: [] for k in STATIC_CHECKS}
     projs = projects(root)
@@ -197,6 +213,10 @@ def static_checks(root: Path) -> dict[str, list[str]]:
                 target = rel if not base else _site_path(root, page, link)
                 if target in parsed and frag not in parsed[target].ids:
                     res["fragments"].append(f"{rel} -> {link}")
+        if not show_diagrams:
+            for link in p.links:
+                if not _is_external(link) and re.search(r"(^|/)diagrams/", urldefrag(link)[0]):
+                    res["diagram_links"].append(f"{rel} -> {link}")
         text = "".join(p.text)
         for rx in PLACEHOLDERS:
             if rx.search(text):
@@ -233,9 +253,75 @@ def static_checks(root: Path) -> dict[str, list[str]]:
 # ---- browser checks (optional) -------------------------------------------------------------
 
 BROWSER_CHECKS = ("console_errors", "header_one_line", "no_hscroll", "fragment_visible",
-                  "nav_keeps_project", "right_gap", "resync_panel")
+                  "nav_keeps_project", "right_gap", "resync_panel",
+                  "element_overflow", "diagram_label_size", "review_queue_moves", "wiki_sidebar_links")
+MIN_LABEL_PX = 12
 MAX_RIGHT_GAP = 120
 VIEWPORTS = (("1440", 1440, 900), ("390", 390, 844))
+
+
+JS_OVERFLOW = """() => {
+  const out = [];
+  const panels = document.querySelectorAll('.panel, .mp-panels, .trace-diagram-panel, .tp-panel, .detail, main.content');
+  const scrolls = e => { const o = getComputedStyle(e).overflowX; return o === 'auto' || o === 'scroll'; };
+  panels.forEach(p => {
+    const pb = p.getBoundingClientRect();
+    if (pb.width === 0) return;
+    p.querySelectorAll('*').forEach(e => {
+      if (e.closest('svg') && e.tagName.toLowerCase() !== 'svg') return;
+      const b = e.getBoundingClientRect();
+      if (b.width === 0 || b.height === 0) return;
+      if (b.right <= pb.right + 1 && b.left >= pb.left - 1) return;
+      for (let a = e.parentElement; a && a !== p; a = a.parentElement) if (scrolls(a)) return;
+      if (e.closest('[data-pz], .pz, .pz-viewport')) return;
+      out.push((e.tagName.toLowerCase() + (e.className && e.className.baseVal === undefined ? '.' + String(e.className).split(' ')[0] : ''))
+        + ' ' + Math.round(b.width) + 'px in ' + Math.round(pb.width) + 'px panel');
+    });
+  });
+  return [...new Set(out)].slice(0, 5);
+}"""
+
+JS_LABELS = """(min) => {
+  const out = [];
+  document.querySelectorAll('svg text').forEach(t => {
+    const b = t.getBoundingClientRect();
+    if (b.width === 0 || b.height === 0 || !t.textContent.trim()) return;
+    const m = t.getScreenCTM();
+    const px = parseFloat(getComputedStyle(t).fontSize) * (m ? Math.abs(m.a) : 1);
+    if (px < min - 0.01) out.push(t.textContent.trim().slice(0, 30) + ' ' + px.toFixed(1) + 'px');
+  });
+  return out.slice(0, 5);
+}"""
+
+JS_QUEUE = """() => {
+  const sel = () => { const d = document.querySelector('section.fp .detail.sel'); return d && d.dataset.id; };
+  const rows = [...document.querySelectorAll('section.fp .fp-row')].filter(r => !r.hidden && r.offsetParent);
+  const next = document.querySelector('section.fp .fp-next'), prev = document.querySelector('section.fp .fp-prev');
+  if (rows.length < 2) return null;
+  if (!next || !prev) return 'no Previous/Next buttons';
+  const start = sel(); next.click(); const a = sel(); prev.click(); const b = sel();
+  if (a === start) return 'Next did not move';
+  if (b !== start) return 'Previous did not move back';
+  return null;
+}"""
+
+JS_WIKI = """() => [...document.querySelectorAll('.feature-tree li')].filter(li => li.offsetParent)
+  .filter(li => !li.querySelector('a[href]')).map(li => li.textContent.trim().slice(0, 40)).slice(0, 5)"""
+
+
+def page_checks(pg, where: str, res: dict, desktop: bool = True) -> None:
+    """The #256 checks, run on a loaded page. Each appends 'where: detail' to its list on failure."""
+    if desktop:
+        for d in pg.evaluate(JS_OVERFLOW):
+            res["element_overflow"].append(f"{where}: {d}")
+    for d in pg.evaluate(JS_LABELS, MIN_LABEL_PX):
+        res["diagram_label_size"].append(f"{where}: {d}")
+    if pg.query_selector("section.fp"):
+        bad = pg.evaluate(JS_QUEUE)
+        if bad:
+            res["review_queue_moves"].append(f"{where}: {bad}")
+    for d in pg.evaluate(JS_WIKI):
+        res["wiki_sidebar_links"].append(f"{where}: {d}")
 
 
 def playwright_available() -> bool:
@@ -287,6 +373,7 @@ def browser_checks(root: Path) -> dict[str, list[str]] | None:
                           return window.innerWidth - r; }""")
                         if gap > MAX_RIGHT_GAP:
                             res["right_gap"].append(f"{where}: {round(gap)} px empty on the right")
+                    page_checks(pg, where, res, desktop=w >= 1440)
                     if pg.query_selector("[data-resync-toggle]"):
                         pg.click("[data-resync-toggle]")
                         vis = pg.evaluate("""() => { const vp = [innerWidth, innerHeight];
@@ -359,8 +446,8 @@ def build_report(root: Path, static: dict, browser: dict | None, date: str) -> s
     return "\n".join(lines) + "\n"
 
 
-def run(root: Path, use_browser: bool = True):
-    static = static_checks(root)
+def run(root: Path, use_browser: bool = True, show_diagrams: bool = True):
+    static = static_checks(root, show_diagrams)
     browser = browser_checks(root) if use_browser else None
     failed = any(static[k] for k in STATIC_CHECKS)
     if browser:
@@ -372,7 +459,8 @@ def main(argv):
     args = [a for a in argv[1:] if not a.startswith("--")]
     repo = Path(__file__).resolve().parent.parent
     root = Path(args[0]) if args else repo / "site"
-    static, browser, failed = run(root, "--no-browser" not in argv)
+    static, browser, failed = run(root, "--no-browser" not in argv,
+                                  show_diagrams_setting(repo / "targets.yaml"))
     for k in STATIC_CHECKS:
         for f in static[k][:REPORT_LIMIT]:
             print(f"{k}  {f}")
