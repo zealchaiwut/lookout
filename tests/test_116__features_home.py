@@ -125,7 +125,7 @@ def test_116__page_renders_with_disabled_review_buttons(vault, tmp_path):
     forms = page.count('class="rv"')
     assert forms == 8  # 2 candidates x 4 actions
     assert page.count(" disabled") >= forms
-    assert 'aria-disabled="true"' in page  # missing wiki/diagram/trace/map tiles
+    assert 'aria-disabled="true"' not in page and 'class="tile' not in page  # #250: disabled tile row removed
     assert "ft-dot" in page
 
 

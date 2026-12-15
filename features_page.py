@@ -224,6 +224,121 @@ def _where(vault, project, f):
     return f'<div class="where"><h4>Where you see it</h4>{body}</div>'
 
 
+def _repo_info(project: str, targets_yaml=None):
+    """(local repo path or None, github slug or "") for a project, from targets.yaml."""
+    try:
+        import yaml  # noqa: PLC0415
+        path = Path(targets_yaml) if targets_yaml else Path(__file__).parent / "targets.yaml"
+        t = ((yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get("targets") or {}).get(project) or {}
+    except Exception:
+        return None, ""
+    local = t.get("local")
+    return (Path(str(local)).expanduser() if local else None), str(t.get("github") or "")
+
+
+def _clip(t, n=280):
+    return t if len(t) <= n else t[:n].rsplit(" ", 1)[0] + "…"
+
+
+def _first_para(lines, start):
+    out = []
+    for ln in lines[start:]:
+        if ln.lstrip().startswith("#"):
+            if out:
+                break
+            continue
+        if not ln.strip():
+            if out:
+                break
+            continue
+        out.append(ln.strip())
+    return _clip(" ".join(out))
+
+
+def doc_paragraph(f, repo):
+    """(doc path, line, paragraph) for the heading that produced the suggestion, or None."""
+    if repo is None:
+        return None
+    want = _norm_label(f.get("label") or f.get("id"))
+    for ev in f.get("evidence") or []:
+        m = re.match(r"([^\s:]+\.(?:md|markdown|rst|txt)):", str(ev))
+        if not m:
+            continue
+        try:
+            lines = (Path(repo) / m.group(1)).read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            continue
+        for i, ln in enumerate(lines):
+            if ln.lstrip().startswith("#") and want and want in _norm_label(ln):
+                return m.group(1), i + 1, _first_para(lines, i + 1)
+        for i, ln in enumerate(lines):  # a table row or list item naming it (README feature tables)
+            if want and want in _norm_label(ln):
+                return m.group(1), i + 1, _clip(ln.strip().strip("|").strip())
+        if "topic document" not in str(ev):
+            continue
+        for i, ln in enumerate(lines):  # a topic document: its first heading
+            if ln.lstrip().startswith("#"):
+                return m.group(1), i + 1, _first_para(lines, i + 1)
+    return None
+
+
+def code_matches(f, index) -> list:
+    """Deterministic name matches against the code index: [(kind, text, reason)]."""
+    if not index:
+        return []
+    stop = {"the", "and", "for", "with", "api", "app", "new", "all", "ui", "page", "view", "feature", "features",
+            "notes", "guide", "reference", "overview", "guidance", "docs", "readme"}
+    names = set()
+    for n in (_norm_label(f.get("label") or ""), _norm_label(f.get("id") or "")):
+        if len(n) >= 3:
+            names.add(n)
+            names |= {w for w in n.split() if len(w) >= 3 and w not in stop}
+    if not names:
+        return []
+
+    def hit(raw):
+        n = _norm_label(raw)
+        return bool(n) and any(f" {x} " in f" {n} " for x in names)
+
+    py = index.get("python") or {}
+    out = []
+    for path, mod in sorted((py.get("modules") or {}).items()):
+        if hit(Path(path).stem):
+            out.append(("file", path, "file name match"))
+        for fn in mod.get("functions") or []:
+            if hit(fn["name"]):
+                out.append(("function", f"{path}::{fn['name']}", "function name match"))
+    for r in py.get("routes") or []:
+        if hit(str(r.get("path", "")).replace("/", " ")):
+            out.append(("route", f"{r.get('method', '')} {r.get('path', '')}".strip(), "route match"))
+    for m in py.get("models") or []:
+        if m.get("table") and hit(m["table"]):
+            out.append(("table", str(m["table"]), "table name match"))
+    return out
+
+
+def _evidence_panel(f, repo, github, index) -> str:
+    dp = doc_paragraph(f, repo)
+    if dp:
+        path, line, para = dp
+        href = f"https://github.com/{github}/blob/HEAD/{path}#L{line}" if github else ""
+        ref = (f'<a href="{ESC(href)}"><code>{ESC(path)}:{line}</code></a>' if href
+               else f'<code>{ESC(path)}:{line}</code>')
+        doc = (f'<h4>What your docs say</h4><p class="doc-para">{ESC(para)}</p>'
+               f'<p class="doc-src">{ref}</p>') if para else ""
+    else:
+        doc = ""
+    ms = code_matches(f, index)
+    if ms:
+        code = ('<h4>Code it points to</h4><ul class="code-matches">' + "".join(
+            f'<li data-kind="{k}"><code>{ESC(t)}</code> <span class="why">{ESC(r)}</span></li>'
+            for k, t, r in ms[:6]) + "</ul>")
+    else:
+        code = ('<h4>Code it points to</h4><p class="none code-none">No code matched this name. '
+                'It may be a doc section rather than a feature.</p>')
+    return f'<div class="evidence-panel">{doc}{code}</div>'
+
+
 def _slug(s):
     return re.sub(r"[^a-z0-9]+", "-", str(s).lower()).strip("-") or "uncategorized"
 
@@ -235,16 +350,17 @@ def _form(project, fid, action, label, extra="", primary=False):
             f'<button type="submit"{cls}{DISABLED}>{label}</button></form>')
 
 
-def _actions(project, f, confirmed_ids, pre=None):
+def _actions(project, f, confirmed, pre=None):
     fid = f["id"]
-    has_targets = any(o != fid for o in confirmed_ids)
-    pv = f' value="{ESC(pre)}"' if pre else ""
-    # One shared <datalist id="merge-targets-<project>"> per page keeps the page small (#202).
-    merge = (_form(project, fid, "merge", "Merge into",
-                   f'<input name="into" list="merge-targets-{ESC(project)}"{pv} aria-label="Merge into">')
-             if has_targets else "")
+    opts = [(i, l) for i, l in confirmed if i != fid]
+    merge = ""
+    if opts:
+        o = '<option value="">Merge into…</option>' + "".join(
+            f'<option value="{ESC(i)}"{" selected" if i == pre else ""}>{ESC(l)}</option>' for i, l in opts)
+        merge = _form(project, fid, "merge", "Merge into",
+                      f'<select class="field" name="into" aria-label="Merge into">{o}</select>')
     rename = _form(project, fid, "rename", "Rename",
-                   f'<input name="label" value="{ESC(f.get("label") or fid)}" '
+                   f'<input class="field" name="label" value="{ESC(f.get("label") or fid)}" '
                    f'aria-label="New name">')
     return (f'<div class="rq-actions">{_form(project, fid, "confirm", "Confirm", primary=True)}{merge}{rename}'
             f'{_form(project, fid, "dismiss", "Dismiss")}</div>')
@@ -255,37 +371,14 @@ def _evidence_block(title, items, ul) -> str:
     return f"<h5>{title}</h5>{ul(items)}" if items else ""
 
 
-def _detail(project, f, by_rel, atlas_map=None, confirmed_ids=None, hint=None, where=""):
+def _detail(project, f, by_rel, atlas_map=None, confirmed_ids=None, hint=None, where="", panel=""):
     fid = f["id"]
-    base = f"projects/{project}"
-    wiki = by_rel.get(f"{base}/atlas/{fid}.md")
-    diagram = None
-    if wiki is not None:
-        try:
-            if "```mermaid" in wiki.path.read_text(encoding="utf-8", errors="replace"):
-                diagram = wiki
-        except OSError:
-            pass
-    tiles, missing = [], []
-    for label, note in (("Wiki", wiki), ("Diagram", diagram),
-                        ("Logic wiki", by_rel.get(f"{base}/wiki/{fid}.md")),
-                        ("Trace", by_rel.get(f"{base}/trace/{fid}.md")),
-                        ("Map", by_rel.get(f"{base}/map/{fid}.md"))):
-        if note is not None and label == "Diagram" and wiki is not None and note is wiki:
-            tiles[-1] = tiles[-1].replace(">Wiki</a>", ">Wiki + diagram</a>")  # same page: one tile (#202)
-        elif note is not None:
-            tiles.append(f'<a class="tile" href="../../{ESC(note.out_rel.as_posix())}">{label}</a>')
-        else:
-            missing.append(label)
-    if missing:  # one grey tile, not one per gap: keeps a 150-feature page small
-        tiles.append(f'<span class="tile off" aria-disabled="true">No {ESC(" / ".join(missing))}</span>')
-
     def ul(items):
         return ("<ul>" + "".join(f"<li><code>{ESC(str(i))}</code></li>" for i in items) + "</ul>"
                 if items else "<p class=\"none\">none recorded</p>")
 
     notes = [n for n in ((atlas_map or {}).get(fid) or [])
-             if n.get("note") != fid and (n.get("title") or "") != (f.get("label") or "")]  # the Wiki tile already says it
+             if n.get("note") != fid and (n.get("title") or "") != (f.get("label") or "")]
     notes_html = ""
     if notes:
         notes_html = ("<h4>Atlas notes</h4><ul class=\"atlas-notes\">" + "".join(
@@ -306,12 +399,11 @@ def _detail(project, f, by_rel, atlas_map=None, confirmed_ids=None, hint=None, w
         f'<article class="detail" id="d-{ESC(project)}-{ESC(fid)}" data-id="{ESC(fid)}" data-status="{ESC(status)}">'
         f'<div class="kind">{ESC(kind)} · {"Source" if is_source(area) else "Area"}: {ESC(area)}</div>'
         f'<h3>{ESC(f.get("label") or fid)} <span class="status {ESC(status)}">{ESC(status)}</span></h3>'
-        + (f'<p class="summary">{ESC(summ)}</p>' if summ else "") + dup + actions + where +
+        + (f'<p class="summary">{ESC(summ)}</p>' if summ else "") + dup + actions + panel + where +
         '<div class="evidence"><h4>Evidence</h4>'
         + _evidence_block("Entry point", eps[:1], ul) + _evidence_block("Files", f.get("files"), ul)
         + f'<h5>Found by</h5><p>{ESC(found_by(f))}</p>'
         + _evidence_block("Evidence", [e for e in (f.get("evidence") or []) if e != full_summ], ul) + _evidence_block("Screens", f.get("screens"), ul)
-        + (f'<h5>Linked to code</h5><div class="tiles">{"".join(tiles)}</div>' if tiles else "")
         + f'{notes_html}</div></article>')
 
 
@@ -381,13 +473,19 @@ def page_counts(allf: list, vault=None, project=None) -> dict:
             "dups": sum(1 for f in pending if f["id"] in dup)}
 
 
-def _project_section(project, feats, by_rel, amap, vault=None):
+def _project_section(project, feats, by_rel, amap, vault=None, repo=None, github=""):
     allf = feats
     live = [f for f in allf if not f.get("merged_into")]
     c = page_counts(allf, vault, project)
     hnt = hints(allf, vault, project)
     dup = {k: v["into"] for k, v in hnt.items()}
     confirmed_ids = [f["id"] for f in live if f.get("status") == "confirmed"]
+    confirmed = [(f["id"], f.get("label") or f["id"]) for f in live if f.get("status") == "confirmed"]
+    try:
+        import feature_catalog as _fc  # noqa: PLC0415
+        cindex = _fc.latest_code_index(vault, project) if vault is not None else None
+    except Exception:
+        cindex = None
     dflt = default_area(live)
     areas = sorted({_area(f) for f in live})
     sel_id = None
@@ -444,7 +542,8 @@ def _project_section(project, feats, by_rel, amap, vault=None):
     def _one(f):
         if f["id"] != sel_id and f.get("status") != "candidate":
             return _stub(project, f)
-        return _detail(project, f, by_rel, amap, confirmed_ids, hnt.get(f["id"]), _where(vault, project, f))
+        return _detail(project, f, by_rel, amap, confirmed, hnt.get(f["id"]), _where(vault, project, f),
+                       _evidence_panel(f, repo, github, cindex))
 
     details = "".join(
         _one(f).replace('class="detail"', 'class="detail sel"' if f["id"] == sel_id else 'class="detail"', 1)
@@ -460,7 +559,7 @@ def _project_section(project, feats, by_rel, amap, vault=None):
             f'<details class="fp-all"><summary>All features by area</summary>{_tree(project, [f for f in live if f.get("status") == "confirmed"])}</details>')
 
 
-def render_body(vault: Path, projects: list, notes: list) -> str:
+def render_body(vault: Path, projects: list, notes: list, targets_yaml=None) -> str:
     """The Features page for the given projects (one project per page since #202)."""
     by_rel = {n.rel.as_posix(): n for n in notes}
     sections = []
@@ -478,7 +577,7 @@ def render_body(vault: Path, projects: list, notes: list) -> str:
         unm_html = ("<h3>Unmapped atlas notes <span class=\"count\">%d</span></h3><ul class=\"unmapped\">" % len(unm)
                     + "".join(f'<li><code>{ESC(u["note"])}</code> {ESC(u.get("title") or "")}</li>'
                               for u in unm) + "</ul>") if unm else ""
-        sections.append(_project_section(project, feats, by_rel, amap, vault) + unm_html + "</section>")
+        sections.append(_project_section(project, feats, by_rel, amap, vault, *_repo_info(project, targets_yaml)) + unm_html + "</section>")
     if not sections:
         who = ESC(projects[0]) if len(projects) == 1 else "any project"
         return ("<h1>Features</h1><div class=\"empty-state\">No feature catalog for "
@@ -498,9 +597,6 @@ CSS = """\
 .fp .ft-dot.candidate { background: transparent; border: 1.5px solid var(--accent); }
 .detail { border: 1px solid var(--border); border-radius: 4px; padding: .6rem 1rem; margin-bottom: .8rem; }
 .detail:target { outline: 2px solid var(--accent); }
-.tiles { display: flex; gap: .5rem; }
-.tile { border: 1px solid var(--border); border-radius: 3px; padding: .2rem .7rem; text-decoration: none; }
-.tile.off { opacity: .45; }
 .queue { list-style: none; padding: 0; }
 .rq-item { border-bottom: 1px solid var(--border); padding: .5rem 0; }
 .rq-actions { display: flex; gap: .6rem; flex-wrap: wrap; margin-top: .3rem; }
@@ -552,6 +648,10 @@ CSS = """\
 .fp-nav[hidden] { display: none; }
 .fp-nav .fp-pos { font-variant-numeric: tabular-nums; color: var(--text-muted, #666); }
 .fp-list.flat .fp-areahead { display: none; }
+.details { min-width: 0; position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; align-self: start; }
+.evidence-panel { margin: .6rem 0; }
+.doc-para { margin: .2rem 0; } .doc-src, .code-matches .why { color: var(--text-muted, #666); font-size: .85rem; }
+.code-matches { list-style: none; padding: 0; margin: .2rem 0; }
 .js .detail:not(.sel) { display: none; }
 .js .detail:target { display: block; }
 .rv .btn { min-height: 36px; }
