@@ -209,3 +209,16 @@
 .mp-box:hover, .mp-box:focus { overflow: visible; z-index: 5; }
 .mp-box:hover .mp-shot, .mp-box:focus .mp-shot { display: block; position: absolute; top: 100%; left: 0; width: 240px; border: 1px solid var(--rule-solid); border-radius: 8px; background: var(--paper); box-shadow: 0 4px 14px rgba(0,0,0,.18); }
 .tp-shot { width: 100%; border: 1px solid var(--rule-solid); border-radius: 8px; }
+
+/* Pan and zoom viewer (#253). No JS: the figure stays a scrollable panel. */
+.mp-diagram, .trace-diagram { max-height: 70vh; overflow: auto; max-width: 100%; }
+.pz { padding: 0; overflow: hidden; height: 70vh; max-height: none; width: 100%; position: relative; }
+.pz-view { position: absolute; inset: 0; overflow: hidden; cursor: grab; touch-action: none; outline-offset: -2px; }
+.pz-view.pz-space, .pz-view.pz-drag { cursor: grabbing; }
+.pz-stage { position: absolute; left: 0; top: 0; width: max-content; transform-origin: 0 0; user-select: none; }
+.pz-bar { position: absolute; top: 8px; right: 8px; display: flex; align-items: center; gap: 4px; padding: 4px; background: var(--paper-2); border: 1px solid var(--rule-solid); border-radius: 8px; cursor: default; }
+.pz-btn { min-width: 32px; min-height: 32px; border: 1px solid var(--rule-solid); border-radius: 6px; background: var(--paper); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+.pz-pct { min-width: 44px; text-align: center; font-size: 13px; color: var(--muted); }
+.pz-mini { position: absolute; right: 8px; bottom: 8px; width: 140px; height: 90px; background: var(--paper-2); border: 1px solid var(--rule-solid); border-radius: 6px; cursor: pointer; }
+.pz-mini[hidden] { display: none; }
+.pz-mini-box { position: absolute; border: 2px solid var(--accent); background: rgba(127,127,127,.15); pointer-events: none; box-sizing: border-box; }
