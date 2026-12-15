@@ -48,9 +48,8 @@ def test_210__diagram_labels_at_least_13px_and_not_shrunk():
 
 def test_210__text_list_collapsed_by_default():
     html = tv.render_trace_feature("perf-coach", SLUG, _g())
-    m = re.search(r'<details class="trace-text"[^>]*>', html)
-    assert m and " open" not in m.group(0)
-    assert "Open as text list" in html and 'class="trace-paths"' in html
+    # #255: the list is replaced by a Copy as text button; nothing is expanded on the page
+    assert 'class="trace-text"' not in html and "Copy as text" in html
 
 
 def test_210__side_panel_beside_diagram_scrolls_inside_panel():

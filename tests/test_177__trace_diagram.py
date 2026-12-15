@@ -51,8 +51,8 @@ def test_177__focal_follows_symptom():
 
 def test_177__text_list_still_reachable():
     html = tv.render_trace_feature("perf-coach", SLUG, _g())
-    assert 'Open as text list' in html and f'href="#trace-text-{SLUG}"' in html
-    assert f'id="trace-text-{SLUG}"' in html and 'class="trace-paths"' in html
+    # #255: the From X list is gone; the old text stays reachable through Copy as text
+    assert 'Copy as text' in html and f'id="trace-copy-{SLUG}"' in html and 'class="trace-paths"' not in html
     assert '<svg' in html
 
 

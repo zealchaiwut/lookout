@@ -339,24 +339,62 @@ def _feature_section(project, slug, g, vault, findings, hist, heading="h2") -> s
            f'<{heading}>{escape(g.get("title") or slug)}</{heading}>']
     try:
         svg = render_trace_svg(g, "", ctx)
-        out.append('<div class="trace-layout"><section class="trace-diagram-panel" aria-label="Trace diagram">'
+        out.append('<div class="trace-layout">' + _tree_html(build_trace_graph(g, ""), g) +
+                   '<section class="trace-diagram-panel" aria-label="Trace diagram">'
                    f'<p class="trace-meta"><span>{len(g["nodes"])} nodes</span>'
                    '<span class="trace-hint">Scroll sideways for the whole diagram; click a box to open it.</span>'
-                   f'<a href="#trace-text-{escape(slug)}">Text list</a></p>'
+                   '</p>'
                    f'<figure class="trace-diagram" data-diagram="trace-{escape(slug)}" tabindex="0">{svg}</figure>'
                    '</section>' + render_trace_panel(g, "", ctx, extra) + '</div>')
     except Exception as exc:  # the text list below still renders
         print(f"trace_view: diagram skipped for {slug}: {exc}", file=sys.stderr)
-    out.append(f'<details class="trace-text" id="trace-text-{escape(slug)}">'
-               '<summary>Open as text list</summary>')
+    out.append(_copy_text(g, slug, nodes))
+    out.append("</section>")
+    return "\n".join(out)
+
+
+def _copy_text(g: dict, slug: str, nodes: dict) -> str:
+    """The old 'From X' text list, kept only as copy-to-clipboard text (no list on the page)."""
+    lines = []
     for s in start_nodes(g):
-        out.append(f'<h3>From {escape(nodes[s]["title"])} {_badge(nodes[s])}</h3><ol class="trace-paths">')
+        lines.append(f'From {nodes[s]["title"]} ({nodes[s].get("runtime") or "unknown"})')
         for path in trace_back(g, s):
-            out.append("<li>" + " -> ".join(
-                f'{escape(nodes[i]["title"])} {_badge(nodes[i])}' for i in path) + "</li>")
-        out.append("</ol>")
-    out.append("</details></section>")
-    return "\n".join(out).replace(" -> ", " → ")
+            lines.append("  " + " → ".join(f'{nodes[i]["title"]} ({nodes[i].get("runtime") or "unknown"})' for i in path))
+    return (f'<p class="trace-copy"><button type="button" class="btn" data-copy-text="trace-copy-{escape(slug)}">Copy as text</button></p>'
+            f'<textarea class="trace-copy-src" id="trace-copy-{escape(slug)}" readonly hidden>{escape(chr(10).join(lines))}</textarea>')
+
+
+CHIPS = {"route": "API", "service": "SVC", "function": "FN"}
+
+
+def _tree_html(tg: dict, g: dict) -> str:
+    """Collapsible call tree: entry points -> services -> functions, with writes counts."""
+    nodes = {n["id"]: n for n in tg["nodes"]}
+    kids, writes = {}, {}
+    for e in tg["edges"]:
+        if e["label"] == "writes":
+            writes[e["from"]] = writes.get(e["from"], 0) + 1
+        elif e["from"] in nodes and e["to"] in nodes:
+            kids.setdefault(e["from"], []).append(e["to"])
+    roots = [i for i in (g.get("entry_points") or []) if i in nodes and nodes[i]["runtime"] in CHIPS] or \
+        [n["id"] for n in tg["nodes"] if n["runtime"] == "route"]
+
+    def row(i):
+        n = nodes[i]
+        w = writes.get(i)
+        return (f'<button type="button" class="tt-row" data-tree-node="{escape(i)}">'
+                f'<span class="tt-chip tt-{n["runtime"]}">{CHIPS.get(n["runtime"], n["runtime"])}</span> '
+                f'<span class="tt-name">{escape(n["title"])}</span>'
+                + (f' <span class="tt-writes">writes {w} {'note' if w == 1 else 'notes'}</span>' if w else "") + '</button>')
+
+    def walk(i, seen):
+        ch = [c for c in kids.get(i, []) if c not in seen and nodes[c]["runtime"] in CHIPS]
+        if not ch:
+            return f'<li class="tt-leaf">{row(i)}</li>'
+        inner = "".join(walk(c, seen | {i}) for c in ch)
+        return f'<li><details open><summary>{row(i)}</summary><ul>{inner}</ul></details></li>'
+    return ('<nav class="trace-tree" aria-label="Call tree"><h2>Call tree</h2><ul>'
+            + "".join(walk(r, set()) for r in roots) + "</ul></nav>")
 
 
 def render_trace_empty(project: str) -> str:
