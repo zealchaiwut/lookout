@@ -369,12 +369,9 @@ document.querySelectorAll('section.fp').forEach(function(sec){
   if(det){det.dataset.status=d.status;var s=det.querySelector('.status');s.className='status '+d.status;s.textContent=d.status;
    if(d.status==='candidate'&&!det.querySelector('.rq-actions')&&acts[id])det.querySelector('h3').insertAdjacentElement('afterend',acts[id]);
    var h=det.querySelector('h3');h.firstChild.nodeValue=d.label+' ';var inp=det.querySelector('input[name=label]');if(inp)inp.value=d.label;}
-  var c=d.counts,pct=c.total?Math.round(100*c.reviewed/c.total):0;
+  var c=d.counts;
   Object.keys(c).forEach(function(k){sec.querySelectorAll('[data-c="'+k+'"]').forEach(function(e){
    if(e.classList.contains('count'))e.textContent=c[k];else e.textContent=e.textContent.replace(/\d+$/,c[k]);});});
-  var rl=sec.querySelector('[data-c="reviewed-line"]');if(rl)rl.textContent=c.reviewed+' of '+c.total+' reviewed';
-  var cl=sec.querySelector('[data-c="confirmed-line"]');if(cl)cl.textContent=c.confirmed+' confirmed';
-  var bar=sec.querySelector('.fp-progress .bar');if(bar){bar.setAttribute('aria-valuenow',pct);bar.firstChild.style.width=pct+'%';}
   var f=sec.querySelector('.chip.on');if(f)f.click();}
  function send(action,body){
   return fetch('/features/'+encodeURIComponent(proj)+'/'+action,{method:'POST',body:body,

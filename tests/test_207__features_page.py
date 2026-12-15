@@ -40,7 +40,7 @@ def test_207__buttons_use_shared_classes():
 def test_207__no_counter_boxes():
     h = _page()
     assert 'class="strip"' not in h and "<b>1</b> Your docs" not in h
-    assert h.count("Found by:") == 1
+    assert "Found by:" not in h  # #249: replaced by one summary sentence
 
 
 def test_207__lazy_detail_for_non_queue_rows():
