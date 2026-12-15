@@ -54,7 +54,8 @@ def parse_index_rows(text: str) -> list:
             if in_table:
                 break
             continue
-        cells = [c.strip() for c in line.strip("|").split("|")]
+        # Pipes inside [[target|label]] wikilinks are not cell separators.
+        cells = [c.strip() for c in re.split(r"\|(?![^\[]*\]\])", line.strip("|"))]
         if not in_table:
             header = [
                 re.sub(r"[-\s]+", "_", h.lower()).strip("_") for h in cells
