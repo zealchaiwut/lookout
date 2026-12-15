@@ -588,12 +588,35 @@ document.querySelectorAll('section.fp').forEach(function(sec){
       sec.querySelectorAll(".node").forEach(function (n) {
         n.classList.toggle("sel", n.getAttribute("data-id") === id);
       });
+      sec.querySelectorAll("[data-tree-node]").forEach(function (r) {
+        var on = r.getAttribute("data-tree-node") === id;
+        r.classList.toggle("sel", on);
+        if (on) r.setAttribute("aria-current", "true"); else r.removeAttribute("aria-current");
+      });
       return hit;
     }
     sec.querySelectorAll(".node-link").forEach(function (a) {
       a.addEventListener("click", function (e) {
         var g = a.querySelector(".node");
         if (g && show(g.getAttribute("data-id"))) e.preventDefault();
+      });
+    });
+    sec.querySelectorAll("[data-tree-node]").forEach(function (r) {
+      r.addEventListener("click", function () {
+        var id = r.getAttribute("data-tree-node");
+        show(id);
+        var fig = sec.querySelector("figure.trace-diagram");
+        var g = sec.querySelector('.node[data-id="' + id.replace(/"/g, '\\"') + '"]');
+        if (fig && fig.pzCenter && g) fig.pzCenter(g);
+      });
+    });
+    sec.querySelectorAll("[data-copy-text]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var t = document.getElementById(b.getAttribute("data-copy-text"));
+        if (!t) return;
+        var done = function () { var o = b.textContent; b.textContent = "Copied"; setTimeout(function () { b.textContent = o; }, 1500); };
+        if (navigator.clipboard) navigator.clipboard.writeText(t.value).then(done);
+        else { t.hidden = false; t.select(); document.execCommand("copy"); t.hidden = true; done(); }
       });
     });
     sec.querySelectorAll("[data-pick-node]").forEach(function (a) {
@@ -958,6 +981,15 @@ document.querySelectorAll("button[data-draft-action]").forEach(function (b) {
       y = vh() / 2 - ((e.clientY - r.top) / k) * s; apply();
     });
     window.addEventListener("resize", apply);
+    // Centre a diagram element in the view at a readable zoom (#255).
+    fig.pzCenter = function (node) {
+      measure();
+      if (s < 1) s = 1;
+      var sr = stage.getBoundingClientRect(), nr = node.getBoundingClientRect();
+      var cx = (nr.left - sr.left + nr.width / 2) / (stage.getBoundingClientRect().width / cw || 1);
+      var cy = (nr.top - sr.top + nr.height / 2) / (stage.getBoundingClientRect().height / ch || 1);
+      x = vw() / 2 - cx * s; y = vh() / 2 - cy * s; apply();
+    };
     // A feature section can start hidden; fit the first time it has a size.
     if (view.clientWidth) fit();
     else if (window.ResizeObserver) {

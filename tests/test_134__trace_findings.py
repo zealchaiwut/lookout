@@ -42,7 +42,7 @@ def test_trace_page_has_runtime_badges_and_search():
     html = tv.render_trace_html("perf-coach", _g())
     assert "data-trace-search" in html and "<script" not in html
     one = tv.render_trace_feature("perf-coach", "race-finish-estimate", _g())  # one feature per page (#202)
-    assert 'class="runtime"' in one and "<script" not in one
+    assert "<dt>Runs on</dt>" in one and "<script" not in one
 
 
 def test_findings_have_ids_kinds_evidence_and_wiki_links():
