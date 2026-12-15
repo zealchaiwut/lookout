@@ -9,7 +9,10 @@ a Resync bar into HTML responses, and on POST runs `bin/lookout` then
 Usage:
     python3 serve_site.py [--port 8899] [--out site]
 
-Resync is localhost-only. It never writes to a target repo.
+Resync is localhost-only. In a target repo it writes only by running
+`git pull --ff-only` in the checkout, and only when the checkout is on the
+target's snapshot branch (default develop) with no uncommitted tracked changes.
+It never stashes, resets or switches branches. Everything else goes to vault/ and site/.
 """
 import argparse
 import html
