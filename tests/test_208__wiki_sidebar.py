@@ -69,7 +69,7 @@ def test_208__current_page_highlighted(tmp_path):
 def test_208__suggested_links_to_features_review(tmp_path):
     h = (_build(tmp_path) / "alpha/wiki/index.html").read_text()
     assert "Suggested" in h
-    assert 'href="../features/index.html#d-alpha-acwr"' in h
+    assert 'href="acwr.html"' in h  # #251: opens a draft page
     assert "other" not in re.search(r'ft-suggested">.*?</ul>', h, re.S).group(0).lower().replace("acwr", "")
     assert "nav-off" not in h
 
