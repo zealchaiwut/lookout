@@ -152,6 +152,19 @@ def _stale_finding(feature, s, repo):
     }
 
 
+def _verify_command(quote: str, path: str) -> str:
+    """Shell-safe fixed-string search for a substring of the original quote.
+
+    The needle is the longest run of the first non-blank line free of quote characters and
+    repeated whitespace, so it matches the original text literally and survives the prompt
+    export (which rewrites double quotes and collapses whitespace) unchanged.
+    """
+    line = next((l for l in quote.splitlines() if l.strip()), quote)
+    parts = re.split(r"[\"']|\s{2,}|\t", line)
+    needle = max((p.strip() for p in parts), key=len, default="")
+    return f"grep -n -F -e {shlex.quote(needle)} {shlex.quote(path)}"
+
+
 def _contradiction_finding(feature, c, repo):
     quote = c["code"]["quote"]
     return {
@@ -163,7 +176,7 @@ def _contradiction_finding(feature, c, repo):
         "commits": [], "more_commits": 0,
         "links": [{"file": c["doc"]["file"], "line": c["doc"]["line"]},
                   {"file": c["code"]["file"], "line": c["code"]["line"]}],
-        "verify": f'grep -n -F {shlex.quote(" ".join(quote.replace(chr(34), chr(39)).split()))} {c["code"]["file"]}',
+        "verify": _verify_command(quote, c["code"]["file"]),
     }
 
 
@@ -274,7 +287,7 @@ def load(vault, project, repo=None) -> list[dict]:
 
 # ---- export ---------------------------------------------------------------------------
 
-def _clean(text, keep_quotes=False) -> str:
+def _clean(text) -> str:
     """Prompts sit inside one code block: no double quotes, no fences, one line."""
     return " ".join(str(text).split()).replace('"', "'").replace("```", "'").rstrip()
 
