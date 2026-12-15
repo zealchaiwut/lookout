@@ -48,3 +48,9 @@ Fonts: Instrument Serif (page titles, big numbers), Geist (UI text), Geist Mono 
 - POST endpoints are localhost only and keep the origin check.
 - Human-owned files (features.yaml, decisions.md, findings review file) change only through explicit actions.
 - Placeholders in the boards such as [N], [UAT url] or [value] are not copy: show real values or hide the element.
+
+## Review queue: one list (#247)
+
+The Features review queue is one scrollable list of every suggestion in the current status, grouped by Source (README.md, docs/features, PRODUCT.md, ...). Each group is collapsible and shows its count. A doc folder is labelled **Source**; confirmed features keep their real **Area**. Above the list: a filter box, chips All / Linked to code / Likely duplicates (plus the status chips), and Group by Source / Code area / None. The detail panel has Previous / Next with "N of M" for the current view (wraps both ways). Keys: J next, K previous, C confirm, D dismiss, M merge, X select. Filtering keeps the selection when it is still visible; otherwise it moves to the first visible row.
+
+Note: boards FeaturesReview2.dc.html and TraceExplorer.dc.html were not in this folder; the section follows the text of the issue.
