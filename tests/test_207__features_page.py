@@ -27,7 +27,8 @@ def test_207__area_fallback_is_unsorted_not_dot():
 
 
 def test_207__one_area_current():
-    assert _page().count('class="fp-area cur"') == 1
+    # #247: every group is listed (collapsible), none hidden as "not current"
+    assert _page().count('class="fp-area"') == 2 and 'class="fp-area cur"' not in _page()
 
 
 def test_207__buttons_use_shared_classes():

@@ -67,6 +67,21 @@ def _area(f) -> str:
     return a if re.search(r"[A-Za-z0-9]", a) else "Unsorted"
 
 
+def is_source(area: str) -> bool:
+    """True when the area is a doc folder/file (README.md, docs/features, PRODUCT.md) rather than a real area."""
+    a = str(area).strip()
+    return a.lower().endswith(".md") or a.lower().startswith(("docs/", "doc/")) or a.lower() in ("docs", "doc")
+
+
+def _code_area(f) -> str:
+    """Code area for Group by: top folder of the first file, else the feature's own area."""
+    for p in f.get("files") or []:
+        p = str(p).strip("./")
+        if "/" in p:
+            return p.split("/")[0]
+    return "Unsorted" if not (f.get("files") or []) and is_source(_area(f)) else _area(f)
+
+
 def _entry(f):
     return ((f.get("entry_points") or [""])[0]) or ((f.get("files") or [""])[0])
 
@@ -289,7 +304,7 @@ def _detail(project, f, by_rel, atlas_map=None, confirmed_ids=None, hint=None, w
                if status == "candidate" else "")
     return (
         f'<article class="detail" id="d-{ESC(project)}-{ESC(fid)}" data-id="{ESC(fid)}" data-status="{ESC(status)}">'
-        f'<div class="kind">{ESC(kind)} · {ESC(area)}</div>'
+        f'<div class="kind">{ESC(kind)} · {"Source" if is_source(area) else "Area"}: {ESC(area)}</div>'
         f'<h3>{ESC(f.get("label") or fid)} <span class="status {ESC(status)}">{ESC(status)}</span></h3>'
         + (f'<p class="summary">{ESC(summ)}</p>' if summ else "") + dup + actions + where +
         '<div class="evidence"><h4>Evidence</h4>'
@@ -318,8 +333,10 @@ def _row(project, f, dup, selected):
     fid = f["id"]
     status = f.get("status", "candidate")
     label = {"confirmed": "Confirmed", "dismissed": "Dismissed"}.get(status, "To review")
-    flags = (" has-screen" if f.get("screens") else "") + (" dup" if fid in dup else "")
-    return (f'<li class="fp-row{" sel" if selected else ""}{flags}" data-id="{ESC(fid)}" data-status="{ESC(status)}">'
+    flags = ((" has-screen" if f.get("screens") else "")
+             + (" linked" if (f.get("files") or f.get("entry_points")) else "") + (" dup" if fid in dup else ""))
+    return (f'<li class="fp-row{" sel" if selected else ""}{flags}" data-id="{ESC(fid)}" data-status="{ESC(status)}" '
+            f'data-code="{ESC(_code_area(f))}">'
             f'<a href="#d-{ESC(project)}-{ESC(fid)}"><span class="rl"><b>{ESC(f.get("label") or fid)}</b>' +
             (f'<span class="entry">{ESC(_entry(f))}</span>' if _entry(f) else "") + '</span>' +
             f'<span class="badge {ESC(status)}">{label}</span></a></li>')
@@ -387,22 +404,32 @@ def _project_section(project, feats, by_rel, amap, vault=None):
             f'<span data-c="confirmed-line">{c["confirmed"]} confirmed</span></div>'
             f'<div class="bar" role="progressbar" aria-valuenow="{pct}" aria-valuemin="0" aria-valuemax="100">'
             f'<div style="width:{pct}%"></div></div></div></div>')
-    chips = [("candidate", "pending", "To review", c["pending"]), ("confirmed", "confirmed", "Confirmed", c["confirmed"]),
-             ("dismissed", "dismissed", "Dismissed", c["dismissed"]), ("screen", "screen", "Has a screen", c["screen"]),
-             ("dup", "dups", "Likely duplicates", c["dups"])]
+    chips = [("all", "total", "All", len(live)), ("linked", "linked", "Linked to code", sum(1 for f in live if f.get("files") or f.get("entry_points"))),
+             ("dup", "dups", "Likely duplicates", c["dups"]),
+             ("candidate", "pending", "To review", c["pending"]), ("confirmed", "confirmed", "Confirmed", c["confirmed"]),
+             ("dismissed", "dismissed", "Dismissed", c["dismissed"]), ("screen", "screen", "Has a screen", c["screen"])]
     chip_html = "".join(f'<a class="chip{" on" if k == "candidate" else ""}" data-filter="{k}" '
                         f'href="#p-{ESC(project)}" data-c="{ck}">{ESC(t)} · {n}</a>'
                         for k, ck, t, n in chips)
+    # One list of every suggestion, grouped by Source (default), each group collapsible with its count (#247).
     area_html = []
-    for i, a in enumerate(areas):
+    for a in areas:
         fs = [f for f in live if (_area(f)) == a]
-        nxt = areas[(i + 1) % len(areas)]
         rows = "".join(_row(project, f, dup, f["id"] == sel_id) for f in fs)
+        noun = "Source" if is_source(a) else "Area"
         area_html.append(
-            f'<div class="fp-area{" cur" if a == dflt else ""}" id="area-{ESC(project)}-{_slug(a)}" '
-            f'data-area="{ESC(a)}"><div class="fp-areahead"><span>Area: <b>{ESC(a)}</b> · '
-            f'{len(fs)} suggestions</span><a class="next-area" data-next="{ESC(nxt)}" '
-            f'href="#area-{ESC(project)}-{_slug(nxt)}">Next area →</a></div><ul class="fp-rows">{rows}</ul></div>')
+            f'<details class="fp-area" open id="area-{ESC(project)}-{_slug(a)}" data-area="{ESC(a)}">'
+            f'<summary class="fp-areahead"><span>{noun}: <b>{ESC(a)}</b></span>'
+            f'<span class="count" data-n="{len(fs)}">{len(fs)}</span></summary><ul class="fp-rows">{rows}</ul></details>')
+    tools = ('<div class="fp-tools"><input type="search" class="fp-filter" placeholder="Filter suggestions" '
+             'aria-label="Filter suggestions" autocomplete="off">'
+             '<label class="fp-group">Group by <select class="fp-groupby" aria-label="Group by">'
+             '<option value="source" selected>Source</option><option value="code">Code area</option>'
+             '<option value="none">None</option></select></label></div>')
+    nav = ('<div class="fp-nav" aria-label="Move through suggestions" hidden>'
+           '<button type="button" class="btn btn-secondary fp-prev">← Previous</button>'
+           '<span class="fp-pos" aria-live="polite"></span>'
+           '<button type="button" class="btn btn-secondary fp-next">Next →</button></div>')
     def _one(f):
         if f["id"] != sel_id and f.get("status") != "candidate":
             return _stub(project, f)
@@ -420,7 +447,7 @@ def _project_section(project, feats, by_rel, amap, vault=None):
     return (f'<section class="fp" id="p-{ESC(project)}" data-project="{ESC(project)}"><h2>{ESC(project)}</h2>{head}{strip}{dl}'
             f'<div class="chips" aria-label="Filters">{chip_html}</div>'
             f'<h3 class="rq-h">Review queue <span class="count" data-c="pending">{c["pending"]}</span></h3>'
-            f'<div class="fp-cols"><div class="fp-list">{"".join(area_html)}</div>'
+            f'{tools}<div class="fp-cols"><div class="fp-listwrap">{nav}<div class="fp-list">{"".join(area_html)}</div></div>'
             f'<div class="details">{details}</div></div>'
             f'<details class="fp-all"><summary>All features by area</summary>{_tree(project, [f for f in live if f.get("status") == "confirmed"])}</details>')
 
@@ -505,7 +532,13 @@ CSS = """\
 .rv-toast { position: fixed; bottom: 1rem; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg);
   padding: .5rem 1rem; border-radius: 6px; display: flex; gap: .8rem; align-items: center; z-index: 50; }
 .rv-toast button { background: transparent; color: inherit; border: 1px solid currentColor; border-radius: 4px; cursor: pointer; }
-.js .fp-area:not(.cur) { display: none; }
+.fp-area > summary { cursor: pointer; list-style: none; }
+.fp-tools { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; margin: .4rem 0; }
+.fp-filter { min-height: 2.2rem; flex: 1 1 14rem; max-width: 26rem; padding: 0 .7rem; }
+.fp-nav { display: flex; gap: .8rem; align-items: center; margin-bottom: .5rem; }
+.fp-nav[hidden] { display: none; }
+.fp-nav .fp-pos { font-variant-numeric: tabular-nums; color: var(--text-muted, #666); }
+.fp-list.flat .fp-areahead { display: none; }
 .js .detail:not(.sel) { display: none; }
 .js .detail:target { display: block; }
 .rv .btn { min-height: 36px; }

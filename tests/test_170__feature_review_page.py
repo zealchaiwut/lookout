@@ -63,8 +63,9 @@ def test_170__default_area_racing_else_first_pending():
 
 def test_170__page_opens_on_racing(vault):
     h = _body(vault)
-    assert re.search(r'class="fp-area cur"[^>]*data-area="Racing"', h)
-    assert "Area: <b>Racing</b> · 4 suggestions" in h and "Next area" in h
+    # #247: one list with every group, no one-area-at-a-time queue or Next area link
+    assert re.search(r'class="fp-area"[^>]*data-area="Racing"', h) and "Area: <b>Racing</b>" in h
+    assert "Next area" not in h
 
 
 def test_170__progress_and_chip_counts_match_yaml(vault):
