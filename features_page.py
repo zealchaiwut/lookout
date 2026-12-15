@@ -397,17 +397,20 @@ def _project_section(project, feats, by_rel, amap, vault=None):
             break
     if sel_id is None and dflt:
         sel_id = next(f["id"] for f in live if (_area(f)) == dflt)
-    pct = round(100 * c["reviewed"] / c["total"]) if c["total"] else 0
-    head = (f'<div class="fp-head"><div><p class="fp-lead">Lookout found these in the code. Confirm the real '
-            f'features, merge pieces of the same one, dismiss the rest.</p></div>'
-            f'<div class="fp-progress"><div class="pl"><b data-c="reviewed-line">{c["reviewed"]} of {c["total"]} reviewed</b>'
-            f'<span data-c="confirmed-line">{c["confirmed"]} confirmed</span></div>'
-            f'<div class="bar" role="progressbar" aria-valuenow="{pct}" aria-valuemin="0" aria-valuemax="100">'
-            f'<div style="width:{pct}%"></div></div></div></div>')
+    src = {"docs": "your docs", "code": "code signals", "llm": "LLM names and groups"}
+    cs = counts(allf)
+    top = max(src, key=lambda k: cs[k])
+    sentence = (f'Lookout found <b data-c="total">{c["total"]}</b> possible features in {ESC(project)}.'
+                + (f' Most came from {src[top]}.' if cs[top] else ""))
+    switch = '<div class="fp-seg" role="group" aria-label="Review status">' + "".join(
+        f'<a class="chip seg{" on" if k == "candidate" else ""}" data-filter="{k}" href="#p-{ESC(project)}" '
+        f'data-c="{ck}">{t} · {c[ck]}</a>'
+        for k, ck, t in (("candidate", "pending", "To review"), ("confirmed", "confirmed", "Confirmed"),
+                         ("dismissed", "dismissed", "Dismissed"))) + '</div>'
+    head = (f'<div class="fp-head"><p class="fp-lead" data-c="summary">{sentence}</p>{switch}</div>')
     chips = [("all", "total", "All", len(live)), ("linked", "linked", "Linked to code", sum(1 for f in live if f.get("files") or f.get("entry_points"))),
              ("dup", "dups", "Likely duplicates", c["dups"]),
-             ("candidate", "pending", "To review", c["pending"]), ("confirmed", "confirmed", "Confirmed", c["confirmed"]),
-             ("dismissed", "dismissed", "Dismissed", c["dismissed"]), ("screen", "screen", "Has a screen", c["screen"])]
+             ("screen", "screen", "Has a screen", c["screen"])]
     chip_html = "".join(f'<a class="chip{" on" if k == "candidate" else ""}" data-filter="{k}" '
                         f'href="#p-{ESC(project)}" data-c="{ck}">{ESC(t)} · {n}</a>'
                         for k, ck, t, n in chips)
@@ -447,12 +450,9 @@ def _project_section(project, feats, by_rel, amap, vault=None):
         _one(f).replace('class="detail"', 'class="detail sel"' if f["id"] == sel_id else 'class="detail"', 1)
         .replace('class="detail stub"', 'class="detail stub sel"' if f["id"] == sel_id else 'class="detail stub"', 1)
         for f in live)
-    cs = counts(allf)
-    strip = (f'<p class="fp-foundby">Found by: {cs["docs"]} from your docs · {cs["code"]} from code signals · '
-             f'{cs["llm"]} from LLM names and groups</p>')
     dl = (f'<datalist id="merge-targets-{ESC(project)}">'
           + "".join(f'<option value="{ESC(i)}">' for i in confirmed_ids) + "</datalist>")
-    return (f'<section class="fp" id="p-{ESC(project)}" data-project="{ESC(project)}"><h2>{ESC(project)}</h2>{head}{strip}{dl}'
+    return (f'<section class="fp" id="p-{ESC(project)}" data-project="{ESC(project)}"><h2>{ESC(project)}</h2>{head}{dl}'
             f'<div class="chips" aria-label="Filters">{chip_html}</div>'
             f'<h3 class="rq-h">Review queue <span class="count" data-c="pending">{c["pending"]}</span></h3>'
             f'{tools}<div class="fp-cols"><div class="fp-listwrap">{nav}<div class="fp-list">{"".join(area_html)}</div>{bulk}</div>'
@@ -491,7 +491,6 @@ def render_body(vault: Path, projects: list, notes: list) -> str:
 
 
 CSS = """\
-.fp-foundby { color: var(--muted, #666); font-size: .85rem; margin: .5rem 0 1rem; }
 .fp-cols { display: grid; grid-template-columns: minmax(18rem, 30rem) 1fr; gap: 1.5rem; align-items: start; }
 .fp .feature-tree ul { list-style: none; padding-left: .8rem; margin: 0; }
 .fp .ft-leaf { display: flex; gap: .4rem; align-items: center; }
@@ -508,10 +507,9 @@ CSS = """\
 .rv { display: inline-flex; gap: .3rem; }
 .none, .fp-note { color: var(--muted, #666); }
 .fp-head { display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: flex-end; justify-content: space-between; }
-.fp-progress { flex: 0 1 24rem; }
-.fp-progress .pl { display: flex; justify-content: space-between; }
-.fp-progress .bar { height: 8px; border-radius: 4px; background: var(--border); overflow: hidden; }
-.fp-progress .bar div { height: 8px; background: var(--text); }
+.fp-seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--border); }
+.fp-seg .chip { border: 0; color: var(--text-muted, #666); }
+.fp-seg .chip.on { color: var(--bg); }
 .chips { display: flex; flex-wrap: wrap; gap: .5rem; margin: .8rem 0; }
 .chip { min-height: 2.2rem; display: inline-flex; align-items: center; padding: 0 .9rem; border-radius: 999px;
   border: 1px solid var(--border); text-decoration: none; color: var(--text); }

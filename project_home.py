@@ -154,7 +154,7 @@ def next_actions(vault_dir: Path, project: str) -> list[dict]:
         feats = (yaml.safe_load(_read(pdir / "features.yaml")) or {}).get("features") or []
     except Exception:
         feats = []
-    n = sum(1 for f in feats if isinstance(f, dict) and f.get("status") in ("candidate", "suggested"))
+    n = sum(1 for f in feats if isinstance(f, dict) and f.get("status") == "candidate" and not f.get("merged_into"))
     if n:
         acts.append({"n": n, "text": f"Review {n} suggested feature{'s' * (n != 1)}",
                      "href": project_url(project, "features", rel_to=_HOME(project))})

@@ -70,7 +70,7 @@ def test_170__page_opens_on_racing(vault):
 
 def test_170__progress_and_chip_counts_match_yaml(vault):
     h = _body(vault)
-    assert "2 of 5 reviewed" in h and "1 confirmed" in h
+    assert "of 5 reviewed" not in h  # #249: progress line replaced by the segmented switch
     assert "To review · 3" in h and "Confirmed · 1" in h and "Dismissed · 1" in h
     assert "Has a screen · 1" in h and "Likely duplicates · 2" in h
 
@@ -106,4 +106,4 @@ def test_170__site_generates(vault, tmp_path):
     out = tmp_path / "o"
     rs.generate_site(vault, out)
     page = (out / "t" / "features" / "index.html").read_text()
-    assert "of 5 reviewed" in page
+    assert "Lookout found" in page and "possible features in t" in page
