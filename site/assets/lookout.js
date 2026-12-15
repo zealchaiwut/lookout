@@ -809,3 +809,151 @@ document.querySelectorAll("button[data-draft-action]").forEach(function (b) {
   window.addEventListener("hashchange", update);
   update();
 })();
+
+// Pan and zoom viewer (#253): one viewer shared by the Map and Trace diagrams.
+// Drag empty space or Space + drag to pan, Ctrl/Cmd + scroll or pinch to zoom, toolbar,
+// F fits, arrow keys pan, minimap in the corner. Without JS the figure is a scrollable panel.
+(function () {
+  "use strict";
+  var MIN = 0.1, MAX = 4;
+  function el(tag, cls, txt) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (txt) e.textContent = txt;
+    return e;
+  }
+  function init(fig) {
+    var content = fig.firstElementChild;
+    if (!content) return;
+    var view = el("div", "pz-view"), stage = el("div", "pz-stage"), bar = el("div", "pz-bar");
+    var mini = el("div", "pz-mini"), box = el("div", "pz-mini-box");
+    view.tabIndex = 0;
+    view.setAttribute("role", "group");
+    view.setAttribute("aria-label", "Diagram viewer. Drag to pan, Ctrl or Cmd and scroll to zoom, F to fit.");
+    while (fig.firstChild) stage.appendChild(fig.firstChild);
+    var pct = el("span", "pz-pct", "100%");
+    pct.setAttribute("aria-live", "polite");
+    function btn(label, text, fn) {
+      var b = el("button", "pz-btn", text);
+      b.type = "button"; b.setAttribute("aria-label", label);
+      b.addEventListener("click", function () { fn(); view.focus(); });
+      bar.appendChild(b); return b;
+    }
+    var s = 1, x = 0, y = 0, cw = 1, ch = 1;
+    function vw() { return view.clientWidth; }
+    function vh() { return view.clientHeight; }
+    function measure() {
+      cw = stage.offsetWidth || 1; ch = stage.offsetHeight || 1;
+    }
+    function apply() {
+      stage.style.transform = "translate(" + x + "px," + y + "px) scale(" + s + ")";
+      pct.textContent = Math.round(s * 100) + "%";
+      var k = mini.clientWidth / cw, kh = mini.clientHeight / ch;
+      k = Math.min(k, kh);
+      box.style.left = Math.max(0, -x / s * k) + "px";
+      box.style.top = Math.max(0, -y / s * k) + "px";
+      box.style.width = Math.min(mini.clientWidth, vw() / s * k) + "px";
+      box.style.height = Math.min(mini.clientHeight, vh() / s * k) + "px";
+      mini.hidden = (cw * s <= vw() && ch * s <= vh());
+    }
+    function zoomAt(f, px, py) {
+      var n = Math.max(MIN, Math.min(MAX, s * f));
+      x = px - (px - x) * (n / s); y = py - (py - y) * (n / s); s = n; apply();
+    }
+    function center() { x = (vw() - cw * s) / 2; y = Math.max(0, (vh() - ch * s) / 2); }
+    function fit() {
+      measure();
+      s = Math.max(MIN, Math.min(1, (vw() - 16) / cw, (vh() - 16) / ch));
+      center(); apply();
+    }
+    function one() { measure(); s = 1; x = 0; y = 0; apply(); }
+    btn("Zoom out", "−", function () { zoomAt(1 / 1.25, vw() / 2, vh() / 2); });
+    bar.appendChild(pct);
+    btn("Zoom in", "+", function () { zoomAt(1.25, vw() / 2, vh() / 2); });
+    btn("Fit to view", "Fit", fit);
+    btn("Actual size", "100%", one);
+    mini.appendChild(box);
+    view.appendChild(stage); view.appendChild(bar); view.appendChild(mini);
+    fig.appendChild(view);
+    fig.classList.add("pz");
+
+    var space = false, drag = null, moved = false;
+    view.addEventListener("keydown", function (e) {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      var k = e.key, step = 60, h = true;
+      if (k === " ") { space = true; view.classList.add("pz-space"); }
+      else if (k === "f" || k === "F") fit();
+      else if (k === "+" || k === "=") zoomAt(1.25, vw() / 2, vh() / 2);
+      else if (k === "-") zoomAt(1 / 1.25, vw() / 2, vh() / 2);
+      else if (k === "ArrowLeft") { x += step; apply(); }
+      else if (k === "ArrowRight") { x -= step; apply(); }
+      else if (k === "ArrowUp") { y += step; apply(); }
+      else if (k === "ArrowDown") { y -= step; apply(); }
+      else h = false;
+      if (h) e.preventDefault();
+    });
+    view.addEventListener("keyup", function (e) {
+      if (e.key === " ") { space = false; view.classList.remove("pz-space"); }
+    });
+    view.addEventListener("blur", function () { space = false; view.classList.remove("pz-space"); });
+    view.addEventListener("wheel", function (e) {
+      if (!(e.ctrlKey || e.metaKey)) return; // plain scroll keeps scrolling the page
+      e.preventDefault();
+      var r = view.getBoundingClientRect();
+      zoomAt(Math.exp(-e.deltaY * 0.01), e.clientX - r.left, e.clientY - r.top);
+    }, {passive: false});
+    var pts = {}, pinch = 0;
+    function dist() {
+      var p = Object.keys(pts).map(function (k) { return pts[k]; });
+      return Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
+    }
+    view.addEventListener("pointerdown", function (e) {
+      if (e.target.closest(".pz-bar, .pz-mini")) return;
+      pts[e.pointerId] = {x: e.clientX, y: e.clientY};
+      if (Object.keys(pts).length === 2) { pinch = dist(); drag = null; return; }
+      var onNode = e.target.closest(".mp-box, .node-link, a, button");
+      if (onNode && !space) return;
+      drag = {x: e.clientX, y: e.clientY, ox: x, oy: y}; moved = false;
+      view.classList.add("pz-drag");
+      try { view.setPointerCapture(e.pointerId); } catch (_) {}
+      e.preventDefault(); view.focus();
+    });
+    view.addEventListener("pointermove", function (e) {
+      if (pts[e.pointerId]) pts[e.pointerId] = {x: e.clientX, y: e.clientY};
+      if (Object.keys(pts).length === 2 && pinch) {
+        var d = dist(), r = view.getBoundingClientRect(), p = Object.keys(pts).map(function (k) { return pts[k]; });
+        zoomAt(d / pinch, (p[0].x + p[1].x) / 2 - r.left, (p[0].y + p[1].y) / 2 - r.top);
+        pinch = d; return;
+      }
+      if (!drag) return;
+      var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (Math.abs(dx) + Math.abs(dy) > 3) moved = true;
+      x = drag.ox + dx; y = drag.oy + dy; apply();
+    });
+    function up(e) {
+      delete pts[e.pointerId]; pinch = 0;
+      if (drag) { drag = null; view.classList.remove("pz-drag"); }
+    }
+    view.addEventListener("pointerup", up);
+    view.addEventListener("pointercancel", up);
+    view.addEventListener("click", function (e) {
+      if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; }
+    }, true);
+    mini.addEventListener("pointerdown", function (e) {
+      e.preventDefault();
+      var r = mini.getBoundingClientRect(), k = Math.min(mini.clientWidth / cw, mini.clientHeight / ch);
+      x = vw() / 2 - ((e.clientX - r.left) / k) * s;
+      y = vh() / 2 - ((e.clientY - r.top) / k) * s; apply();
+    });
+    window.addEventListener("resize", apply);
+    // A feature section can start hidden; fit the first time it has a size.
+    if (view.clientWidth) fit();
+    else if (window.ResizeObserver) {
+      var ro = new ResizeObserver(function () {
+        if (view.clientWidth) { ro.disconnect(); fit(); }
+      });
+      ro.observe(view);
+    }
+  }
+  document.querySelectorAll("figure.mp-diagram, figure.trace-diagram").forEach(init);
+})();
