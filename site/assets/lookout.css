@@ -222,3 +222,6 @@
 .pz-mini { position: absolute; right: 8px; bottom: 8px; width: 140px; height: 90px; background: var(--paper-2); border: 1px solid var(--rule-solid); border-radius: 6px; cursor: pointer; }
 .pz-mini[hidden] { display: none; }
 .pz-mini-box { position: absolute; border: 2px solid var(--accent); background: rgba(127,127,127,.15); pointer-events: none; box-sizing: border-box; }
+
+.mp-collapse { margin: 0 0 8px; font: inherit; font-size: 12px; cursor: pointer; }
+.mp-box[data-group] { border-style: dashed; }

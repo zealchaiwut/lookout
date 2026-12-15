@@ -244,7 +244,6 @@ def render_map_html(project: str, graphs: dict) -> str:
 # ---------------------------------------------------------------------------
 # #176: the Map page — feature picker, runtime columns, selection panel
 # ---------------------------------------------------------------------------
-MAX_BOXES = 9
 KIND_LABEL = {"ui": "Screen", "job": "Job", "api": "API", "db": "Table", "llm": "External",
               "external": "External"}
 _TYPE_KIND = {"ui": "browser", "job": "worker", "db": "database", "api": "web", "python": "web",
@@ -342,6 +341,7 @@ def _canvas(f, bands, band_of, labels, focal, code_href, trace_href, shot_for, a
         name = "<br>".join(esc(l) for l in c["lines"])
         boxes.append(
             f'<a class="{cls}" href="{esc(href)}" data-node="{esc(slug)}--{esc(i)}" '
+            f'{(" data-group=" + chr(34) + esc(n["group"]) + chr(34)) if n.get("group") else ""}'
             f'data-kind="{esc(n["kind"])}" data-name="{esc(n["title"])}" title="{esc(n["title"])}" '
             f'data-desc="{esc(_first_sentence(n.get("summary")))}" data-code="{esc(code_href(n))}" '
             f'style="left:{c["x"]}px;top:{c["y"]}px;width:{c["w"]}px;height:{c["h"]}px">'
@@ -362,54 +362,63 @@ def _canvas(f, bands, band_of, labels, focal, code_href, trace_href, shot_for, a
             f'{"".join(parts)}{svg}{"".join(boxes)}</div>')
 
 
-def _split(f, bands, band_of, focal):
-    """Above MAX_BOXES: [(title, sub-feature, bands, band_of)] — an overview of one box per band
-    group, then one detail per group (<= MAX_BOXES boxes each), as the diagram rules require."""
-    groups = []
-    for b in bands:
-        ids = [i for i in f["nodes"] if band_of[i] == b]
-        k = -(-len(ids) // MAX_BOXES) if ids else 0
-        size = -(-len(ids) // k) if k else 0
-        for j in range(k):
-            groups.append((b, f"{b} {j + 1}/{k}" if k > 1 else b, ids[j * size:(j + 1) * size]))
-    gid = {i: f"group{gi}" for gi, (_, _, ids) in enumerate(groups) for i in ids}
-    ov_nodes = {}
-    for gi, (b, label, ids) in enumerate(groups):
-        ov_nodes[f"group{gi}"] = {"id": f"group{gi}", "type": "group", "title": f"{label} ({len(ids)})",
-                                  "kind": "Group", "summary": f"{len(ids)} boxes in {label}.",
-                                  "rank": gi, "row": 0, "href": f"#detail-{f['slug']}-{gi}", "table": False}
-    counts = {}
+COLLAPSE_MIN = 6  # functions of one file in one runtime before they fold into a single box
+
+
+def _collapse(f, band_of, expand=None):
+    """A service (one file) with many functions folds to one box with its count. Returns
+    (feature, band_of, groups{gid: [member ids]}); `expand` is the group id left open."""
+    by = {}
+    for i, n in f["nodes"].items():
+        if n["kind"] == "Function" and n.get("file"):
+            by.setdefault((band_of[i], n["file"]), []).append(i)
+    groups = {}
+    for (b, fl), ids in by.items():
+        if len(ids) >= COLLAPSE_MIN:
+            groups[f"svc:{fl}"] = ids
+    if not groups:
+        return f, band_of, {}
+    gid = {i: g for g, ids in groups.items() for i in ids}
+    shut = {g: ids for g, ids in groups.items() if g != expand}
+    gid = {i: g for g, ids in shut.items() for i in ids}
+    nodes = {}
+    for i, n in f["nodes"].items():
+        if i in gid:
+            g = gid[i]
+            if g not in nodes:
+                nodes[g] = dict(n, id=g, title=f'{str(n["file"]).rsplit("/", 1)[-1]} ({len(shut[g])} functions)',
+                                kind="Service", summary=f'{len(shut[g])} functions in {n["file"]}. Click to expand.',
+                                symbol=None, table=False, group=g, count=len(shut[g]),
+                                rank=min(f["nodes"][m]["rank"] for m in shut[g]),
+                                row=min(f["nodes"][m]["row"] for m in shut[g]))
+        else:
+            nodes[i] = n
+    seen, edges = set(), []
     for e in f["edges"]:
-        a, b = gid[e["from"]], gid[e["to"]]
-        if a != b:
-            counts[(a, b)] = counts.get((a, b), 0) + 1
-    ov_edges = [{"from": a, "to": b, "verb": f"{c} link" + ("s" if c > 1 else "")} for (a, b), c in counts.items()]
-    ov = dict(f, nodes=ov_nodes, edges=ov_edges, title=f"{f['title']} — overview")
-    ov_band = {nid: groups[int(nid[5:])][0] for nid in ov_nodes}
-    out = [("Overview", ov, bands, ov_band, None)]
-    for gi, (b, label, ids) in enumerate(groups):
-        keep = set(ids)
-        sub_nodes = {i: f["nodes"][i] for i in ids}
-        sub = dict(f, nodes=sub_nodes, title=f"{f['title']} — {label}",
-                   edges=[e for e in f["edges"] if e["from"] in keep and e["to"] in keep])
-        out.append((label, sub, [b], {i: b for i in ids}, focal if focal in keep else None))
-    return out
+        a, b = gid.get(e["from"], e["from"]), gid.get(e["to"], e["to"])
+        if a != b and (a, b) not in seen:
+            seen.add((a, b))
+            edges.append(dict(e, **{"from": a, "to": b}))
+    bo = {i: (band_of[shut[i][0]] if i in shut else band_of[i]) for i in nodes}
+    return dict(f, nodes=nodes, edges=edges), bo, groups
 
 
 def _diagram(f, labels, zones, code_href, trace_href, shot_for=lambda n: ""):
     esc, slug = escape, f["slug"]
     bands, band_of = _band_order(f, labels, zones)
     focal = next((i for i in f["entries"] if i in f["nodes"]), next(iter(f["nodes"])))
-    if len(f["nodes"]) <= MAX_BOXES:
-        html = _canvas(f, bands, band_of, labels, focal, code_href, trace_href, shot_for)
-    else:
-        html = []
-        for k, (title, sub, sb, so, sfocal) in enumerate(_split(f, bands, band_of, focal)):
-            anchor = f' id="detail-{esc(slug)}-{k - 1}"' if k else ""
-            html.append(f'<h3 class="mp-part">{esc(title)}</h3>' if k else '<h3 class="mp-part">Overview</h3>')
-            html.append(_canvas(sub, sb, so, labels, sfocal, code_href, trace_href,
-                                shot_for, anchor))
-        html = "".join(html)
+    cf, cb, groups = _collapse(f, band_of)
+    focal_c = focal if focal in cf["nodes"] else next(iter(cf["nodes"]))
+    html = _canvas(cf, bands, cb, labels, focal_c, code_href, trace_href, shot_for)
+    if groups:  # alternates with one service opened; the viewer swaps them on click
+        alts = []
+        for g in groups:
+            ef, eb, _ = _collapse(f, band_of, expand=g)
+            alts.append(f'<div class="mp-variant" data-expand="{esc(g)}" hidden>'
+                        '<button type="button" class="mp-collapse" data-collapse>Collapse '
+                        + esc(g[4:].rsplit("/", 1)[-1]) + '</button>'
+                        + _canvas(ef, bands, eb, labels, focal, code_href, trace_href, shot_for) + "</div>")
+        html = f'<div class="mp-variant" data-expand="">{html}</div>' + "".join(alts)
     unused = [labels[k] for k in labels if k not in bands and k not in ("browser", "external")]
     note = (f'<p class="mp-unused">{esc(", ".join(unused))}: not used by this feature</p>' if unused else "")
     return f'{html}{note}', focal

@@ -544,8 +544,20 @@ document.querySelectorAll('section.fp').forEach(function(sec){
       });
       paint();
     }
+    function variant(g) {
+      sec.querySelectorAll(".mp-variant").forEach(function (v) {
+        v.hidden = v.getAttribute("data-expand") !== g;
+      });
+    }
     boxes.forEach(function (b) {
-      b.addEventListener("click", function (e) { e.preventDefault(); select(b); });
+      b.addEventListener("click", function (e) {
+        e.preventDefault();
+        if (b.getAttribute("data-group")) { variant(b.getAttribute("data-group")); return; }
+        select(b);
+      });
+    });
+    sec.querySelectorAll("[data-collapse]").forEach(function (c) {
+      c.addEventListener("click", function () { variant(""); });
     });
     sec.querySelectorAll("[data-view]").forEach(function (btn) {
       btn.addEventListener("click", function () {
