@@ -7,6 +7,7 @@ when it serves the page, so a static file:// copy is read-only.
 """
 import difflib
 import html
+from project_urls import show_diagrams
 import json
 import re
 from pathlib import Path

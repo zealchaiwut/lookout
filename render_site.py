@@ -53,6 +53,14 @@ import sys
 from pathlib import Path
 
 
+def show_diagrams() -> bool:
+    return __import__("project_urls").show_diagrams()
+
+
+def set_show_diagrams(v) -> None:
+    __import__("project_urls").set_show_diagrams(v)
+
+
 def project_url(*args, **kw) -> str:
     """The one builder of tab links (project_urls.py); imported lazily like the other page modules."""
     return __import__("project_urls").project_url(*args, **kw)
@@ -1408,7 +1416,8 @@ def build_section_map(vault_dir: Path, notes: list, tree: dict, config: dict) ->
     data for a tab still gets the page, with an empty state that says what to run.
     """
     projects = list(config.get("targets", [])) or sorted(tree["projects"])
-    return {(p, t): project_url(p, t) for p in projects for t, _, _ in NAV_ITEMS}
+    return {(p, t): project_url(p, t) for p in projects for t, _, _ in NAV_ITEMS
+            if t != "diagrams" or show_diagrams()}
 
 
 _CARET = ('<svg class="caret" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">'
@@ -1476,6 +1485,8 @@ def render_shell_header(page_type: str, prefix: str, config: dict, stamp: dict |
     items = []
     for key, label, _ in NAV_ITEMS:
         if project is None and key != "overview":
+            continue
+        if key == "diagrams" and not show_diagrams():
             continue
         target = href(project, key)
         if key == page_type:
@@ -1754,7 +1765,7 @@ def render_feature_tree(project: str, entries: list, notes: list, current, vault
         trace = by_rel.get(f"{base}/trace/{slug}.md")
         fmap = by_rel.get(f"{base}/map/{slug}.md")
         out = []
-        for letter, label, target in (("W", "Wiki", wiki), ("D", "Diagram", diagram),
+        for letter, label, target in (("W", "Wiki", wiki), ("D", "Diagram", diagram if show_diagrams() else None),
                                       ("T", "Trace", trace), ("M", "Map", fmap)):
             if target is not None:
                 out.append(f'<a class="ft-badge" href="{href_to(target)}" title="{label}">{letter}</a>')
@@ -2108,6 +2119,7 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
     link_index = build_link_index(notes, vault_dir)
     tree = build_tree(notes)
     config = load_targets_config(targets_yaml)
+    set_show_diagrams(((config or {}).get("ui") or {}).get("show_diagrams", False))
     sections = build_section_map(vault_dir, notes, tree, config)
 
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -2212,6 +2224,15 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
             print(f"render_site: wiki index skipped for {proj}: {exc}", file=sys.stderr)
 
     for proj in all_projects:
+        if not show_diagrams():  # ticket 252: no diagrams pages; old URLs bounce to the map
+            _map = "../" + project_url(proj, "map").split("/", 1)[1]
+            _rdir = out_dir / proj / "diagrams"
+            _rdir.mkdir(parents=True, exist_ok=True)
+            (_rdir / "index.html").write_text(
+                '<!doctype html><meta charset="utf-8"><title>Moved</title>'
+                '<meta http-equiv="refresh" content="0; url=' + _map + '">'
+                '<p><a href="' + _map + '">Open the map</a></p>', encoding="utf-8")
+            continue
         try:
             if not write_diagrams(vault_dir, out_dir, config, sections, proj, targets_yaml,
                                 sidebar_fn=sidebar_for):

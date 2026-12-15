@@ -8,6 +8,7 @@ to the project home (system). All sections are visible with JS off; the chips
 in lookout.js only hide cards.
 """
 import html
+from project_urls import show_diagrams
 import re
 from pathlib import Path
 
@@ -65,7 +66,7 @@ def thumbnail(graph: dict, runtimes=None) -> str:
 def _card(kind, title, summary, href, graph=None, missing=False, cid=None, build=None, runtimes=None):
     thumb = thumbnail(graph, runtimes) if graph and not missing else ""
     form = ""
-    if missing and build:  # enabled only under serve_site (data-needs-server is stripped there)
+    if missing and build and show_diagrams():  # enabled only under serve_site (data-needs-server is stripped there)
         form = (f'<form method="post" action="{ESC(build)}"><button type="submit" class="chip" '
                 f'disabled data-needs-server="1">Build diagram</button></form>')
     sumcls = "dx-reason" if missing else "dx-sum"
