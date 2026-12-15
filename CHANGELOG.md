@@ -5,6 +5,15 @@ sprint finishes. Dated per-sprint files live under [docs/changelog/](docs/change
 
 ## Unreleased
 
+- Review queue, Map and Trace (sprint-39): Features review queue becomes one
+  grouped list with filter, chips and keyboard keys (#247), bulk actions through
+  `POST /features/<target>/batch` with one undo (#248) and one set of counts
+  (#249); wiki topics move to the left nav with draft pages for doc topics
+  (#251); Map and Trace get a shared pan and zoom viewer (#253), Map draws each
+  feature whole with collapsible service boxes (#254), and Trace gets a call tree
+  beside the diagram (#255). Changelog:
+  [docs/changelog/sprint-39.md](docs/changelog/sprint-39.md).
+
 - Map and diagram cards (sprint-36): `map_layout.py` layers the feature Map by
   call depth with one lane per edge and full labels, checked by
   `geometry_lint.py` (#213); Diagrams card thumbnails are scaled real diagrams
