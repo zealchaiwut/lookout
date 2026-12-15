@@ -107,4 +107,4 @@ def test_126__features_page_links_wiki_tile():
         out_rel = Path("projects/p/wiki/x.html")
         path = Path("/nonexistent")
     html = features_page._detail("p", {"id": "x", "label": "X"}, {"projects/p/wiki/x.md": N()})
-    assert 'Logic wiki</a>' in html
+    assert 'Logic wiki' not in html  # #250: the tile row is gone; the wiki is reached from the project nav

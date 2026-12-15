@@ -87,8 +87,8 @@ def test_170__detail_panel_actions_and_evidence(vault):
     d = d[:d.index("</article>")]
     assert "Suggested" in d and "Confirm</button>" in d and "Merge into" in d
     assert "Rename</button>" in d and "Dismiss</button>" in d
-    assert 'list="merge-targets-t"' in d and '<option value="ccc">' in h and '<option value="bbb">' not in h[h.index('<datalist'):h.index('</datalist>')]  # confirmed only
-    for w in ("Entry point", "Files", "Found by", "Linked to code"):
+    assert '<select class="field" name="into"' in d and '<option value="ccc">' in d and '<option value="bbb">' not in d  # #250: select of confirmed only
+    for w in ("Entry point", "Files", "Found by", "Code it points to"):  # #250
         assert w in d
 
 

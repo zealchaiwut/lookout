@@ -2190,7 +2190,7 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
     for proj in all_projects:
         try:
             fp = __import__("features_page")
-            fbody = fp.render_body(vault_dir, [proj], notes) if fp.load(vault_dir, proj) else empty(
+            fbody = fp.render_body(vault_dir, [proj], notes, targets_yaml) if fp.load(vault_dir, proj) else empty(
                 "Features", proj, f"Run <code>python3 catalog_seed.py {html.escape(proj)}</code> to suggest features.")
             write_tab(proj, "features", "index.html", "Features", fbody)
         except Exception as exc:  # a broken catalog must not cost the site
