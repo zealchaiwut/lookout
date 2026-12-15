@@ -419,7 +419,8 @@ def _project_section(project, feats, by_rel, amap, vault=None):
         noun = "Source" if is_source(a) else "Area"
         area_html.append(
             f'<details class="fp-area" open id="area-{ESC(project)}-{_slug(a)}" data-area="{ESC(a)}">'
-            f'<summary class="fp-areahead"><span>{noun}: <b>{ESC(a)}</b></span>'
+            f'<summary class="fp-areahead"><input type="checkbox" class="fp-checkgroup" aria-label="Select all in {ESC(a)}">'
+            f'<span>{noun}: <b>{ESC(a)}</b></span>'
             f'<span class="count" data-n="{len(fs)}">{len(fs)}</span></summary><ul class="fp-rows">{rows}</ul></details>')
     tools = ('<div class="fp-tools"><input type="search" class="fp-filter" placeholder="Filter suggestions" '
              'aria-label="Filter suggestions" autocomplete="off">'
@@ -430,6 +431,13 @@ def _project_section(project, feats, by_rel, amap, vault=None):
            '<button type="button" class="btn btn-secondary fp-prev">← Previous</button>'
            '<span class="fp-pos" aria-live="polite"></span>'
            '<button type="button" class="btn btn-secondary fp-next">Next →</button></div>')
+    bulk = ('<div class="fp-bulk" role="toolbar" aria-label="Bulk actions" hidden>'
+            '<b class="fp-bulkn">0 selected</b>'
+            '<button type="button" class="fp-bulk-dismiss" data-bulk="dismiss">Dismiss</button>'
+            f'<input class="fp-bulk-into" list="merge-targets-{ESC(project)}" placeholder="Merge into…" aria-label="Merge into">'
+            '<button type="button" class="fp-bulk-merge" data-bulk="merge">Merge into</button>'
+            '<button type="button" class="fp-bulk-confirm" data-bulk="confirm">Confirm</button></div>')
+
     def _one(f):
         if f["id"] != sel_id and f.get("status") != "candidate":
             return _stub(project, f)
@@ -447,7 +455,7 @@ def _project_section(project, feats, by_rel, amap, vault=None):
     return (f'<section class="fp" id="p-{ESC(project)}" data-project="{ESC(project)}"><h2>{ESC(project)}</h2>{head}{strip}{dl}'
             f'<div class="chips" aria-label="Filters">{chip_html}</div>'
             f'<h3 class="rq-h">Review queue <span class="count" data-c="pending">{c["pending"]}</span></h3>'
-            f'{tools}<div class="fp-cols"><div class="fp-listwrap">{nav}<div class="fp-list">{"".join(area_html)}</div></div>'
+            f'{tools}<div class="fp-cols"><div class="fp-listwrap">{nav}<div class="fp-list">{"".join(area_html)}</div>{bulk}</div>'
             f'<div class="details">{details}</div></div>'
             f'<details class="fp-all"><summary>All features by area</summary>{_tree(project, [f for f in live if f.get("status") == "confirmed"])}</details>')
 
@@ -535,6 +543,13 @@ CSS = """\
 .fp-area > summary { cursor: pointer; list-style: none; }
 .fp-tools { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; margin: .4rem 0; }
 .fp-filter { min-height: 2.2rem; flex: 1 1 14rem; max-width: 26rem; padding: 0 .7rem; }
+.fp-bulk { position: sticky; bottom: 1rem; display: flex; gap: .6rem; align-items: center; margin-top: .8rem;
+  padding: .6rem 1rem; background: #1b1b1f; color: #fff; border-radius: 8px; }
+.fp-bulk[hidden] { display: none; }
+.fp-bulk button { min-height: 2.2rem; background: transparent; color: inherit; border: 1px solid currentColor; border-radius: 4px; cursor: pointer; padding: 0 .8rem; }
+.fp-bulk input { min-height: 2.2rem; max-width: 12rem; }
+.fp-row .fp-check, .fp-areahead .fp-checkgroup { margin: 0 .5rem; }
+.fp-row { display: flex; align-items: center; } .fp-row a { flex: 1; }
 .fp-nav { display: flex; gap: .8rem; align-items: center; margin-bottom: .5rem; }
 .fp-nav[hidden] { display: none; }
 .fp-nav .fp-pos { font-variant-numeric: tabular-nums; color: var(--text-muted, #666); }
