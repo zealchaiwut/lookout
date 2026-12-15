@@ -7,6 +7,7 @@ when it serves the page, so a static file:// copy is read-only.
 """
 import difflib
 import html
+from project_urls import show_diagrams
 import json
 import re
 from pathlib import Path
@@ -260,7 +261,7 @@ def _detail(project, f, by_rel, atlas_map=None, confirmed_ids=None, hint=None, w
     base = f"projects/{project}"
     wiki = by_rel.get(f"{base}/atlas/{fid}.md")
     diagram = None
-    if wiki is not None:
+    if wiki is not None and show_diagrams():
         try:
             if "```mermaid" in wiki.path.read_text(encoding="utf-8", errors="replace"):
                 diagram = wiki

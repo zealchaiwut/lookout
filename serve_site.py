@@ -21,7 +21,7 @@ import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
-from project_urls import project_url
+from project_urls import project_url, show_diagrams
 
 REPO_ROOT = Path(__file__).parent
 DEFAULT_PORT = 8899
@@ -508,6 +508,12 @@ class Handler(SimpleHTTPRequestHandler):
             fs_path.relative_to(self.out_dir.resolve())
         except ValueError:
             self._send(403, b"forbidden")
+            return
+        _dm = re.fullmatch(r"([^/]+)/diagrams(/[^/]*)?", rel)
+        if _dm and _dm.group(1) in self.valid_targets and not show_diagrams():  # #252
+            self.send_response(302)
+            self.send_header("Location", project_url(_dm.group(1), "map", absolute=True))
+            self.end_headers()
             return
         if fs_path.is_dir():
             fs_path = fs_path / "index.html"

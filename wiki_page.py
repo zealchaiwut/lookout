@@ -11,6 +11,7 @@ in the page (steps are anchors to them) and every history entry is listed
 Confirm/dismiss buttons are rendered disabled; serve_site.py enables them.
 """
 import html
+from project_urls import show_diagrams
 import json
 import re
 from pathlib import Path
@@ -505,7 +506,7 @@ def render_page(vault: Path, note, render_md, github: str = "") -> str:
         '<div class="wiki-chips">' + "".join(f'<span class="chip">{ESC(c)}</span>' for c in chips) + "</div>"
         '<div class="wiki-links">'
         f'<a href="{prefix}{ESC(project)}/map/{ESC(slug)}.html">Map</a>'
-        f'<a href="{prefix}{ESC(project)}/diagrams/index.html">Diagram</a>'
+        + (f'<a href="{prefix}{ESC(project)}/diagrams/index.html">Diagram</a>' if show_diagrams() else "") +
         f'<a href="{prefix}{ESC(project)}/trace/{ESC(slug)}.html">Trace</a></div></div>'
         f'<div class="wiki-where"><div class="wiki-where-cap">Where it shows · {ESC(screen or "no screen")}</div>{slot}</div>'
         "</header>")

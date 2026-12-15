@@ -10,6 +10,27 @@ import posixpath
 TABS = ("features", "screens", "wiki", "diagrams", "map", "trace", "findings")
 
 
+_STATE: dict = {"show": None}
+
+
+def set_show_diagrams(value) -> None:
+    """Set by the site build from targets.yaml ui.show_diagrams (None = read the default file)."""
+    _STATE["show"] = None if value is None else bool(value)
+
+
+def show_diagrams() -> bool:
+    """targets.yaml ui.show_diagrams; default false (#252). Diagrams code stays, links are hidden."""
+    if _STATE["show"] is None:
+        try:
+            import yaml
+            from pathlib import Path
+            data = yaml.safe_load((Path(__file__).resolve().parent / "targets.yaml").read_text()) or {}
+            _STATE["show"] = bool((data.get("ui") or {}).get("show_diagrams", False))
+        except Exception:
+            _STATE["show"] = False
+    return _STATE["show"]
+
+
 def project_url(project: str, tab: str, item: str | None = None, *, frag: str = "",
                 rel_to: str | None = None, absolute: bool = False) -> str:
     """Site-relative path of a project tab page (or of one item on it).
