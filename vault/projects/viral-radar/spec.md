@@ -140,10 +140,10 @@ _(source: DESIGN.md)_
 
 **53** documented path(s).
 
-- Vault: [[projects/viral-radar/spec/api|spec/api.yaml]]
+- Vault: `spec/api.yaml`
 
 - Clone: absent — promote to flip Spec pack API ✓
 
-- Path table on [[projects/viral-radar/discovery#api-map|Discovery → API map]]
+- Path table on [Discovery → API map](discovery.md#api-map)
 
 

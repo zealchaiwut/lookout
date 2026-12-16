@@ -92,6 +92,13 @@ into `~/Library/LaunchAgents/` by hand. The PATH substitution is required:
 launchd's default PATH has no `gh`, so a run would collect zero GitHub issues
 and still report success. See [docs/pipeline.md](docs/pipeline.md#nightly-job).
 
+The job commits snapshots only when the checkout is on the target's
+`snapshot_branch`; run it in a dedicated clone. Pushing is opt-in with
+`LOOKOUT_NIGHTLY_PUSH=1` (default off; each run reports commits ahead of origin).
+
+Browser check of the Map and system diagram (needs `requirements-dev.txt`):
+`python3 scripts/browser_smoke.py`.
+
 If a run is interrupted while holding the lock:
 
 ```bash

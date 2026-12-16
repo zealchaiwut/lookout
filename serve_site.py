@@ -9,7 +9,10 @@ a Resync bar into HTML responses, and on POST runs `bin/lookout` then
 Usage:
     python3 serve_site.py [--port 8899] [--out site]
 
-Resync is localhost-only. It never writes to a target repo.
+Resync is localhost-only. In a target repo it writes only by running
+`git pull --ff-only` in the checkout, and only when the checkout is on the
+target's snapshot branch (default develop) with no uncommitted tracked changes.
+It never stashes, resets or switches branches. Everything else goes to vault/ and site/.
 """
 import argparse
 import html
@@ -92,6 +95,15 @@ def _status_json(targets_yaml: Path | None = None) -> dict:
             except Exception:
                 pass
     return st
+
+
+def _trace_project(fs_path: Path, valid_targets):
+    """Project from the page path <project>/trace/index.html; None if it cannot be determined."""
+    if fs_path.name == "index.html" and fs_path.parent.name == "trace":
+        proj = fs_path.parent.parent.name
+        if proj in valid_targets:
+            return proj
+    return None
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -442,8 +454,8 @@ class Handler(SimpleHTTPRequestHandler):
         try:
             import trace_view as tv
             vault = getattr(self, "vault_dir", None) or REPO_ROOT / "vault"
-            proj = fs_path.parent.parent.name
-            if proj not in self.valid_targets:
+            proj = _trace_project(fs_path, self.valid_targets)
+            if proj is None:
                 return None
             graphs = tv.map_view.load_graphs(vault, proj)
             results = tv.render_trace_results(graphs, q, tv.search_extras(vault, proj, graphs))
@@ -491,6 +503,9 @@ class Handler(SimpleHTTPRequestHandler):
             return
 
         if re.fullmatch(r"[^/]+/trace(/index\.html)?/?", rel) and "q" in parse_qs(parsed.query):
+            if _trace_project(fs_path, self.valid_targets) is None:
+                self._send(400, b"cannot determine the project for this trace page")
+                return
             page = self._trace_page(fs_path, parse_qs(parsed.query)["q"][0])
             if page is not None:
                 self._send(200, page)

@@ -211,13 +211,14 @@ def test_ac7_large_groups_show_a_count(built):
 
 def test_ac8_headings_render():
     out = site_mod.render_markdown("## Section\n")
-    assert "<h2>Section</h2>" in out
+    assert '<h2 id="section">Section</h2>' in out
 
 
 def test_ac8_headings_never_skip_a_level_under_the_page_title():
     """The page <h1> is the note title, so note headings start at <h2>."""
     out = site_mod.render_markdown("# Top\n\n## Sub\n\n### Deep\n")
-    assert "<h2>Top</h2>" in out and "<h2>Sub</h2>" in out and "<h3>Deep</h3>" in out
+    assert ('<h2 id="top">Top</h2>' in out and '<h2 id="sub">Sub</h2>' in out
+            and '<h3 id="deep">Deep</h3>' in out)
 
 
 def test_ac8_bullet_and_ordered_lists_render():

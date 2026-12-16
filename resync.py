@@ -163,10 +163,40 @@ def _stage(name):
     return fn
 
 
+def _git(repo, *args):
+    return subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, timeout=30)
+
+
+def _snapshot_branch(ctx) -> str:
+    """The target's snapshot branch: per-target override, else top-level, else develop."""
+    import derive
+    import yaml
+    ty = Path(ctx["targets_yaml"]) if ctx.get("targets_yaml") else derive.TARGETS_YAML
+    try:
+        data = yaml.safe_load(ty.read_text(encoding="utf-8")) or {}
+        t = (data.get("targets") or {}).get(ctx["project"]) or {}
+        return str(t.get("snapshot_branch") or data.get("snapshot_branch") or "develop")
+    except Exception:
+        return "develop"
+
+
+def _warn(ctx, msg):
+    import logging
+    logging.getLogger("lookout.resync").warning("%s: %s", ctx.get("project"), msg)
+    return SKIPPED, "warning: " + msg
+
+
 def _pull(ctx):
     _, repo = _repo(ctx)
     if repo is None or not (repo / ".git").exists():
         return SKIPPED, "no local checkout"
+    branch = _git(repo, "branch", "--show-current").stdout.strip()
+    want = _snapshot_branch(ctx)
+    if branch != want:
+        return _warn(ctx, f"skipped pull: checkout is on '{branch or 'detached HEAD'}', not '{want}'")
+    dirty = _git(repo, "status", "--porcelain", "--untracked-files=no")
+    if dirty.returncode != 0 or dirty.stdout.strip():
+        return _warn(ctx, "skipped pull: checkout has uncommitted changes")
     p = subprocess.run(["git", "pull", "--ff-only"], cwd=repo, capture_output=True, text=True, timeout=120)
     if p.returncode != 0:
         return FAILED, (p.stderr or p.stdout).strip()[:200]

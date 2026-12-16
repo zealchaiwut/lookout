@@ -293,3 +293,22 @@ up as `"status": "absent"` instead of vanishing.
 `<repo>/.env` — which the job sources — to enable enrichment. Descriptions
 already on a capability card survive a deterministic sweep either way. See
 [llm-usage.md](llm-usage.md).
+
+## Nightly job: clone, branch and pushing
+
+The nightly job (`bin/lookout` / `all_runner.run_all`) commits vault snapshots
+(`lookout(<target>): snapshot ...` and `lookout: sweep status`) **only when the
+checked-out branch equals `snapshot_branch`** from `targets.yaml` (default
+`develop`). Run it in a **dedicated clone** of the repo, checked out on that
+branch — never in a development checkout, where the job's commits would mix
+with your work.
+
+Pushing is opt-in via `LOOKOUT_NIGHTLY_PUSH` (default `0`):
+
+- `0` — nothing is pushed; the end of every run logs
+  `N commit(s) ahead of origin/<branch>` so divergence is visible.
+- `1` — snapshot commits are pushed to `origin/<snapshot_branch>` with a plain
+  fast-forward push (never `--force`). A rejected push is logged and the run
+  stops pushing; resolve it manually.
+
+The job does not install or modify any launchd job.

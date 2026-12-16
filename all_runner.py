@@ -13,6 +13,7 @@ Exported entry points:
   _commit_sweep_status(repo_root, snapshot_branch)  — patchable in tests
 """
 import json
+import os
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -286,6 +287,54 @@ def _commit_sweep_status(repo_root, snapshot_branch=None):
     )
 
 
+def _ahead_count(repo_root, snapshot_branch):
+    """Commits on HEAD not on origin/<snapshot_branch>, or None if unknown."""
+    r = subprocess.run(
+        ["git", "rev-list", "--count", f"origin/{snapshot_branch}..HEAD"],
+        cwd=repo_root, capture_output=True, text=True,
+    )
+    if r.returncode != 0:
+        return None
+    try:
+        return int(r.stdout.strip())
+    except ValueError:
+        return None
+
+
+def _nightly_push_or_report(repo_root, snapshot_branch=None):
+    """Opt-in push (LOOKOUT_NIGHTLY_PUSH=1) or report the ahead-of-origin count.
+
+    The push is a plain `git push` (fast-forward only, never --force). A
+    rejected push is logged and left alone. Returns 'pushed', 'rejected',
+    'reported' or 'skipped'.
+    """
+    branch = snapshot_branch or "develop"
+    current = _get_current_branch(repo_root)
+    if current != branch:
+        print(f"lookout: nightly push/ahead check skipped — on '{current}', "
+              f"expected '{branch}'.")
+        return "skipped"
+    if os.environ.get("LOOKOUT_NIGHTLY_PUSH", "0") == "1":
+        r = subprocess.run(
+            ["git", "push", "origin", f"HEAD:refs/heads/{branch}"],
+            cwd=repo_root, capture_output=True, text=True,
+        )
+        if r.returncode == 0:
+            print(f"lookout: pushed snapshot commits to origin/{branch}.")
+            return "pushed"
+        detail = (r.stderr or r.stdout).strip().splitlines()
+        print(f"lookout: push to origin/{branch} REJECTED (not forced; "
+              f"resolve manually): {detail[-1] if detail else 'unknown error'}")
+        return "rejected"
+    ahead = _ahead_count(repo_root, branch)
+    if ahead is None:
+        print(f"lookout: could not determine commits ahead of origin/{branch}.")
+    else:
+        print(f"lookout: {ahead} commit(s) ahead of origin/{branch} "
+              f"(not pushed; set LOOKOUT_NIGHTLY_PUSH=1 to push).")
+    return "reported"
+
+
 def run_one(target, targets_yaml, lint_script, repo_root, snapshot_branch=None,
             llm_budget=0, stage_log=None):
     """Run the full pipeline for one target.
@@ -412,6 +461,7 @@ def run_all(targets_yaml=None, lint_script=None, lock_path=None, repo_root=None,
     _write_sweep_status(vault_dir, status)
     _commit_sweep_status(_repo_root, snapshot_branch=snapshot_branch)
     _print_sweep_summary(results, status)
+    _nightly_push_or_report(_repo_root, snapshot_branch=snapshot_branch)
 
     any_failed = any(not r[1] for r in results) or any(
         r.get("status") == "error"
