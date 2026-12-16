@@ -89,6 +89,10 @@
   font-weight: 600; cursor: pointer; text-decoration: none;
 }
 .btn-primary { background: var(--ink); color: var(--on-ink); }
+.field {
+  min-height: 36px; padding: 0 10px; border: 1px solid var(--rule-solid); border-radius: 8px;
+  background: var(--paper-2); color: var(--ink); font-family: var(--font-node); font-size: 14px;
+}
 .btn-secondary { background: var(--paper-2); color: var(--ink); border-color: var(--rule-solid); }
 .badge {
   display: inline-block; padding: 2px 10px; border-radius: 999px; font-family: var(--font-label);
@@ -160,6 +164,16 @@
 .trace-meta { display: flex; flex-wrap: wrap; gap: 16px; font-size: 13px; color: var(--muted); margin: 0 0 8px; }
 .trace-diagram { margin: 0; overflow-x: auto; }
 .trace-layout .tp { flex: 1 1 300px; max-width: 420px; margin: 0; }
+.trace-tree { flex: 0 1 260px; font-size: 14px; }
+.trace-tree h2 { font: 600 15px var(--font-label); margin: 0 0 8px; }
+.trace-tree ul { list-style: none; margin: 0; padding-left: 14px; }
+.trace-tree > ul { padding-left: 0; }
+.tt-row { display: inline-flex; gap: 6px; align-items: baseline; background: none; border: 0; padding: 3px 6px; border-radius: 6px; font: inherit; color: var(--ink); cursor: pointer; text-align: left; }
+.tt-row.sel { background: var(--paper-2); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.tt-chip { font: 500 11px var(--mono); border: 1px solid var(--rule-solid); border-radius: 4px; padding: 0 4px; }
+.tt-writes { color: var(--muted); font-size: 12px; }
+.trace-tree summary { cursor: pointer; }
+.trace-copy { margin: 12px 0; }
 .trace-text > summary { cursor: pointer; font-size: 14px; margin: 12px 0; }
 .trace-diagram .node-link { cursor: pointer; }
 .trace-diagram .node.sel rect { stroke: var(--accent); stroke-width: 2.5; }
@@ -209,3 +223,19 @@
 .mp-box:hover, .mp-box:focus { overflow: visible; z-index: 5; }
 .mp-box:hover .mp-shot, .mp-box:focus .mp-shot { display: block; position: absolute; top: 100%; left: 0; width: 240px; border: 1px solid var(--rule-solid); border-radius: 8px; background: var(--paper); box-shadow: 0 4px 14px rgba(0,0,0,.18); }
 .tp-shot { width: 100%; border: 1px solid var(--rule-solid); border-radius: 8px; }
+
+/* Pan and zoom viewer (#253). No JS: the figure stays a scrollable panel. */
+.mp-diagram, .trace-diagram { max-height: 70vh; overflow: auto; max-width: 100%; }
+.pz { padding: 0; overflow: hidden; height: 70vh; max-height: none; width: 100%; position: relative; }
+.pz-view { position: absolute; inset: 0; overflow: hidden; cursor: grab; touch-action: none; outline-offset: -2px; }
+.pz-view.pz-space, .pz-view.pz-drag { cursor: grabbing; }
+.pz-stage { position: absolute; left: 0; top: 0; width: max-content; transform-origin: 0 0; user-select: none; }
+.pz-bar { position: absolute; top: 8px; right: 8px; display: flex; align-items: center; gap: 4px; padding: 4px; background: var(--paper-2); border: 1px solid var(--rule-solid); border-radius: 8px; cursor: default; }
+.pz-btn { min-width: 32px; min-height: 32px; border: 1px solid var(--rule-solid); border-radius: 6px; background: var(--paper); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+.pz-pct { min-width: 44px; text-align: center; font-size: 13px; color: var(--muted); }
+.pz-mini { position: absolute; right: 8px; bottom: 8px; width: 140px; height: 90px; background: var(--paper-2); border: 1px solid var(--rule-solid); border-radius: 6px; cursor: pointer; }
+.pz-mini[hidden] { display: none; }
+.pz-mini-box { position: absolute; border: 2px solid var(--accent); background: rgba(127,127,127,.15); pointer-events: none; box-sizing: border-box; }
+
+.mp-collapse { margin: 0 0 8px; font: inherit; font-size: 12px; cursor: pointer; }
+.mp-box[data-group] { border-style: dashed; }

@@ -24,7 +24,7 @@ import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
-from project_urls import project_url
+from project_urls import project_url, show_diagrams
 
 REPO_ROOT = Path(__file__).parent
 DEFAULT_PORT = 8899
@@ -128,7 +128,7 @@ class Handler(SimpleHTTPRequestHandler):
         import catalog_review  # noqa: PLC0415
 
         parts = path.split("/")
-        if len(parts) != 4 or parts[3] not in catalog_review.ACTIONS:
+        if len(parts) != 4 or (parts[3] not in catalog_review.ACTIONS and parts[3] != "batch"):
             self._send(404, b"not found")
             return
         target, action = parts[2], parts[3]
@@ -139,7 +139,10 @@ class Handler(SimpleHTTPRequestHandler):
             n = int(self.headers.get("Content-Length") or 0)
         except ValueError:
             n = 0
-        form = parse_qs(self.rfile.read(min(n, 65536)).decode("utf-8", "replace"))
+        form = parse_qs(self.rfile.read(min(n, 1048576)).decode("utf-8", "replace"))
+        if action == "batch":
+            self._review_batch(target, form)
+            return
         one = lambda k: (form.get(k) or [""])[0]  # noqa: E731
         arg = (one("into") if action == "merge" else one("label") if action == "rename"
                else form.get("chunk", [""])[0] if action == "undo" else "")
@@ -166,6 +169,35 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_response(303)
         self.send_header("Location", project_url(target, "features", absolute=True))
         self.end_headers()
+
+    def _review_batch(self, target: str, form: dict) -> None:
+        """POST /features/<target>/batch  action=confirm|dismiss|merge|undo, id=... (repeated)."""
+        import catalog_review  # noqa: PLC0415
+        import json  # noqa: PLC0415
+        import features_page  # noqa: PLC0415
+
+        one = lambda k: (form.get(k) or [""])[0]  # noqa: E731
+        action, ids = one("action"), form.get("id", [])
+        try:
+            if action == "undo":
+                catalog_review.restore_batch(self.vault_dir, target, one("chunk"))
+                before = None
+            else:
+                before = catalog_review.review_batch(self.vault_dir, target, ids, action, one("into"))
+        except catalog_review.ReviewError as exc:
+            self._send(exc.code, str(exc).encode("utf-8"), "text/plain; charset=utf-8")
+            return
+        except Exception as exc:
+            self._send(500, f"review failed: {exc}".encode("utf-8"), "text/plain; charset=utf-8")
+            return
+        self._regen_features()
+        allf = features_page.load(self.vault_dir, target)
+        by = {f["id"]: f for f in allf}
+        items = [{"id": i, "status": by.get(i, {}).get("status", "candidate"),
+                  "label": by.get(i, {}).get("label") or i} for i in dict.fromkeys(ids) if i]
+        body = {"ok": True, "action": action, "items": items, "undo": before,
+                "counts": features_page.page_counts(allf, self.vault_dir, target)}
+        self._send(200, json.dumps(body).encode("utf-8"), "application/json")
 
     def _decision(self, path: str) -> None:
         """POST /decisions/<target>/<confirm|dismiss> id=<candidate id> (localhost only)."""
@@ -488,6 +520,12 @@ class Handler(SimpleHTTPRequestHandler):
             fs_path.relative_to(self.out_dir.resolve())
         except ValueError:
             self._send(403, b"forbidden")
+            return
+        _dm = re.fullmatch(r"([^/]+)/diagrams(/[^/]*)?", rel)
+        if _dm and _dm.group(1) in self.valid_targets and not show_diagrams():  # #252
+            self.send_response(302)
+            self.send_header("Location", project_url(_dm.group(1), "map", absolute=True))
+            self.end_headers()
             return
         if fs_path.is_dir():
             fs_path = fs_path / "index.html"
