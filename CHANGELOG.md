@@ -14,6 +14,14 @@ sprint finishes. Dated per-sprint files live under [docs/changelog/](docs/change
   beside the diagram (#255). Changelog:
   [docs/changelog/sprint-39.md](docs/changelog/sprint-39.md).
 
+- Resync guard, nightly push, green suite, browser smoke (sprint-38): resync
+  pulls only on a clean snapshot branch (#242); opt-in `LOOKOUT_NIGHTLY_PUSH`
+  and an ahead-of-origin report (#243); suite green with documented skips
+  (#244); render caches cleared per site build, literal contradiction verify and
+  path-derived Trace project (#245); `scripts/browser_smoke.py` Playwright check
+  of the Map and system diagram (#246). Changelog:
+  [docs/changelog/sprint-38.md](docs/changelog/sprint-38.md).
+
 - Map and diagram cards (sprint-36): `map_layout.py` layers the feature Map by
   call depth with one lane per edge and full labels, checked by
   `geometry_lint.py` (#213); Diagrams card thumbnails are scaled real diagrams

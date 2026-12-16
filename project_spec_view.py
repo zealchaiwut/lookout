@@ -460,7 +460,7 @@ def _api_pane(target: str, vault_spec: Path, local: Path | None) -> list[str]:
         lines.append(f"**{path_count}** documented path(s).\n")
     if "vault" in present:
         lines.append(
-            f"- Vault: [[projects/{target}/spec/api|spec/api.yaml]]\n"
+            "- Vault: `spec/api.yaml`\n"
         )
     if "clone" in present:
         lines.append(f"- Clone: `api.yaml` present\n")
@@ -469,7 +469,7 @@ def _api_pane(target: str, vault_spec: Path, local: Path | None) -> list[str]:
             "- Clone: absent — promote to flip Spec pack API ✓\n"
         )
     lines.append(
-        f"- Path table on [[projects/{target}/discovery#api-map|Discovery → API map]]\n"
+        "- Path table on [Discovery → API map](discovery.md#api-map)\n"
     )
     lines.append("")
     return lines

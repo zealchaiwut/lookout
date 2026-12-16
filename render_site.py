@@ -2115,6 +2115,8 @@ def write_diagrams(vault_dir, out_dir, config, sections, proj, targets_yaml=None
 
 def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = None) -> int:
     """Render the vault to `out_dir`. Returns the number of HTML files written."""
+    _HREF_CACHE.clear()
+    _INDEX_SCREENS_CACHE.clear()
     notes = collect_notes(vault_dir)
     link_index = build_link_index(notes, vault_dir)
     tree = build_tree(notes)

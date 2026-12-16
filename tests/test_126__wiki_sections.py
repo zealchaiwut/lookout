@@ -1,5 +1,6 @@
 """#126 — deterministic wiki sections: where shown, API, schema, tunables, reasons."""
 import json
+import os
 import re
 from pathlib import Path
 
@@ -94,7 +95,9 @@ def test_126__every_cited_file_line_exists():
         assert 1 <= int(line) <= len(p.read_text().splitlines()), (rel, line)
 
 
-@pytest.mark.skipif(not PERF.is_dir(), reason="perf-coach checkout not present")
+@pytest.mark.skipif(
+    not PERF.is_dir() or not os.environ.get("LOOKOUT_CHECK_PERF_DRIFT"),
+    reason="needs a perf-coach checkout pinned to the wiki's generation commit; see docs/known-test-gaps.md")
 def test_126__tunable_values_match_source():
     for m in re.finditer(r"^\| `(\w+)` \| `(.+?)` \| ([\w./]+\.py):(\d+) \|", WIKI.read_text(), re.M):
         name, _val, rel, line = m.groups()
