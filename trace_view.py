@@ -339,7 +339,7 @@ def _feature_section(project, slug, g, vault, findings, hist, heading="h2") -> s
            f'<{heading}>{escape(g.get("title") or slug)}</{heading}>']
     try:
         svg = render_trace_svg(g, "", ctx)
-        out.append('<div class="trace-layout">' + _tree_html(build_trace_graph(g, ""), g) +
+        out.append('<div class="trace-layout">' + _tree_html(build_trace_graph(g, ""), g, set(re.findall(r'<g class="shape[^"]*"[^>]*data-id="([^"]*)"', svg))) +
                    '<section class="trace-diagram-panel" aria-label="Trace diagram">'
                    f'<p class="trace-meta"><span>{len(g["nodes"])} nodes</span>'
                    '<span class="trace-hint">Scroll sideways for the whole diagram; click a box to open it.</span>'
@@ -368,9 +368,9 @@ def _copy_text(g: dict, slug: str, nodes: dict) -> str:
 CHIPS = {"route": "API", "service": "SVC", "function": "FN"}
 
 
-def _tree_html(tg: dict, g: dict) -> str:
+def _tree_html(tg: dict, g: dict, drawn=None) -> str:
     """Collapsible call tree: entry points -> services -> functions, with writes counts."""
-    nodes = {n["id"]: n for n in tg["nodes"]}
+    nodes = {n["id"]: n for n in tg["nodes"] if drawn is None or n["id"] in drawn}   # only boxes that are drawn (#268)
     kids, writes = {}, {}
     for e in tg["edges"]:
         if e["label"] == "writes":
