@@ -339,12 +339,13 @@ def _feature_section(project, slug, g, vault, findings, hist, heading="h2") -> s
            f'<{heading}>{escape(g.get("title") or slug)}</{heading}>']
     try:
         svg = render_trace_svg(g, "", ctx)
-        out.append('<div class="trace-layout">' + _tree_html(build_trace_graph(g, ""), g) +
+        out.append('<div class="trace-layout">' + _tree_html(build_trace_graph(g, ""), g, set(re.findall(r'<g class="shape[^"]*"[^>]*data-id="([^"]*)"', svg))) +
                    '<section class="trace-diagram-panel" aria-label="Trace diagram">'
                    f'<p class="trace-meta"><span>{len(g["nodes"])} nodes</span>'
                    '<span class="trace-hint">Scroll sideways for the whole diagram; click a box to open it.</span>'
                    '</p>'
-                   f'<figure class="trace-diagram" data-diagram="trace-{escape(slug)}" tabindex="0">{svg}</figure>'
+                   f'<div class="dg" data-dg>{render_trace_svg(g, "", ctx, outline=True)}'
+                   f'<figure class="trace-diagram" data-diagram="trace-{escape(slug)}" tabindex="0">{svg}</figure></div>'
                    '</section>' + render_trace_panel(g, "", ctx, extra) + '</div>')
     except Exception as exc:  # the text list below still renders
         print(f"trace_view: diagram skipped for {slug}: {exc}", file=sys.stderr)
@@ -367,9 +368,9 @@ def _copy_text(g: dict, slug: str, nodes: dict) -> str:
 CHIPS = {"route": "API", "service": "SVC", "function": "FN"}
 
 
-def _tree_html(tg: dict, g: dict) -> str:
+def _tree_html(tg: dict, g: dict, drawn=None) -> str:
     """Collapsible call tree: entry points -> services -> functions, with writes counts."""
-    nodes = {n["id"]: n for n in tg["nodes"]}
+    nodes = {n["id"]: n for n in tg["nodes"] if drawn is None or n["id"] in drawn}   # only boxes that are drawn (#268)
     kids, writes = {}, {}
     for e in tg["edges"]:
         if e["label"] == "writes":
@@ -615,16 +616,22 @@ def _panel_html(tg: dict, g: dict, ctx: dict, extra: dict) -> str:
     return f'<aside class="tp" aria-label="Selected box">{"".join(out)}</aside>'
 
 
-def render_trace_svg(g: dict, symptom: str = "", ctx: dict = None) -> str:
-    import diagram_render as dr
-    tg = build_trace_graph(g, symptom)
-    if ctx:
-        for n in tg["nodes"]:
-            n["links"] = _link(ctx, g, n)
-            n["href"] = n["links"]["href"]
-            n["panel"] = n["id"]
-    used = {n["runtime"] for n in tg["nodes"]}
-    return dr.render_svg(tg, {k: v for k, v in STAGES if k in used}, tg["title"])
+def render_trace_svg(g: dict, symptom: str = "", ctx: dict = None, outline: bool = False) -> str:
+    """The option 6 diagram (#266): file boxes with their functions in tinted layer bands."""
+    import diagram_model
+    import diagram_render
+    ctx = ctx or {}
+    labels = {}
+    if ctx.get("project"):
+        try:
+            labels = map_view._runtime_labels(ctx["project"], None)[0]
+        except Exception:
+            labels = {}
+    model = diagram_model.build_diagram_model(g, labels)
+    if outline:
+        return diagram_render.render_outline_html(model)
+    title = f"{g.get('title') or g.get('slug') or 'Trace'} — trace"
+    return map_view.page_svg(diagram_render.render_layers_svg(model, title))
 
 
 def render_trace_panel(g: dict, symptom: str = "", ctx: dict = None, extra: dict = None) -> str:

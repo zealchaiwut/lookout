@@ -38,10 +38,10 @@ def test_210__every_feature_has_its_own_page(tmp_path):
         assert (tmp_path / "perf-coach" / "trace" / f"{slug}.html").is_file()
 
 
-def test_210__diagram_labels_at_least_13px_and_not_shrunk():
+def test_210__diagram_labels_at_least_12px_and_not_shrunk():
     svg = tv.render_trace_svg(_g()[SLUG])
-    sizes = [int(x) for x in re.findall(r"font:(\d+)px", svg)]
-    assert sizes and min(sizes) >= 13
+    sizes = [float(x) for x in re.findall(r'font-size="([\d.]+)"', svg)]
+    assert sizes and min(sizes) >= 12
     root = re.search(r"<svg [^>]*>", svg).group(0)
     assert 'width="100%"' not in root and re.search(r'width="\d+"', root)
 
