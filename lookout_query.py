@@ -119,6 +119,7 @@ def _load(project, vault=None) -> dict:
                 "status": CONFIRMED if f.get("status") == "confirmed" else SUGGESTED,
                 "summary": g.get("summary") or "",
                 "entry": list(f.get("entry_points") or []),
+                "screens": list(f.get("screens") or []),
                 "symbols": [n["symbol"] for n in nodes if n.get("symbol")],
                 "wiki": _wiki_oneliner(pdir / "wiki" / f"{fid}.md"),
                 "evidence": list(f.get("evidence") or []),
@@ -330,3 +331,256 @@ def feature_context(project, feature_id, budget=3000, vault=None) -> dict:
             "tokens": estimate_tokens(md), "cut": cut,
             "sections": {k: b for k, _, b in secs}, "markdown": md,
             **({"note": NOT_CONFIRMED} if suggested else {})}
+
+
+# ---- impact: reverse index ------------------------------------------------------------
+
+_KINDS = ("files", "symbols", "routes", "tables")
+_ROUTE_RE = re.compile(r"^(?:(GET|POST|PUT|PATCH|DELETE|ANY|HEAD|OPTIONS)\s+)?(/\S*)$", re.I)
+
+
+def _norm_route(text: str) -> str:
+    m = _ROUTE_RE.match((text or "").strip())
+    if not m:
+        return ""
+    path = re.sub(r"(\{[^}/]*\}|:[A-Za-z_]\w*)", "{}", m.group(2)).rstrip("/") or "/"
+    return f"{(m.group(1) or '').upper()} {path}".strip()
+
+
+def _route_keys(text: str) -> list:
+    """Index keys for a route: the method-qualified form and the bare path."""
+    n = _norm_route(text)
+    if not n:
+        return []
+    return [n, n.split(" ", 1)[1]] if " " in n else [n]
+
+
+def _feature_files(pdir: Path, feat: dict) -> set:
+    files = {n["file"] for n in feat["nodes"] if n.get("file")}
+    try:
+        files |= set(json.loads((pdir / "features" / f'{feat["id"]}.files.json')
+                                .read_text(encoding="utf-8")))
+    except (OSError, ValueError, TypeError):
+        pass
+    for e in feat["entry"]:
+        if "::" in e:
+            files.add(e.split("::", 1)[0])
+    return files
+
+
+def _code_index(project, vault):
+    try:
+        return feature_catalog.latest_code_index(Path(vault or vault_root()), project) or {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _screen_links(index: dict, feats: list) -> dict:
+    """feature id -> screens, joining index screens to features by handler or api route."""
+    out = {f["id"]: set(f["screens"]) for f in feats}
+    for sc in index.get("screens") or []:
+        handlers, routes = set(sc.get("handlers") or []), {_norm_route(p) for p in sc.get("api_routes") or []}
+        for f in feats:
+            fh = {f'{n.get("file")}::{n.get("symbol")}' for n in f["nodes"] if n.get("symbol")}
+            fh |= {e for e in f["entry"] if "::" in e}
+            fr = {k for e in f["entry"] + [n.get("title") or "" for n in f["nodes"]] for k in _route_keys(e)}
+            if handlers & fh or any(r and r in {k.split(" ", 1)[-1] for k in fr} for r in routes):
+                out[f["id"]].add(sc["screen"])
+    return out
+
+
+def build_impact(project, vault=None) -> dict:
+    """Build the reverse index: file / symbol / route / table -> the features, screens,
+    wiki pages and findings that use it. Pure; `write_impact` stores it."""
+    state = _load(project, vault)
+    feats = state["features"]
+    pdir = _project_dir(project, vault)
+    index = _code_index(project, vault)
+    screens = _screen_links(index, feats)
+    try:
+        import findings
+        fnds = [f for f in findings.load(vault_root() if vault is None else vault, project)
+                if f.get("status") != "dismissed"]
+    except Exception:
+        fnds = []
+    wiki_text = {p.stem: p.read_text(encoding="utf-8", errors="replace")
+                 for p in sorted((pdir / "wiki").glob("*.md"))} if (pdir / "wiki").is_dir() else {}
+    idx = {k: {} for k in _KINDS}
+
+    def slot(kind, key):
+        return idx[kind].setdefault(key, {"features": {}, "screens": [], "wiki": [], "findings": []})
+
+    def link(kind, key, feat, cite=None, access=None):
+        if not key:
+            return
+        e = slot(kind, key)["features"].setdefault(
+            feat["id"], {"id": feat["id"], "label": feat["label"], "status": feat["status"],
+                         "cites": [], "access": []})
+        if cite and cite not in e["cites"]:
+            e["cites"].append(cite)
+        if access and access not in e["access"]:
+            e["access"].append(access)
+
+    for f in feats:
+        for path in sorted(_feature_files(pdir, f)):
+            link("files", path, f)
+        for n in f["nodes"]:
+            cite = _loc(n)
+            if n.get("file"):
+                link("files", n["file"], f, cite)
+            if n.get("symbol"):
+                link("symbols", n["symbol"], f, cite)
+            for k in _route_keys(n.get("title") or ""):
+                link("routes", k, f, cite)
+            for t in n.get("reads") or []:
+                link("tables", t, f, cite, "reads")
+            for t in n.get("writes") or []:
+                link("tables", t, f, cite, "writes")
+        for e in f["entry"]:
+            for k in _route_keys(e):
+                link("routes", k, f)
+            if "::" in e:
+                link("symbols", e.split("::", 1)[1], f)
+    for kind in ("files", "symbols", "routes", "tables"):
+        for key, ent in idx[kind].items():
+            ids = set(ent["features"])
+            ent["screens"] = sorted({s for i in ids for s in screens.get(i, ())})
+            ent["wiki"] = sorted(i for i in ids if i in wiki_text)
+            if kind == "files":
+                ent["wiki"] = sorted(set(ent["wiki"]) | {w for w, t in wiki_text.items() if key in t})
+            ent["findings"] = sorted({f["id"] for f in fnds if f.get("feature") in ids and (
+                key in f"{f.get('title','')} {f.get('detail','')}"
+                or any(l.get("file") == key for l in f.get("links") or []))})
+            ent["features"] = sorted(ent["features"].values(), key=lambda x: x["id"])
+    # screens themselves are files too
+    for sc in index.get("screens") or []:
+        ent = slot("files", sc["screen"])
+        ent["screens"] = sorted(set(ent["screens"]) | {sc["screen"]})
+    commits = sorted({f["commit"] for f in feats if f["commit"]})
+    return {"schema_version": 1, "project": project, "commits": commits,
+            "findings": {f["id"]: {"title": f.get("title"), "feature": f.get("feature")} for f in fnds},
+            "index": idx}
+
+
+def write_impact(project, vault=None) -> Path:
+    """Resync step: store the reverse index as vault/projects/<p>/impact.json."""
+    data = build_impact(project, vault)
+    path = _project_dir(project, vault) / "impact.json"
+    path.write_text(json.dumps(data, indent=2, sort_keys=True), encoding="utf-8")
+    return path
+
+
+def _load_impact(project, vault) -> dict:
+    path = _project_dir(project, vault) / "impact.json"
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return build_impact(project, vault)
+
+
+def _resolve(idx: dict, target: str):
+    t = target.strip()
+    if "::" in t:  # path::symbol
+        path, sym = t.split("::", 1)
+        if sym in idx["symbols"]:
+            return "symbols", sym
+        t = path
+    t = re.sub(r":\d+(-\d+)?$", "", t)  # path:line
+    for k in _route_keys(t):
+        if k in idx["routes"]:
+            return "routes", k
+    if t in idx["files"]:
+        return "files", t
+    if t in idx["symbols"]:
+        return "symbols", t
+    low = t.lower()
+    for kind in ("tables", "symbols", "files"):
+        for key in idx[kind]:
+            if key.lower() == low:
+                return kind, key
+    suffix = [k for k in idx["files"] if k.endswith("/" + t)]
+    if len(suffix) == 1:
+        return "files", suffix[0]
+    return None, t
+
+
+def _nearest(project, target, kind_key, idx, feats, vault, limit=3):
+    """Suggestions for uncovered code: features in the same directory, then text matches."""
+    out, seen = [], set()
+
+    def add(f, why):
+        if f["id"] not in seen and len(out) < limit:
+            seen.add(f["id"])
+            m = {"id": f["id"], "label": f["label"], "status": f["status"], "why": why}
+            if f["status"] == SUGGESTED:
+                m["note"] = NOT_CONFIRMED
+            out.append(m)
+
+    pdir = os.path.dirname(kind_key.split("::")[0]) if "/" in kind_key else ""
+    if pdir:
+        for f in feats:
+            if any(os.path.dirname(p) == pdir for p in _feature_files(_project_dir(project, vault), f)):
+                add(f, f"same directory {pdir}/")
+    for m in find_feature(project, re.sub(r"[/._:]", " ", target), limit=limit, vault=vault)["matches"]:
+        add(next(f for f in feats if f["id"] == m["id"]), "text match")
+    return out
+
+
+def _render_impact(r: dict) -> str:
+    lines = [f'# Impact of `{r["target"]}`' + (f' ({r["kind"]})' if r.get("kind") else "")]
+    if not r["covered"]:
+        lines.append(f'**{NOT_COVERED}.**')
+    for f in r["features"]:
+        tag = "" if f["status"] == CONFIRMED else f" — {NOT_CONFIRMED}"
+        acc = f' [{", ".join(f["access"])}]' if f.get("access") else ""
+        cites = f' at {", ".join(f["cites"][:3])}' if f.get("cites") else ""
+        lines.append(f'- {f["label"]} ({f["id"]}){acc}{cites}{tag}')
+    if r["screens"]:
+        lines += ["", "Screens: " + ", ".join(r["screens"])]
+    if r["wiki"]:
+        lines.append("Wiki: " + ", ".join(r["wiki"]))
+    if r["findings"]:
+        lines.append("Findings: " + "; ".join(f'{f["id"]} {_one(f.get("title"), 70)}' for f in r["findings"]))
+    if r["nearest"]:
+        lines += ["", "Nearest (suggestions, not features):"]
+        lines += [f'- {n["label"]} ({n["id"]}) — {n["why"]}'
+                  + (f" — {NOT_CONFIRMED}" if n.get("note") else "") for n in r["nearest"]]
+    lines += ["", f'_Built from commit(s) {", ".join(f"`{c}`" for c in r["commits"]) or "unknown"}._']
+    return "\n".join(lines) + "\n"
+
+
+NOT_COVERED = "not covered by a confirmed feature"
+
+
+def impact(project, target, budget=2000, vault=None) -> dict:
+    """What uses `target` (a path, symbol, route or table)?
+
+    Returns {project, target, kind, covered, features, screens, wiki, findings, nearest,
+    commits, tokens, markdown}. `covered` is True only when a confirmed feature uses the
+    target; otherwise the markdown says "not covered by a confirmed feature" and `nearest`
+    lists suggestions (suggested features carry "note": "not confirmed")."""
+    data = _load_impact(project, vault)
+    idx = data["index"]
+    kind, key = _resolve(idx, target)
+    ent = idx[kind][key] if kind else {"features": [], "screens": [], "wiki": [], "findings": []}
+    feats = ent["features"]
+    covered = any(f["status"] == CONFIRMED for f in feats)
+    allf = _load(project, vault)["features"]
+    feats = [dict(f, **({"note": NOT_CONFIRMED} if f["status"] == SUGGESTED else {})) for f in feats]
+    nearest = [] if covered else _nearest(project, target, key, idx, allf, vault)
+    nearest = [n for n in nearest if n["id"] not in {f["id"] for f in feats}]
+    r = {"project": project, "target": target, "kind": kind[:-1] if kind else None,
+         "covered": covered, "features": feats, "screens": ent["screens"], "wiki": ent["wiki"],
+         "findings": [dict(id=i, **(data.get("findings", {}).get(i) or {})) for i in ent["findings"]],
+         "nearest": nearest, "commits": data.get("commits") or []}
+    budget = max(1, int(budget))
+    md = _render_impact(r)
+    while estimate_tokens(md) > budget and (r["nearest"] or len(r["features"]) > 1 or r["findings"] or r["screens"]):
+        for k in ("nearest", "findings", "screens", "features"):
+            if r[k] and (k != "features" or len(r[k]) > 1):
+                r[k] = r[k][:-1]
+                break
+        md = _render_impact(r)
+        r["truncated"] = True
+    r.update(tokens=estimate_tokens(md), markdown=md)
+    return r

@@ -212,6 +212,12 @@ def _features(ctx):
                                      "targets_yaml": ty, "budget": 20})
         note += ", LLM naming"
     s2, n2 = _stage("map")(ctx)
+    try:
+        import lookout_query
+        lookout_query.write_impact(ctx["project"], ctx["vault"])
+        n2 += "; impact index"
+    except Exception as exc:  # the index is derived; never fail the resync over it
+        n2 += f"; impact index failed ({type(exc).__name__})"
     return state, f"{note}; {n2}"
 
 
