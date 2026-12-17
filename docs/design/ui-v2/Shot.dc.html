@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Captured screenshot</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<figure style="margin: 0; width: 100%; height: {{height}}; box-sizing: border-box; border: 1px solid #c9cdd6; border-radius: 10px; overflow: hidden; background: #ffffff; display: flex; flex-direction: column; font-family: Geist, system-ui, sans-serif; color: #2d3142; position: relative">
+  <div style="height: 26px; flex: none; display: flex; align-items: center; gap: 6px; padding: 0 10px; background: #eceef2; border-bottom: 1px solid #d9dce3">
+    <span style="width: 8px; height: 8px; border-radius: 4px; background: #c9cdd6"></span>
+    <span style="width: 8px; height: 8px; border-radius: 4px; background: #c9cdd6"></span>
+    <span style="width: 8px; height: 8px; border-radius: 4px; background: #c9cdd6"></span>
+    <span style="margin-left: 8px; flex: 1; min-width: 0; height: 16px; border-radius: 4px; background: #ffffff; font: 10px/16px 'Geist Mono', monospace; color: #4f5d75; padding: 0 8px; overflow: hidden; white-space: nowrap">{{url}}</span>
+  </div>
+  <div aria-hidden="true" style="flex: 1; min-height: 0; display: flex; background: #fafbfc">
+    <div style="width: 18%; flex: none; background: #1f2433; display: flex; flex-direction: column; gap: 6px; padding: 10px 8px">
+      <span style="height: 6px; width: 70%; border-radius: 3px; background: #e86f3f"></span>
+      <span style="height: 5px; width: 80%; border-radius: 3px; background: #4a5168"></span>
+      <span style="height: 5px; width: 60%; border-radius: 3px; background: #4a5168"></span>
+      <span style="height: 5px; width: 75%; border-radius: 3px; background: #8b93a8"></span>
+      <span style="height: 5px; width: 55%; border-radius: 3px; background: #4a5168"></span>
+    </div>
+    <div style="flex: 1; min-width: 0; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px">
+      <span style="height: 8px; width: 40%; border-radius: 3px; background: #2d3142"></span>
+      <div style="display: flex; gap: 6px">
+        <span style="height: 14px; width: 18%; border-radius: 7px; background: #2d3142"></span>
+        <span style="height: 14px; width: 18%; border-radius: 7px; background: #dfe2e8"></span>
+        <span style="height: 14px; width: 18%; border-radius: 7px; background: #dfe2e8"></span>
+      </div>
+      <sc-if value="{{isChart}}" hint-placeholder-val="{{ true }}">
+        <svg viewBox="0 0 200 70" preserveAspectRatio="none" style="width: 100%; flex: 1; min-height: 0; background: #ffffff; border: 1px solid #eceef2; border-radius: 6px"><polyline points="0,55 20,50 40,52 60,40 80,42 100,30 120,34 140,22 160,26 180,15 200,18" style="fill: none; stroke: #e86f3f; stroke-width: 2"></polyline><polyline points="0,60 20,58 40,57 60,52 80,50 100,46 120,45 140,40 160,38 180,33 200,32" style="fill: none; stroke: #2e5aa8; stroke-width: 2"></polyline></svg>
+      </sc-if>
+      <sc-if value="{{isList}}" hint-placeholder-val="{{ false }}">
+        <div style="flex: 1; display: flex; flex-direction: column; gap: 5px">
+          <span style="height: 16px; border-radius: 4px; background: #ffffff; border: 1px solid #eceef2"></span>
+          <span style="height: 16px; border-radius: 4px; background: #ffffff; border: 1px solid #eceef2"></span>
+          <span style="height: 16px; border-radius: 4px; background: #fdf1ec; border: 1px solid #f2c8b6"></span>
+          <span style="height: 16px; border-radius: 4px; background: #ffffff; border: 1px solid #eceef2"></span>
+          <span style="height: 16px; border-radius: 4px; background: #ffffff; border: 1px solid #eceef2"></span>
+        </div>
+      </sc-if>
+      <sc-if value="{{isCards}}" hint-placeholder-val="{{ false }}">
+        <div style="flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px">
+          <span style="border-radius: 6px; background: #ffffff; border: 1px solid #eceef2"></span>
+          <span style="border-radius: 6px; background: #ffffff; border: 1px solid #eceef2"></span>
+          <span style="border-radius: 6px; background: #eef1f7; border: 1px solid #d9dce3"></span>
+          <span style="border-radius: 6px; background: #ffffff; border: 1px solid #eceef2"></span>
+          <span style="border-radius: 6px; background: #ffffff; border: 1px solid #eceef2"></span>
+          <span style="border-radius: 6px; background: #ffffff; border: 1px solid #eceef2"></span>
+        </div>
+      </sc-if>
+    </div>
+  </div>
+  <figcaption style="position: absolute; left: 8px; bottom: 8px; padding: 3px 8px; border-radius: 6px; background: rgba(45,49,66,0.88); color: #ffffff; font: 11px 'Geist Mono', monospace">{{caption}}</figcaption>
+</figure>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"kind":{"editor":"enum","options":["chart","list","cards"],"default":"chart"},"url":{"editor":null,"default":"uat.perf-coach/training/log"},"caption":{"editor":null,"default":"UAT · 7 Dec 12:29"},"h":{"editor":"int","default":220,"min":80,"max":800},"$preview":{"width":360,"height":220}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const kind = this.props.kind ?? 'chart';
+    return {
+      isChart: kind === 'chart', isList: kind === 'list', isCards: kind === 'cards',
+      url: this.props.url ?? 'uat.perf-coach/training/log',
+      caption: this.props.caption ?? 'UAT · 7 Dec 12:29',
+      height: (this.props.h ?? 220) + 'px'
+    };
+  }
+}
+</script>
+</body>
+</html>

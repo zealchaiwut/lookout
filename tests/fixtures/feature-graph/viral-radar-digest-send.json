@@ -1,0 +1,55 @@
+{
+  "schema_version": "1",
+  "target": "viral-radar",
+  "slug": "digest-send",
+  "title": "Weekly Digest Send",
+  "summary": "A scheduled job collects the top-scoring stories from the previous week, renders them into a digest email, and delivers the email via an external send provider.",
+  "traced_at": "2026-11-29T11:00:00Z",
+  "commit_sha": "def9876543210fedcba9876543210fedcba98765",
+  "entry_points": ["job_weekly_digest"],
+  "nodes": [
+    {
+      "id": "job_weekly_digest",
+      "type": "job",
+      "title": "Weekly Digest Cron Job",
+      "runtime": "mac-mini",
+      "file": "jobs/digest.py",
+      "symbol": "jobs.digest.run_weekly_digest",
+      "line_start": 10,
+      "line_end": 45,
+      "reads": ["stories_table"],
+      "writes": [],
+      "summary": "Entry point invoked by launchd every Sunday at 08:00; queries top stories and delegates rendering and delivery."
+    },
+    {
+      "id": "python_render_digest",
+      "type": "python",
+      "title": "Digest Renderer",
+      "runtime": "mac-mini",
+      "file": "services/digest_renderer.py",
+      "symbol": "services.digest_renderer.render",
+      "line_start": 1,
+      "line_end": 60,
+      "reads": ["stories_table"],
+      "writes": [],
+      "summary": "Takes a list of scored story dicts and produces an HTML email body using a Jinja2 template."
+    },
+    {
+      "id": "external_send_provider",
+      "type": "external",
+      "title": "Email Send Provider (Resend)",
+      "runtime": "external",
+      "reads": [],
+      "writes": [],
+      "summary": "Third-party API endpoint that accepts the rendered HTML and delivers the email to subscribers."
+    }
+  ],
+  "edges": [
+    {"from": "job_weekly_digest", "to": "python_render_digest", "kind": "calls"},
+    {"from": "python_render_digest", "to": "external_send_provider", "kind": "triggers"}
+  ],
+  "open_questions": [
+    "Should delivery failures be retried or dead-lettered?",
+    "Is there a cap on the number of stories included per digest?"
+  ]
+}

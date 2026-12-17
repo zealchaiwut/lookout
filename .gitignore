@@ -3,4 +3,11 @@ __pycache__/
 .env
 *.log
 venv/
+venv
 .DS_Store
+vault/projects/*/raw/
+vault/.llm-cache/
+codedb.snapshot
+logs/
+site/
+vault/.auth/

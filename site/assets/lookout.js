@@ -1,0 +1,1003 @@
+/* lookout.js — the single progressive-enhancement script.
+   Every page is complete without it: this only toggles tabs, filters and
+   highlights over content that is already in the HTML. */
+(function () {
+  "use strict";
+  var doc = document;
+
+  // Tabs: <div data-tabs><button data-tab="a">..</button><section data-tab-panel="a">..</section></div>
+  // Without JS all panels stay visible; JS hides the inactive ones.
+  doc.querySelectorAll("[data-tabs]").forEach(function (root) {
+    var tabs = root.querySelectorAll("[data-tab]");
+    var panels = root.querySelectorAll("[data-tab-panel]");
+    function show(name) {
+      panels.forEach(function (p) { p.hidden = p.getAttribute("data-tab-panel") !== name; });
+      tabs.forEach(function (t) {
+        t.setAttribute("aria-selected", String(t.getAttribute("data-tab") === name));
+      });
+    }
+    tabs.forEach(function (t) {
+      t.addEventListener("click", function () { show(t.getAttribute("data-tab")); });
+    });
+    if (tabs.length) show(tabs[0].getAttribute("data-tab"));
+  });
+
+  // Filters: <input data-filter="#list li"> hides non-matching items.
+  doc.querySelectorAll("input[data-filter]").forEach(function (input) {
+    var items = doc.querySelectorAll(input.getAttribute("data-filter"));
+    input.addEventListener("input", function () {
+      var q = input.value.trim().toLowerCase();
+      items.forEach(function (el) {
+        el.hidden = q !== "" && el.textContent.toLowerCase().indexOf(q) === -1;
+      });
+    });
+  });
+
+  // Resync: the top-bar link opens the panel in place (dimmed backdrop, title and close button at the
+  // top, focus kept inside, Escape closes); without JS it is a plain link to resync.html.
+  (function () {
+    var panel = doc.getElementById("resync-panel");
+    var toggles = doc.querySelectorAll("[data-resync-toggle]");
+    if (!panel || !toggles.length) return;
+    var backdrop = doc.querySelector(".resync-backdrop");
+    var opener = null;
+    var FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
+    function isOpen() { return panel.classList.contains("open"); }
+    function setOpen(on) {
+      panel.classList.toggle("open", on);
+      if (backdrop) backdrop.classList.toggle("open", on);
+      toggles.forEach(function (t) { t.setAttribute("aria-expanded", String(on)); });
+      if (on) {
+        opener = doc.activeElement;
+        var close = panel.querySelector(".resync-close");
+        if (close) close.focus();
+      } else if (opener && opener.focus) {
+        opener.focus();
+      }
+    }
+    toggles.forEach(function (a) {
+      a.addEventListener("click", function (e) { e.preventDefault(); setOpen(!isOpen()); });
+    });
+    doc.querySelectorAll("[data-resync-close]").forEach(function (b) {
+      b.addEventListener("click", function () { if (isOpen()) setOpen(false); });
+    });
+    doc.addEventListener("keydown", function (e) {
+      if (!isOpen()) return;
+      if (e.key === "Escape") { e.preventDefault(); setOpen(false); return; }
+      if (e.key !== "Tab") return;
+      var items = Array.prototype.filter.call(panel.querySelectorAll(FOCUSABLE),
+        function (el) { return el.offsetParent !== null; });
+      if (!items.length) return;
+      var first = items[0], last = items[items.length - 1];
+      if (!panel.contains(doc.activeElement)) { e.preventDefault(); first.focus(); }
+      else if (e.shiftKey && doc.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && doc.activeElement === last) { e.preventDefault(); first.focus(); }
+    });
+  })();
+
+  // Phone layout: the Features button opens the sidebar as a drawer (inline when JS is off).
+  (function () {
+    var btn = doc.querySelector("[data-sidebar-toggle]");
+    var side = doc.querySelector("aside.sidebar");
+    if (!btn || !side) return;
+    var back = doc.querySelector(".drawer-backdrop");
+    doc.documentElement.classList.add("js-drawer");
+    function set(on) {
+      side.classList.toggle("open", on);
+      if (back) back.classList.toggle("open", on);
+      btn.setAttribute("aria-expanded", String(on));
+    }
+    btn.addEventListener("click", function () { set(!side.classList.contains("open")); });
+    if (back) back.addEventListener("click", function () { set(false); });
+    doc.addEventListener("keydown", function (e) { if (e.key === "Escape") set(false); });
+    side.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("a")) set(false); });
+  })();
+
+  // Highlight: mark the element targeted by the URL hash.
+  function highlight() {
+    doc.querySelectorAll(".hl").forEach(function (e) { e.classList.remove("hl"); });
+    if (location.hash.length > 1) {
+      var el = doc.getElementById(decodeURIComponent(location.hash.slice(1)));
+      if (el) el.classList.add("hl");
+    }
+  }
+  // Calculation steps: clicking a step shows its detail panel. Without JS every
+  // panel is visible and the step links are plain #step-N anchors.
+  doc.querySelectorAll(".calc-steps").forEach(function (root) {
+    var panels = root.querySelectorAll(".step-detail");
+    root.classList.add("js");
+    function open(id) {
+      panels.forEach(function (p) { p.classList.toggle("open", p.id === id); });
+    }
+    root.querySelectorAll(".step-link").forEach(function (a) {
+      a.addEventListener("click", function (e) {
+        e.preventDefault();
+        var id = a.getAttribute("href").slice(1);
+        open(id);
+        if (history.replaceState) history.replaceState(null, "", "#" + id);
+        var el = doc.getElementById(id);
+        if (el && el.scrollIntoView) el.scrollIntoView({ block: "nearest" });
+      });
+    });
+    if (location.hash.indexOf("#step-") === 0) open(location.hash.slice(1));
+  });
+
+  // History filter: All changes / Decisions only. Without JS both groups show.
+  doc.querySelectorAll("[data-history]").forEach(function (root) {
+    var groups = root.querySelectorAll("[data-hist-group]");
+    root.querySelectorAll("[data-hist-filter]").forEach(function (a) {
+      a.addEventListener("click", function (e) {
+        e.preventDefault();
+        var only = a.getAttribute("data-hist-filter") === "decisions";
+        groups.forEach(function (g) {
+          g.hidden = only && g.getAttribute("data-hist-group") !== "decisions";
+        });
+        root.querySelectorAll("[data-hist-filter]").forEach(function (b) {
+          b.setAttribute("aria-current", String(b === a));
+        });
+      });
+    });
+  });
+
+  // Screen diagrams: clicking a node reveals its entry in the figure's node
+  // list. Without JS the whole list is visible.
+  doc.querySelectorAll("figure[data-diagram]").forEach(function (fig) {
+    var items = fig.querySelectorAll("[data-node]");
+    fig.classList.add("js");
+    function pick(id) {
+      items.forEach(function (li) {
+        li.hidden = li.getAttribute("data-node") !== id;
+      });
+    }
+    fig.querySelectorAll("svg g.node").forEach(function (g) {
+      g.style.cursor = "pointer";
+      g.addEventListener("click", function () { pick(g.getAttribute("data-id")); });
+    });
+    items.forEach(function (li, i) { li.hidden = i !== 0; });
+  });
+
+  // Map view: focus mode dims every node and edge not directly connected to
+  // the selected node. Without JS the static diagram and node list are complete.
+  doc.querySelectorAll("figure[data-map]").forEach(function (fig) {
+    var on = false;
+    function focus(id) {
+      var near = {};
+      near[id] = true;
+      fig.querySelectorAll(".map-edge").forEach(function (e) {
+        var hit = e.getAttribute("data-from") === id || e.getAttribute("data-to") === id;
+        if (hit) { near[e.getAttribute("data-from")] = true; near[e.getAttribute("data-to")] = true; }
+        e.style.opacity = !on || hit ? "" : "0.15";
+      });
+      fig.querySelectorAll(".map-node").forEach(function (g) {
+        g.style.opacity = !on || near[g.getAttribute("data-node")] ? "" : "0.2";
+      });
+    }
+    fig.querySelectorAll(".map-node").forEach(function (g) {
+      g.style.cursor = "pointer";
+      g.addEventListener("click", function () { on = true; focus(g.getAttribute("data-node")); });
+    });
+    fig.addEventListener("dblclick", function () { on = false; focus(""); });
+  });
+
+  // Trace view: filter the index as you type; ?q= prefills and opens the best match.
+  // Without JS the form submits to the same page and the server answers.
+  doc.querySelectorAll("input[data-trace-search]").forEach(function (box) {
+    var items = doc.querySelectorAll(".trace-index li");
+    var best = doc.querySelector("[data-trace-results][data-best]");
+    var m = /[?&]q=([^&]*)/.exec(location.search);
+    if (m && !box.value) { try { box.value = decodeURIComponent(m[1].replace(/\+/g, " ")); } catch (e) {} }
+    box.addEventListener("input", function () {
+      var qs = box.value.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+      items.forEach(function (li) {
+        var t = li.getAttribute("data-index") || "";
+        li.hidden = qs.length > 0 && !qs.some(function (q) { return t.indexOf(q) >= 0; });
+      });
+    });
+  });
+
+  // Trace text list is a closed <details>; a link to it opens it.
+  function openTextList() {
+    var t = location.hash.length > 1 && doc.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (t && t.tagName === "DETAILS") t.open = true;
+  }
+  window.addEventListener("hashchange", openTextList);
+  openTextList();
+  window.addEventListener("hashchange", highlight);
+  highlight();
+  // Feature sidebar: By area / By screen / By code. Without JS all three lists are
+  // present as <details> (area open); JS turns them into tabs and remembers the choice.
+  doc.querySelectorAll("[data-sidebar-tabs]").forEach(function (root) {
+    var bar = root.querySelector(".ft-tabs");
+    var panels = root.querySelectorAll(".ft-variant");
+    if (!bar || !panels.length) return;
+    var KEY = "lookout.sidebar.tab";
+    var buttons = bar.querySelectorAll("[data-ft-tab]");
+    function show(id) {
+      panels.forEach(function (p) { p.open = p.id === id; p.hidden = p.id !== id; });
+      buttons.forEach(function (b) {
+        b.setAttribute("aria-selected", String(b.getAttribute("data-ft-tab") === id));
+      });
+    }
+    var saved = null;
+    try { saved = localStorage.getItem(KEY); } catch (e) {}
+    var ids = Array.prototype.map.call(panels, function (p) { return p.id; });
+    root.classList.add("ft-js");
+    buttons.forEach(function (b) {
+      b.addEventListener("click", function () {
+        var id = b.getAttribute("data-ft-tab");
+        try { localStorage.setItem(KEY, id); } catch (e) {}
+        show(id);
+      });
+    });
+    show(ids.indexOf(saved) >= 0 ? saved : ids[0]);
+  });
+
+  // Search: header field queries <project>/search-index.json, grouped by kind. Without JS the
+  // form submits to search.html. Cmd/Ctrl+K or "/" focuses the field on every page.
+  (function () {
+    var form = doc.querySelector("form.shell-search");
+    if (!form) return;
+    var input = form.querySelector("input[name=q]");
+    var url = form.getAttribute("data-search-index"), prefix = form.getAttribute("data-prefix") || "";
+    var KINDS = [["features", "Features"], ["apis", "APIs"], ["files", "Files"], ["wiki", "Wiki"], ["findings", "Findings"]];
+    var data = null, loading = false, box = doc.createElement("div"), active = -1, links = [];
+    box.className = "search-results"; box.hidden = true; box.setAttribute("role", "listbox");
+    form.appendChild(box);
+    function load(cb) {
+      if (data) return cb();
+      if (loading || !url) return;
+      loading = true;
+      fetch(url).then(function (r) { return r.json(); })
+        .then(function (d) { data = d; cb(); }).catch(function () { loading = false; });
+    }
+    function setActive(i) {
+      if (!links.length) return;
+      active = (i + links.length) % links.length;
+      links.forEach(function (a, n) { a.classList.toggle("active", n === active); });
+    }
+    function render() {
+      var q = input.value.trim().toLowerCase();
+      box.textContent = ""; links = []; active = -1;
+      if (!q || !data) { box.hidden = true; return; }
+      KINDS.forEach(function (k) {
+        var hits = data.filter(function (e) {
+          return e.k === k[0] && (e.t + " " + e.s).toLowerCase().indexOf(q) !== -1;
+        }).slice(0, 8);
+        if (!hits.length) return;
+        var h = doc.createElement("div"); h.className = "search-kind"; h.textContent = k[1]; box.appendChild(h);
+        hits.forEach(function (e) {
+          var a = doc.createElement(e.h ? "a" : "span");
+          a.className = "search-hit"; a.setAttribute("role", "option");
+          if (e.h) a.href = prefix + e.h;
+          a.textContent = e.t;
+          if (e.s) { var s = doc.createElement("small"); s.textContent = " " + e.s; a.appendChild(s); }
+          box.appendChild(a); links.push(a);
+        });
+      });
+      if (!links.length) { var n = doc.createElement("div"); n.className = "search-kind"; n.textContent = "No matches"; box.appendChild(n); }
+      box.hidden = false;
+    }
+    input.addEventListener("input", function () { load(render); });
+    input.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowDown") { e.preventDefault(); setActive(active + 1); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); setActive(active - 1); }
+      else if (e.key === "Escape") { box.hidden = true; input.blur(); }
+      else if (e.key === "Enter" && active >= 0 && links[active].href) { e.preventDefault(); location.href = links[active].href; }
+    });
+    doc.addEventListener("keydown", function (e) {
+      var t = e.target, typing = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
+      if (((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") || (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey)) {
+        e.preventDefault(); input.focus(); input.select();
+      }
+    });
+  })();
+})();
+
+/* Features review page (#170, #247): one grouped list, filter box, chips, group-by, previous/next; without JS rows are anchor links. */
+(function(){document.documentElement.classList.add('js');
+document.querySelectorAll('section.fp').forEach(function(sec){
+ var filt='candidate',q='',group='source',list=sec.querySelector('.fp-list'),nav=sec.querySelector('.fp-nav');
+ var all=Array.prototype.slice.call(sec.querySelectorAll('.fp-row'));
+ all.forEach(function(r){var g=r.closest&&r.closest('.fp-area');if(g)r.dataset.source=g.dataset.area;});
+ function ok(r){var s=r.dataset.status;
+  if(filt==='candidate'||filt==='confirmed'||filt==='dismissed'){if(s!==filt)return false;}
+  else if(filt==='screen'){if(!r.classList.contains('has-screen'))return false;}
+  else if(filt==='dup'){if(!r.classList.contains('dup'))return false;}
+  else if(filt==='linked'){if(!r.classList.contains('linked'))return false;}
+  return !q||(r.textContent+' '+(r.dataset.source||'')).toLowerCase().indexOf(q)>=0;}
+ function visible(){return all.filter(function(r){return !r.hidden;});}
+ function curId(){var r=sec.querySelector('.fp-row.sel');return r?r.dataset.id:null;}
+ function pos(){var v=visible(),id=curId(),i=v.findIndex(function(r){return r.dataset.id===id;});
+  var p=sec.querySelector('.fp-pos');if(!nav||!p)return;nav.hidden=!v.length;
+  p.textContent=(i<0?'–':(i+1))+' of '+v.length;}
+ function show(id){sec.querySelectorAll('.detail').forEach(function(d){d.classList.toggle('sel',d.dataset.id===id)});
+  all.forEach(function(r){r.classList.toggle('sel',r.dataset.id===id)});
+  var r=all.find(function(x){return x.dataset.id===id;}),g=r&&r.closest('details');if(g&&!g.open)g.open=true;pos();}
+ function counts(){sec.querySelectorAll('.fp-area').forEach(function(g){var n=g.querySelectorAll('.fp-row:not([hidden])').length;
+  var c=g.querySelector('summary .count');if(c)c.textContent=n;g.hidden=!n;});}
+ function regroup(){var keyOf={source:'source',code:'code'}[group];list.classList.toggle('flat',!keyOf);
+  var open={};sec.querySelectorAll('.fp-area').forEach(function(g){open[g.dataset.area]=g.open;});
+  list.textContent='';var groups={},order=[];
+  all.forEach(function(r){var k=keyOf?r.dataset[keyOf]:'All suggestions';if(!groups[k]){groups[k]=[];order.push(k);}groups[k].push(r);});
+  order.sort();order.forEach(function(k){var g=document.createElement('details'),sm=document.createElement('summary'),ul=document.createElement('ul');
+   g.className='fp-area';g.dataset.area=k;g.open=open[k]!==false;sm.className='fp-areahead';
+   var gcb=document.createElement('input');gcb.type='checkbox';gcb.className='fp-checkgroup';gcb.setAttribute('aria-label','Select all in '+k);sm.appendChild(gcb);
+   var t=document.createElement('span');t.textContent=group==='code'?'Code area: ':group==='source'?'Source: ':'';
+   var b=document.createElement('b');b.textContent=k;
+   t.appendChild(b);var c=document.createElement('span');c.className='count';sm.appendChild(t);sm.appendChild(c);
+   ul.className='fp-rows';groups[k].forEach(function(r){ul.appendChild(r);});g.appendChild(sm);g.appendChild(ul);list.appendChild(g);});
+  counts();}
+ function apply(){var keep=curId();all.forEach(function(r){r.hidden=!ok(r);});counts();
+  var v=visible(),still=v.some(function(r){return r.dataset.id===keep;});
+  if(still)show(keep);else if(v.length)show(v[0].dataset.id);else pos();}
+ function go(dir){var v=visible();if(!v.length)return null;var id=curId(),i=v.findIndex(function(r){return r.dataset.id===id;});
+  var n=v[i<0?(dir>0?0:v.length-1):(i+dir+v.length)%v.length];show(n.dataset.id);
+  var d=sec.querySelector('.detail[data-id="'+n.dataset.id+'"]');if(d&&d.scrollIntoView&&sec.offsetParent)d.scrollIntoView({block:'nearest'});return n.dataset.id;}
+ sec._fp={go:go,visible:visible,show:show};
+ sec.querySelectorAll('.chip').forEach(function(c){c.addEventListener('click',function(e){e.preventDefault();
+  filt=c.dataset.filter;sec.querySelectorAll('.chip').forEach(function(x){x.classList.toggle('on',x===c)});apply();});});
+ var fi=sec.querySelector('.fp-filter');if(fi)fi.addEventListener('input',function(){q=fi.value.trim().toLowerCase();apply();});
+ var gb=sec.querySelector('.fp-groupby');if(gb)gb.addEventListener('change',function(){group=gb.value;regroup();apply();});
+ sec.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('.fp-row a');if(!a)return;e.preventDefault();show(a.parentNode.dataset.id);});
+ var pv=sec.querySelector('.fp-prev'),nx=sec.querySelector('.fp-next');
+ if(pv)pv.addEventListener('click',function(){go(-1);});if(nx)nx.addEventListener('click',function(){go(1);});
+ sec.addEventListener('keydown',function(e){if(e.target===fi&&e.key==='Escape'){fi.value='';q='';apply();fi.blur();}});
+ function hash(){var h=decodeURIComponent(location.hash.slice(1)),pre='d-'+sec.dataset.project+'-',id=null;
+  if(h.indexOf('area-')===0){var ar=sec.querySelector('.fp-area[id="'+h+'"]');if(ar){ar.open=true;if(ar.scrollIntoView)ar.scrollIntoView();}return;}
+  if(h.indexOf(pre)===0)id=h.slice(pre.length);else if(h.indexOf('d-')===0)id=h.slice(2);
+  if(!id)return;var row=all.find(function(r){return r.dataset.id===id;});if(!row)return;
+  row.hidden=false;show(id);counts();var d=sec.querySelector('.detail[data-id="'+id+'"]');if(d&&d.scrollIntoView)d.scrollIntoView();}
+ apply();hash();window.addEventListener('hashchange',hash);
+});})();
+
+/* Features review (#171): fetch actions in place, undo toast, keyboard shortcuts. */
+(function(){
+document.querySelectorAll('section.fp').forEach(function(sec){
+ var proj=sec.dataset.project,toast=null,timer=null;
+ var acts={};sec.querySelectorAll('.detail').forEach(function(d){var a=d.querySelector('.rq-actions');if(a)acts[d.dataset.id]=a;});
+ function rows(){return Array.prototype.slice.call(sec.querySelectorAll('.fp-row'));}
+ function cur(){return sec.querySelector('.detail.sel');}
+ function pick(id){var r=sec.querySelector('.fp-row[data-id="'+id+'"] a');if(r)r.click();}
+ function nextPending(fromId,dir){var rs=rows().filter(function(r){return r.dataset.status==='candidate'&&!r.hidden;});
+  if(!rs.length)return null;var i=rs.findIndex(function(r){return r.dataset.id===fromId;});
+  if(i<0){var all=rows(),k=all.findIndex(function(r){return r.dataset.id===fromId;});
+   for(var j=k+1;j<all.length;j++)if(all[j].dataset.status==='candidate'&&!all[j].hidden)return all[j].dataset.id;return rs[0].dataset.id;}
+  return rs[(i+dir+rs.length)%rs.length].dataset.id;}
+ function apply(d){var id=d.id,lab={confirmed:'Confirmed',dismissed:'Dismissed',candidate:'To review'}[d.status]||d.status;
+  var r=sec.querySelector('.fp-row[data-id="'+id+'"]'),det=sec.querySelector('.detail[data-id="'+id+'"]');
+  if(r){r.dataset.status=d.status;var b=r.querySelector('.badge');b.className='badge '+d.status;b.textContent=lab;r.querySelector('.rl b').textContent=d.label;}
+  if(det){det.dataset.status=d.status;var s=det.querySelector('.status');s.className='status '+d.status;s.textContent=d.status;
+   if(d.status==='candidate'&&!det.querySelector('.rq-actions')&&acts[id])det.querySelector('h3').insertAdjacentElement('afterend',acts[id]);
+   var h=det.querySelector('h3');h.firstChild.nodeValue=d.label+' ';var inp=det.querySelector('input[name=label]');if(inp)inp.value=d.label;}
+  var c=d.counts;
+  Object.keys(c).forEach(function(k){sec.querySelectorAll('[data-c="'+k+'"]').forEach(function(e){
+   if(e.classList.contains('count'))e.textContent=c[k];else e.textContent=e.textContent.replace(/\d+$/,c[k]);});});
+  var f=sec.querySelector('.chip.on');if(f)f.click();}
+ function send(action,body){
+  return fetch('/features/'+encodeURIComponent(proj)+'/'+action,{method:'POST',body:body,
+   headers:{'Accept':'application/json','Content-Type':'application/x-www-form-urlencoded'}})
+   .then(function(r){if(!r.ok)return r.text().then(function(t){throw new Error(t||r.status);});return r.json();});}
+ sec._fpSend=send;
+ function post(action,id,extra){var body=new URLSearchParams(extra||{});body.set('id',id);return send(action,body);}
+ function say(msg,undo){if(toast)toast.remove();clearTimeout(timer);
+  toast=document.createElement('div');toast.className='rv-toast';toast.setAttribute('role','status');
+  toast.appendChild(document.createTextNode(msg+' '));
+  if(undo){var b=document.createElement('button');b.type='button';b.textContent='Undo';b.addEventListener('click',function(){
+   toast.remove();toast=null;clearTimeout(timer);
+   post('undo',undo.id,{chunk:undo.chunk}).then(function(d){apply(d);pick(d.id);say('Undone');}).catch(function(e){say('Undo failed: '+e.message);});});
+   toast.appendChild(b);}
+  document.body.appendChild(toast);timer=setTimeout(function(){if(toast){toast.remove();toast=null;}},8000);}
+ function run(action,id,extra,verb){return post(action,id,extra).then(function(d){
+   var undo=d.undo?{id:id,chunk:d.undo}:null;apply(d);
+   var n=nextPending(id,1);if(n&&n!==id)pick(n);say(verb+' '+d.label+'.',undo);}).catch(function(e){say('Failed: '+e.message);});}
+ sec.addEventListener('submit',function(e){var f=e.target;if(!f.classList||!f.classList.contains('rv'))return;
+  e.preventDefault();var action=f.action.split('/').pop(),id=f.querySelector('input[name=id]').value,extra={};
+  var sel=f.querySelector('select'),inp=f.querySelector('input[name=label]');
+  if(sel){if(!sel.value)return;extra.into=sel.value;}if(inp)extra.label=inp.value;
+  run(action,id,extra,{confirm:'Confirmed',dismiss:'Dismissed',merge:'Merged',rename:'Renamed'}[action]);});
+ sec.addEventListener('keydown',function(e){var t=e.target;
+  if(t.name==='label'&&e.key==='Escape'){var d=t.closest('.detail'),h=d&&d.querySelector('h3').firstChild.nodeValue.trim();t.value=h||t.value;t.blur();e.preventDefault();}});
+ sec.addEventListener('change',function(e){if(e.target.tagName==='SELECT'&&e.target.closest('.rv')&&e.target.value){
+  e.target.closest('form').requestSubmit();}});
+ sec.addEventListener('focusin',function(){});
+ document.addEventListener('keydown',function(e){
+  var t=e.target;if(t&&(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)||t.isContentEditable))return;
+  if(e.metaKey||e.ctrlKey||e.altKey)return;if(!sec.offsetParent)return;
+  var d=cur(),k=e.key.toLowerCase(),q=function(s){return d&&d.querySelector(s);};
+  if(k==='j'||k==='k'){if(sec._fp)sec._fp.go(k==='j'?1:-1);e.preventDefault();return;}
+  if(k==='x'){var cr=sec.querySelector('.fp-row.sel');if(cr){var on=cr.classList.toggle('checked');cr.setAttribute('aria-checked',on?'true':'false');}e.preventDefault();return;}
+  if(!d||d.dataset.status!=='candidate')return;
+  if(k==='c'){var b=q('form[action$="/confirm"] button');if(b)b.click();}
+  else if(k==='d'){var b2=q('form[action$="/dismiss"] button');if(b2)b2.click();}
+  else if(k==='m'){var s=q('input[name=into]')||q('select');if(s)s.focus();else return;}
+  else if(k==='r'){var i=q('input[name=label]');if(i){i.focus();i.select();}}
+  else return;
+  e.preventDefault();});
+});})();
+
+/* Bulk actions (#248): row/group checkboxes, dark bar, one batch POST, one undo toast. */
+(function(){
+document.querySelectorAll('section.fp').forEach(function(sec){
+ var bar=sec.querySelector('.fp-bulk');if(!bar)return;
+ var proj=sec.dataset.project,toast=null,timer=null,n=bar.querySelector('.fp-bulkn');
+ sec.querySelectorAll('.fp-row').forEach(function(r){if(r.querySelector('.fp-check'))return;var c=document.createElement('input');
+  c.type='checkbox';c.className='fp-check';c.value=r.dataset.id;c.setAttribute('aria-label','Select '+r.querySelector('.rl b').textContent);r.insertBefore(c,r.firstChild);});
+ function checks(){return Array.prototype.slice.call(sec.querySelectorAll('.fp-check'));}
+ function picked(){return checks().filter(function(c){return c.checked;});}
+ function refresh(){var p=picked();n.textContent=p.length+' selected';bar.hidden=!p.length;
+  sec.querySelectorAll('.fp-area').forEach(function(g){var cs=Array.prototype.slice.call(g.querySelectorAll('.fp-check')).filter(function(c){return !c.closest('.fp-row').hidden;}),
+   gc=g.querySelector('.fp-checkgroup');if(gc)gc.checked=cs.length>0&&cs.every(function(c){return c.checked;});});}
+ function say(msg,undo){if(toast)toast.remove();clearTimeout(timer);
+  toast=document.createElement('div');toast.className='rv-toast';toast.setAttribute('role','status');toast.appendChild(document.createTextNode(msg+' '));
+  if(undo){var b=document.createElement('button');b.type='button';b.textContent='Undo';b.addEventListener('click',function(){
+   toast.remove();toast=null;clearTimeout(timer);
+   send({action:'undo',chunk:undo}).then(function(){location.reload();}).catch(function(e){say('Undo failed: '+e.message);});});toast.appendChild(b);}
+  document.body.appendChild(toast);timer=setTimeout(function(){if(toast){toast.remove();toast=null;}},8000);}
+ function send(o,ids){var body=new URLSearchParams();Object.keys(o).forEach(function(k){body.set(k,o[k]);});(ids||[]).forEach(function(i){body.append('id',i);});
+  return sec._fpSend('batch',body);}
+ sec.addEventListener('change',function(e){var t=e.target;
+  if(t.classList.contains('fp-checkgroup')){t.closest('.fp-area').querySelectorAll('.fp-check').forEach(function(c){if(!c.closest('.fp-row').hidden)c.checked=t.checked;});}
+  else if(!t.classList.contains('fp-check'))return;
+  refresh();});
+ sec.addEventListener('click',function(e){if(e.target.classList.contains('fp-checkgroup'))e.stopPropagation();},true);
+ bar.addEventListener('click',function(e){var b=e.target.closest('button[data-bulk]');if(!b)return;
+  var act=b.dataset.bulk,ids=picked().map(function(c){return c.value;}),o={action:act};
+  if(!ids.length)return;
+  if(act==='merge'){var v=bar.querySelector('.fp-bulk-into').value.trim();if(!v)return;o.into=v;}
+  send(o,ids).then(function(d){
+   var lab={confirm:'Confirmed',dismiss:'Dismissed',merge:'Merged'}[act];
+   d.items.forEach(function(it){var r=sec.querySelector('.fp-row[data-id="'+it.id+'"]');if(r){r.dataset.status=it.status;
+    var bd=r.querySelector('.badge');if(bd){bd.className='badge '+it.status;bd.textContent={confirmed:'Confirmed',dismissed:'Dismissed'}[it.status]||'To review';}
+    var c=r.querySelector('.fp-check');if(c)c.checked=false;}});
+   var f=sec.querySelector('.chip.on');if(f)f.click();refresh();
+   say(lab+' '+d.items.length+' suggestion'+(d.items.length===1?'':'s')+'.',d.undo);
+  }).catch(function(e){say('Failed: '+e.message);});});
+});})();
+
+/* Diagrams index (#173): chips hide cards by kind; without JS everything shows. */
+(function () {
+  document.querySelectorAll("[data-dx-chips]").forEach(function (bar) {
+    var chips = bar.querySelectorAll("[data-dx-filter]");
+    chips.forEach(function (c) {
+      c.addEventListener("click", function () {
+        var f = c.getAttribute("data-dx-filter");
+        chips.forEach(function (x) { x.classList.toggle("on", x === c); });
+        document.querySelectorAll(".dx-card").forEach(function (card) {
+          card.hidden = f !== "all" && card.getAttribute("data-kind") !== f;
+        });
+        document.querySelectorAll(".dx-section").forEach(function (sec) {
+          sec.hidden = !sec.querySelector(".dx-card:not([hidden])");
+        });
+      });
+    });
+  });
+})();
+
+// Map page (#176): picker filter, one feature at a time, box selection, Focus view.
+(function () {
+  "use strict";
+  var root = document.querySelector("[data-mp]");
+  if (!root) return;
+  root.classList.add("mp-js");
+  var feats = root.querySelectorAll("[data-mp-feature]");
+  if (!feats.length) return;
+  var picks = root.querySelectorAll("[data-pick]");
+  function show(slug) {
+    feats.forEach(function (s) { s.hidden = s.getAttribute("data-mp-feature") !== slug; });
+    picks.forEach(function (a) {
+      if (a.getAttribute("data-pick") === slug) a.setAttribute("aria-current", "true");
+      else a.removeAttribute("aria-current");
+    });
+  }
+  function fromHash() {
+    var m = /^#feature-(.+)$/.exec(location.hash || "");
+    var ok = m && root.querySelector('[data-mp-feature="' + m[1] + '"]');
+    show(ok ? m[1] : feats[0].getAttribute("data-mp-feature"));
+  }
+  picks.forEach(function (a) {
+    a.addEventListener("click", function (e) {
+      e.preventDefault();
+      history.replaceState(null, "", "#feature-" + a.getAttribute("data-pick"));
+      show(a.getAttribute("data-pick"));
+    });
+  });
+  window.addEventListener("hashchange", fromHash);
+  var filter = root.querySelector("[data-mp-filter]");
+  if (filter) filter.addEventListener("input", function () {
+    var q = filter.value.trim().toLowerCase();
+    picks.forEach(function (a) { a.hidden = q && a.textContent.toLowerCase().indexOf(q) < 0; });
+    root.querySelectorAll("[data-area]").forEach(function (g) {
+      g.hidden = !g.querySelector("[data-pick]:not([hidden])");
+    });
+  });
+  feats.forEach(function (sec) {
+    var focusOn = false, sel = null;
+    var boxes = sec.querySelectorAll(".mp-box"), edges = sec.querySelectorAll(".mp-edge");
+    function paint() {
+      var near = {};
+      if (sel) near[sel] = true;
+      edges.forEach(function (e) {
+        var hit = sel && (e.getAttribute("data-from") === sel || e.getAttribute("data-to") === sel);
+        if (hit) { near[e.getAttribute("data-from")] = true; near[e.getAttribute("data-to")] = true; }
+        e.classList.toggle("mp-dim", !!(focusOn && sel && !hit));
+      });
+      boxes.forEach(function (b) {
+        var id = b.getAttribute("data-node");
+        b.classList.toggle("mp-sel", id === sel);
+        b.classList.toggle("mp-dim", !!(focusOn && sel && !near[id]));
+      });
+    }
+    function select(b) {
+      sel = b.getAttribute("data-node");
+      var p = sec.querySelector(".mp-selected");
+      p.querySelector('[data-p="kind"]').textContent = b.getAttribute("data-kind").toLowerCase();
+      p.querySelector('[data-p="name"]').textContent = b.getAttribute("data-name");
+      p.querySelector('[data-p="desc"]').textContent = b.getAttribute("data-desc");
+      var links = p.querySelector(".mp-links");
+      links.textContent = "";
+      [["Open code", b.getAttribute("data-code")], ["Wiki", p.getAttribute("data-wiki")],
+       ["Trace from here", p.getAttribute("data-trace")]].forEach(function (l) {
+        if (!l[1]) return;
+        var a = document.createElement("a");
+        a.textContent = l[0]; a.href = l[1];
+        links.appendChild(a);
+      });
+      paint();
+    }
+    function variant(g) {
+      sec.querySelectorAll(".mp-variant").forEach(function (v) {
+        v.hidden = v.getAttribute("data-expand") !== g;
+      });
+    }
+    boxes.forEach(function (b) {
+      b.addEventListener("click", function (e) {
+        e.preventDefault();
+        if (b.getAttribute("data-group")) { variant(b.getAttribute("data-group")); return; }
+        select(b);
+      });
+    });
+    sec.querySelectorAll("[data-collapse]").forEach(function (c) {
+      c.addEventListener("click", function () { variant(""); });
+    });
+    sec.querySelectorAll("[data-view]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        focusOn = btn.getAttribute("data-view") === "focus";
+        sec.querySelectorAll("[data-view]").forEach(function (o) {
+          o.setAttribute("aria-pressed", o === btn ? "true" : "false");
+        });
+        paint();
+      });
+    });
+  });
+  fromHash();
+})();
+
+// Trace side panel (#178): clicking a box swaps the panel; without JS the link navigates
+// and the panel shows the focal node.
+(function () {
+  "use strict";
+  document.querySelectorAll(".trace-feature").forEach(function (sec) {
+    var panels = sec.querySelectorAll("[data-panel-node]");
+    if (!panels.length) return;
+    function show(id) {
+      var hit = false;
+      panels.forEach(function (p) {
+        var on = p.getAttribute("data-panel-node") === id;
+        p.hidden = !on; hit = hit || on;
+      });
+      sec.querySelectorAll(".node").forEach(function (n) {
+        n.classList.toggle("sel", n.getAttribute("data-id") === id);
+      });
+      sec.querySelectorAll("[data-tree-node]").forEach(function (r) {
+        var on = r.getAttribute("data-tree-node") === id;
+        r.classList.toggle("sel", on);
+        if (on) r.setAttribute("aria-current", "true"); else r.removeAttribute("aria-current");
+      });
+      return hit;
+    }
+    sec.querySelectorAll(".node-link").forEach(function (a) {
+      a.addEventListener("click", function (e) {
+        var g = a.querySelector(".node");
+        if (g && show(g.getAttribute("data-id"))) e.preventDefault();
+      });
+    });
+    sec.querySelectorAll("[data-tree-node]").forEach(function (r) {
+      r.addEventListener("click", function () {
+        var id = r.getAttribute("data-tree-node");
+        show(id);
+        var fig = sec.querySelector("figure.trace-diagram");
+        var g = sec.querySelector('.node[data-id="' + id.replace(/"/g, '\\"') + '"]');
+        if (fig && fig.pzCenter && g) fig.pzCenter(g);
+      });
+    });
+    sec.querySelectorAll("[data-copy-text]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var t = document.getElementById(b.getAttribute("data-copy-text"));
+        if (!t) return;
+        var done = function () { var o = b.textContent; b.textContent = "Copied"; setTimeout(function () { b.textContent = o; }, 1500); };
+        if (navigator.clipboard) navigator.clipboard.writeText(t.value).then(done);
+        else { t.hidden = false; t.select(); document.execCommand("copy"); t.hidden = true; done(); }
+      });
+    });
+    sec.querySelectorAll("[data-pick-node]").forEach(function (a) {
+      a.addEventListener("click", function (e) { e.preventDefault(); show(a.getAttribute("data-pick-node")); });
+    });
+  });
+})();
+
+// Findings page (#181): filters, expand, and Confirm/Dismiss without reload.
+// Without JS every row is expanded and the buttons are plain forms.
+(function () {
+  "use strict";
+  var page = document.querySelector("[data-findings-page]");
+  if (!page) return;
+  var rows = [].slice.call(page.querySelectorAll(".finding-row"));
+  var state = {status: "new", kind: "", feature: ""};
+  function apply() {
+    var shown = 0;
+    rows.forEach(function (r) {
+      var ok = r.getAttribute("data-status") === state.status &&
+        (!state.kind || r.getAttribute("data-kind") === state.kind) &&
+        (!state.feature || r.getAttribute("data-feature") === state.feature);
+      r.hidden = !ok; if (ok) shown++;
+    });
+    var s = page.querySelector("[data-showing]");
+    if (s) s.textContent = "Showing " + shown + " of " + rows.length + ".";
+  }
+  function counts() {
+    ["new", "confirmed"].forEach(function (k) {
+      var el = page.querySelector('[data-count="' + k + '"]');
+      if (el) el.textContent = rows.filter(function (r) { return r.getAttribute("data-status") === k; }).length;
+    });
+  }
+  function chip(sel, attr, key, toggle) {
+    page.querySelectorAll(sel).forEach(function (b) {
+      b.addEventListener("click", function () {
+        var v = b.getAttribute(attr);
+        state[key] = toggle && state[key] === v ? "" : v;
+        page.querySelectorAll(sel).forEach(function (o) {
+          o.classList.toggle("filter-chip--active", state[key] === o.getAttribute(attr));
+        });
+        apply();
+      });
+    });
+  }
+  chip("[data-filter-status]", "data-filter-status", "status", false);
+  chip("[data-filter-kind]", "data-filter-kind", "kind", true);
+  var sel = page.querySelector("[data-filter-feature]");
+  if (sel) sel.addEventListener("change", function () { state.feature = sel.value; apply(); });
+  rows.forEach(function (r) {
+    r.classList.add("is-collapsed");
+    r.querySelector("[data-finding-toggle]").addEventListener("click", function (e) {
+      if (e.target.closest("form,a")) return;
+      r.classList.toggle("is-collapsed");
+    });
+    r.querySelectorAll("form[data-finding-action]").forEach(function (f) {
+      // Post into a hidden frame: the JSON reply updates the row, the page never reloads.
+      var fr = page.querySelector("iframe[name=finding-sink]");
+      if (!fr) {
+        fr = document.createElement("iframe"); fr.name = "finding-sink"; fr.hidden = true;
+        fr.title = "Saving"; page.appendChild(fr);
+      }
+      f.target = "finding-sink";
+      f.addEventListener("submit", function () {
+        var redirect = f.querySelector("input[name=redirect]");
+        if (redirect) redirect.disabled = true;  // ask for JSON, not the 303 back to the page
+        fr.onload = function () {
+          var j = null;
+          try { j = JSON.parse(fr.contentDocument.body.textContent); } catch (err) { j = null; }
+          if (redirect) redirect.disabled = false;
+          if (!j || !j.ok) { window.alert("Could not save. Is the site served with serve_site.py?"); return; }
+          r.setAttribute("data-status", j.status);
+          var bd = r.querySelector("[data-status-badge]");
+          bd.textContent = j.status; bd.className = "badge badge-" + j.status;
+          counts(); apply();
+        };
+      });
+    });
+  });
+  apply();
+})();
+
+/* Resync panel: start in place, poll /resync/status, reload the site when the run finishes. */
+(function () {
+  var send = window.fetch.bind(window);
+  var NOTE = { running: "running", done: "done", failed: "failed", needs_login: "needs login", skipped: "skipped" };
+  document.querySelectorAll(".rs-form").forEach(function (form) {
+    var timer = null;
+    var start = form.querySelector("[data-start]");
+    function paint(st) {
+      (st.steps || []).forEach(function (s) {
+        var li = form.querySelector('[data-step="' + s.key + '"]');
+        if (!li) return;
+        li.className = "rs-step rs-" + s.state;
+        li.querySelector(".rs-note").textContent = s.note || NOTE[s.state] || "";
+      });
+      var any = Object.keys(st.signin || {})[0];
+      var lab = form.querySelector("[data-signin-label]");
+      if (any && lab) lab.textContent = st.signin[any].label;
+    }
+    function poll() {
+      send("/resync/status", { headers: { Accept: "application/json" } })
+        .then(function (r) { return r.json(); })
+        .then(function (st) {
+          paint(st);
+          if (st.running) return;
+          clearInterval(timer);
+          if (start) { start.disabled = false; start.textContent = "Run again"; }
+          var failed = (st.steps || []).some(function (s) { return s.state === "failed" || s.state === "needs_login"; });
+          if (!failed) location.assign(location.href);
+        })
+        .catch(function () {});
+    }
+    form.addEventListener("submit", function (e) {
+      var btn = e.submitter;
+      var isLogin = btn && btn.hasAttribute("data-login");
+      e.preventDefault();
+      var body = new URLSearchParams(new FormData(form)).toString();
+      var url = isLogin ? btn.getAttribute("formaction") : form.getAttribute("action");
+      send(url, { method: "POST", body: body, headers: { Accept: "application/json",
+        "Content-Type": "application/x-www-form-urlencoded" } }).then(function () {
+        if (isLogin) return;
+        if (start) { start.disabled = true; start.textContent = "Running…"; }
+        clearInterval(timer);
+        timer = setInterval(poll, 1000);
+        poll();
+      });
+    });
+    if (location.protocol === "file:") return; // opened from disk: there is no server to ask
+    send("/resync/status", { headers: { Accept: "application/json" } }).then(function (r) { return r.json(); })
+      .then(function (st) { if (st.running) { timer = setInterval(poll, 1000); paint(st); } }).catch(function () {});
+  });
+})();
+
+/* Screens page (#187): Desktop/Phone switch and filters toggle visibility only; no reload. */
+(function () {
+  var root = document.querySelector("[data-sc]");
+  if (!root) return;
+  var vp = "desktop", flt = "all";
+  function apply() {
+    root.querySelectorAll("[data-sc-grid]").forEach(function (g) { g.hidden = g.getAttribute("data-vp") !== vp; });
+    root.querySelectorAll(".sc-card").forEach(function (c) {
+      c.hidden = flt !== "all" && c.getAttribute("data-flag") !== flt;
+    });
+  }
+  document.querySelectorAll("[data-sc-vp]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      vp = b.getAttribute("data-sc-vp");
+      document.querySelectorAll("[data-sc-vp]").forEach(function (x) { x.classList.toggle("on", x === b); });
+      apply();
+    });
+  });
+  document.querySelectorAll("[data-sc-filter]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      flt = b.getAttribute("data-sc-filter");
+      document.querySelectorAll("[data-sc-filter]").forEach(function (x) { x.classList.toggle("on", x === b); });
+      apply();
+    });
+  });
+  apply();
+})();
+
+/* Capture now: open the Resync panel and tick the capture checkbox when there is one. */
+document.querySelectorAll("[data-capture]").forEach(function (a) {
+  a.addEventListener("click", function () {
+    var box = document.querySelector("#resync-panel [data-resync-capture]");
+    if (box) box.checked = true;
+  });
+});
+
+/* #208: "Write it" in the wiki sidebar posts to the local server (wiki stages for one feature), then reloads. */
+document.querySelectorAll("button[data-write-wiki]").forEach(function (b) {
+  b.addEventListener("click", function (ev) {
+    var f = b.form;
+    if (!f || !window.fetch) return;
+    ev.preventDefault();
+    b.disabled = true; b.textContent = "Writing…";
+    fetch(f.getAttribute("action"), { method: "POST", headers: { "Accept": "application/json" } })
+      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+      .then(function (x) {
+        if (x.ok && x.d.ok) { location.href = x.d.id + ".html"; return; }
+        b.disabled = false; b.textContent = "Write it";
+        var li = b.closest("li"), m = li.querySelector(".ft-reason");
+        if (m) m.textContent = "Could not write: " + ((x.d && x.d.note) || "see the server log");
+      })
+      .catch(function () { b.disabled = false; b.textContent = "Write it"; });
+  });
+});
+
+/* #251: draft wiki pages post Confirm / Dismiss to the local server, then go back to the wiki index. */
+document.querySelectorAll("button[data-draft-action]").forEach(function (b) {
+  b.addEventListener("click", function (ev) {
+    var f = b.form;
+    if (!f || !window.fetch) return;
+    ev.preventDefault();
+    var label = b.textContent;
+    b.disabled = true; b.textContent = "Saving…";
+    fetch(f.getAttribute("action"), { method: "POST", headers: { "Accept": "application/json",
+      "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(new FormData(f)).toString() })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); location.href = "index.html"; })
+      .catch(function () { b.disabled = false; b.textContent = label; });
+  });
+});
+
+/* #251: "On this page" highlights the section in view. */
+(function () {
+  var nav = document.querySelector("nav.on-this-page");
+  if (!nav) return;
+  var links = Array.prototype.slice.call(nav.querySelectorAll('a[href^="#"]'));
+  var targets = links.map(function (a) { return document.getElementById(a.getAttribute("href").slice(1)); });
+  function mark(id) {
+    links.forEach(function (a) {
+      var on = a.getAttribute("href") === "#" + id;
+      a.classList.toggle("nav-current", on);
+      if (on) a.setAttribute("aria-current", "location"); else a.removeAttribute("aria-current");
+    });
+  }
+  function update() {
+    var cur = null;
+    targets.forEach(function (t) { if (t && t.getBoundingClientRect().top <= 120) cur = t; });
+    if (!cur) cur = targets.filter(Boolean)[0];
+    if (cur) mark(cur.id);
+  }
+  window.addEventListener("scroll", update, { passive: true });
+  window.addEventListener("hashchange", update);
+  update();
+})();
+
+// Pan and zoom viewer (#253): one viewer shared by the Map and Trace diagrams.
+// Drag empty space or Space + drag to pan, Ctrl/Cmd + scroll or pinch to zoom, toolbar,
+// F fits, arrow keys pan, minimap in the corner. Without JS the figure is a scrollable panel.
+(function () {
+  "use strict";
+  var MIN = 0.1, MAX = 4;
+  function el(tag, cls, txt) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (txt) e.textContent = txt;
+    return e;
+  }
+  function init(fig) {
+    var content = fig.firstElementChild;
+    if (!content) return;
+    var view = el("div", "pz-view"), stage = el("div", "pz-stage"), bar = el("div", "pz-bar");
+    var mini = el("div", "pz-mini"), box = el("div", "pz-mini-box");
+    view.tabIndex = 0;
+    view.setAttribute("role", "group");
+    view.setAttribute("aria-label", "Diagram viewer. Drag to pan, Ctrl or Cmd and scroll to zoom, F to fit.");
+    while (fig.firstChild) stage.appendChild(fig.firstChild);
+    var pct = el("span", "pz-pct", "100%");
+    pct.setAttribute("aria-live", "polite");
+    function btn(label, text, fn) {
+      var b = el("button", "pz-btn", text);
+      b.type = "button"; b.setAttribute("aria-label", label);
+      b.addEventListener("click", function () { fn(); view.focus(); });
+      bar.appendChild(b); return b;
+    }
+    var s = 1, x = 0, y = 0, cw = 1, ch = 1;
+    function vw() { return view.clientWidth; }
+    function vh() { return view.clientHeight; }
+    function measure() {
+      cw = stage.offsetWidth || 1; ch = stage.offsetHeight || 1;
+    }
+    function apply() {
+      stage.style.transform = "translate(" + x + "px," + y + "px) scale(" + s + ")";
+      pct.textContent = Math.round(s * 100) + "%";
+      var k = mini.clientWidth / cw, kh = mini.clientHeight / ch;
+      k = Math.min(k, kh);
+      box.style.left = Math.max(0, -x / s * k) + "px";
+      box.style.top = Math.max(0, -y / s * k) + "px";
+      box.style.width = Math.min(mini.clientWidth, vw() / s * k) + "px";
+      box.style.height = Math.min(mini.clientHeight, vh() / s * k) + "px";
+      mini.hidden = (cw * s <= vw() && ch * s <= vh());
+    }
+    function zoomAt(f, px, py) {
+      var n = Math.max(MIN, Math.min(MAX, s * f));
+      x = px - (px - x) * (n / s); y = py - (py - y) * (n / s); s = n; apply();
+    }
+    function center() { x = (vw() - cw * s) / 2; y = Math.max(0, (vh() - ch * s) / 2); }
+    function fit() {
+      measure();
+      s = Math.max(MIN, Math.min(1, (vw() - 16) / cw, (vh() - 16) / ch));
+      center(); apply();
+    }
+    function one() { measure(); s = 1; x = 0; y = 0; apply(); }
+    btn("Zoom out", "−", function () { zoomAt(1 / 1.25, vw() / 2, vh() / 2); });
+    bar.appendChild(pct);
+    btn("Zoom in", "+", function () { zoomAt(1.25, vw() / 2, vh() / 2); });
+    btn("Fit to view", "Fit", fit);
+    btn("Actual size", "100%", one);
+    mini.appendChild(box);
+    view.appendChild(stage); view.appendChild(bar); view.appendChild(mini);
+    fig.appendChild(view);
+    fig.classList.add("pz");
+
+    var space = false, drag = null, moved = false;
+    view.addEventListener("keydown", function (e) {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      var k = e.key, step = 60, h = true;
+      if (k === " ") { space = true; view.classList.add("pz-space"); }
+      else if (k === "f" || k === "F") fit();
+      else if (k === "+" || k === "=") zoomAt(1.25, vw() / 2, vh() / 2);
+      else if (k === "-") zoomAt(1 / 1.25, vw() / 2, vh() / 2);
+      else if (k === "ArrowLeft") { x += step; apply(); }
+      else if (k === "ArrowRight") { x -= step; apply(); }
+      else if (k === "ArrowUp") { y += step; apply(); }
+      else if (k === "ArrowDown") { y -= step; apply(); }
+      else h = false;
+      if (h) e.preventDefault();
+    });
+    view.addEventListener("keyup", function (e) {
+      if (e.key === " ") { space = false; view.classList.remove("pz-space"); }
+    });
+    view.addEventListener("blur", function () { space = false; view.classList.remove("pz-space"); });
+    view.addEventListener("wheel", function (e) {
+      if (!(e.ctrlKey || e.metaKey)) return; // plain scroll keeps scrolling the page
+      e.preventDefault();
+      var r = view.getBoundingClientRect();
+      zoomAt(Math.exp(-e.deltaY * 0.01), e.clientX - r.left, e.clientY - r.top);
+    }, {passive: false});
+    var pts = {}, pinch = 0;
+    function dist() {
+      var p = Object.keys(pts).map(function (k) { return pts[k]; });
+      return Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
+    }
+    view.addEventListener("pointerdown", function (e) {
+      if (e.target.closest(".pz-bar, .pz-mini")) return;
+      pts[e.pointerId] = {x: e.clientX, y: e.clientY};
+      if (Object.keys(pts).length === 2) { pinch = dist(); drag = null; return; }
+      var onNode = e.target.closest(".mp-box, .node-link, a, button");
+      if (onNode && !space) return;
+      drag = {x: e.clientX, y: e.clientY, ox: x, oy: y}; moved = false;
+      view.classList.add("pz-drag");
+      try { view.setPointerCapture(e.pointerId); } catch (_) {}
+      e.preventDefault(); view.focus();
+    });
+    view.addEventListener("pointermove", function (e) {
+      if (pts[e.pointerId]) pts[e.pointerId] = {x: e.clientX, y: e.clientY};
+      if (Object.keys(pts).length === 2 && pinch) {
+        var d = dist(), r = view.getBoundingClientRect(), p = Object.keys(pts).map(function (k) { return pts[k]; });
+        zoomAt(d / pinch, (p[0].x + p[1].x) / 2 - r.left, (p[0].y + p[1].y) / 2 - r.top);
+        pinch = d; return;
+      }
+      if (!drag) return;
+      var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (Math.abs(dx) + Math.abs(dy) > 3) moved = true;
+      x = drag.ox + dx; y = drag.oy + dy; apply();
+    });
+    function up(e) {
+      delete pts[e.pointerId]; pinch = 0;
+      if (drag) { drag = null; view.classList.remove("pz-drag"); }
+    }
+    view.addEventListener("pointerup", up);
+    view.addEventListener("pointercancel", up);
+    view.addEventListener("click", function (e) {
+      if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; }
+    }, true);
+    mini.addEventListener("pointerdown", function (e) {
+      e.preventDefault();
+      var r = mini.getBoundingClientRect(), k = Math.min(mini.clientWidth / cw, mini.clientHeight / ch);
+      x = vw() / 2 - ((e.clientX - r.left) / k) * s;
+      y = vh() / 2 - ((e.clientY - r.top) / k) * s; apply();
+    });
+    window.addEventListener("resize", apply);
+    // Centre a diagram element in the view at a readable zoom (#255).
+    fig.pzCenter = function (node) {
+      measure();
+      if (s < 1) s = 1;
+      var sr = stage.getBoundingClientRect(), nr = node.getBoundingClientRect();
+      var cx = (nr.left - sr.left + nr.width / 2) / (stage.getBoundingClientRect().width / cw || 1);
+      var cy = (nr.top - sr.top + nr.height / 2) / (stage.getBoundingClientRect().height / ch || 1);
+      x = vw() / 2 - cx * s; y = vh() / 2 - cy * s; apply();
+    };
+    // A feature section can start hidden; fit the first time it has a size.
+    if (view.clientWidth) fit();
+    else if (window.ResizeObserver) {
+      var ro = new ResizeObserver(function () {
+        if (view.clientWidth) { ro.disconnect(); fit(); }
+      });
+      ro.observe(view);
+    }
+  }
+  document.querySelectorAll("figure.mp-diagram, figure.trace-diagram").forEach(init);
+})();

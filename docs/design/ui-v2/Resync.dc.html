@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Resync with screen capture</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500&amp;family=Instrument+Serif&amp;display=swap">
+<style>
+body{margin:0;background:#f5f5f5}
+a{color:#2e5aa8}a:hover{color:#1f3f78}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #f5f5f5; font-family: Geist, system-ui, sans-serif; color: #2d3142; display: flex; flex-direction: column">
+  <dc-import name="TopBar" active="Overview" project="Perf-coach" hint-size="100%,72px"></dc-import>
+
+  <div style="flex: 1; display: flex; flex-wrap: wrap; justify-content: flex-end; background: rgba(45,49,66,0.28)">
+    <div aria-hidden="true" style="flex: 999 1 400px; min-width: 0"></div>
+    <section aria-labelledby="rs-h" style="flex: 1 1 420px; max-width: 520px; box-sizing: border-box; background: #ffffff; border-left: 1px solid #d9dce3; padding: 28px; display: flex; flex-direction: column; gap: 22px">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px">
+        <div>
+          <h1 id="rs-h" style="margin: 0; font: 400 36px/1.1 'Instrument Serif', serif">Resync</h1>
+          <p style="margin: 6px 0 0; font-size: 14px; color: #4f5d75">Re-reads the code and the running app, then rebuilds these pages. Localhost only.</p>
+        </div>
+        <a href="Main.dc.html" aria-label="Close" style="display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 8px; border: 1px solid #c9cdd6; color: #2d3142; text-decoration: none; font-size: 20px">×</a>
+      </div>
+
+      <fieldset style="border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px">
+        <legend style="font-weight: 600; font-size: 14px; margin-bottom: 8px">What to resync</legend>
+        <label style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border: 1.5px solid #2d3142; border-radius: 8px; font-size: 15px"><input type="radio" name="scope" checked> Perf-coach only <span style="margin-left: auto; font-size: 13px; color: #4f5d75">about 2 min</span></label>
+        <label style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border: 1px solid #c9cdd6; border-radius: 8px; font-size: 15px"><input type="radio" name="scope"> All 5 projects <span style="margin-left: auto; font-size: 13px; color: #4f5d75">about 8 min</span></label>
+      </fieldset>
+
+      <fieldset style="border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px">
+        <legend style="font-weight: 600; font-size: 14px; margin-bottom: 8px">Options</legend>
+        <label style="display: flex; align-items: flex-start; gap: 10px; font-size: 15px"><input type="checkbox" checked style="margin-top: 3px"><span><b>Capture screens from UAT</b><br><span style="font-size: 13px; color: #4f5d75">Opens [UAT url] in a headless browser. Never production.</span></span></label>
+        <label style="display: flex; align-items: flex-start; gap: 10px; font-size: 15px; padding-left: 26px"><input type="checkbox" checked style="margin-top: 3px"><span>Desktop and phone sizes</span></label>
+        <div style="margin-left: 26px; padding: 12px 14px; border: 1px solid #d9dce3; border-radius: 8px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.45">
+          <span style="display: flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; border-radius: 5px; background: #2f7d4f; flex: none"></span><b>Signed in as the test athlete</b></span>
+          <span style="color: #4f5d75">UAT test login via LOOKOUT_UAT_TOKEN. If it is not set, Lookout uses your saved session (expires in 3 days).</span>
+          <span style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center"><button type="button" style="min-height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid #2d3142; background: #ffffff; color: #2d3142; font: 600 14px Geist, sans-serif">Log in to UAT</button><span style="color: #4f5d75">Opens a Chrome window on the Mac mini. Sign in, then close it.</span></span>
+        </div>
+        <label style="display: flex; align-items: flex-start; gap: 10px; font-size: 15px"><input type="checkbox" style="margin-top: 3px"><span><b>Run LLM steps</b><br><span style="font-size: 13px; color: #4f5d75">Naming, wiki narrative, decision suggestions. Uses the ICA API.</span></span></label>
+      </fieldset>
+
+      <button type="button" onClick="{{start}}" style="min-height: 48px; border-radius: 10px; border: 0; background: #2d3142; color: #ffffff; font: 600 16px Geist, sans-serif; cursor: pointer">{{buttonLabel}}</button>
+
+      <section aria-label="Progress" style="display: flex; flex-direction: column; gap: 2px">
+        <sc-for list="{{steps}}" as="step" hint-placeholder-count="7">
+          <div style="display: flex; align-items: center; gap: 12px; min-height: 40px; border-bottom: 1px solid #eceef2">
+            <span style="{{step.dotStyle}}">{{step.mark}}</span>
+            <span style="flex: 1; font-size: 14px">{{step.label}}</span>
+            <span style="font: 12px 'Geist Mono', monospace; color: #4f5d75">{{step.note}}</span>
+          </div>
+        </sc-for>
+      </section>
+
+      <div style="padding: 12px 14px; border-radius: 8px; background: #fdf6f3; border: 1px solid #f3dcd2; font-size: 13px; line-height: 1.5">If a step fails, the rest still runs. The project home shows what failed and how to fix it, for example: <b>UAT session expired: Log in to UAT, or set LOOKOUT_UAT_TOKEN.</b></div>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1180}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { at: -1, shots: 0 }; }
+  componentWillUnmount() { clearInterval(this.timer); }
+  renderVals() {
+    const labels = ['Pull latest code', 'Read the code index', 'Features and graphs', 'Capture screens from UAT', 'Diagrams', 'Wiki and findings', 'Build the site'];
+    const at = this.state.at;
+    const steps = labels.map((label, i) => {
+      const done = at > i || at >= labels.length;
+      const running = at === i;
+      let note = done ? 'done' : running ? 'running' : '';
+      if (i === 3 && running) note = this.state.shots + ' of 22 shots';
+      if (i === 3 && done) note = '22 shots, 2 changed';
+      return {
+        label, note,
+        mark: done ? '✓' : running ? '•' : String(i + 1),
+        dotStyle: 'flex: none; width: 24px; height: 24px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font: 600 12px Geist, sans-serif; ' +
+          (done ? 'background: #2d3142; color: #ffffff' : running ? 'background: #bf4520; color: #ffffff' : 'background: #eceef2; color: #4f5d75')
+      };
+    });
+    const start = () => {
+      clearInterval(this.timer);
+      this.setState({ at: 0, shots: 0 });
+      this.timer = setInterval(() => {
+        const s = this.state;
+        if (s.at === 3 && s.shots < 22) { this.setState({ shots: s.shots + 2 }); return; }
+        if (s.at >= labels.length) { clearInterval(this.timer); return; }
+        this.setState({ at: s.at + 1 });
+      }, 450);
+    };
+    const finished = at >= labels.length;
+    return { steps, start, buttonLabel: at < 0 ? 'Start resync' : finished ? 'Run again' : 'Running…' };
+  }
+}
+</script>
+</body>
+</html>

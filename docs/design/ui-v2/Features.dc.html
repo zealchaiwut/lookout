@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Perf-coach feature review</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500&amp;family=Instrument+Serif&amp;display=swap">
+<style>
+body{margin:0;background:#f5f5f5}
+a{color:#2e5aa8}a:hover{color:#1f3f78}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #f5f5f5; font-family: Geist, system-ui, sans-serif; color: #2d3142; display: flex; flex-direction: column">
+  <dc-import name="TopBar" active="Features" project="Perf-coach" hint-size="100%,72px"></dc-import>
+
+  <main style="box-sizing: border-box; width: 100%; max-width: 1440px; margin: 0 auto; padding: 28px 40px 24px; display: flex; flex-direction: column; gap: 20px">
+    <section style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 20px">
+      <div style="flex: 1 1 420px">
+        <h1 style="margin: 0; font: 400 44px/1.1 'Instrument Serif', serif">Features</h1>
+        <p style="margin: 6px 0 0; font-size: 16px; color: #4f5d75">Lookout found these in the code. Confirm the real features, merge pieces of the same one, dismiss the rest.</p>
+      </div>
+      <div style="flex: 0 1 380px; display: flex; flex-direction: column; gap: 6px">
+        <div style="display: flex; justify-content: space-between; font-size: 14px"><b>{{reviewed}} of 156 reviewed</b><span style="color: #4f5d75">{{confirmedCount}} confirmed</span></div>
+        <div style="height: 8px; border-radius: 4px; background: #dfe2e8; overflow: hidden"><div style="height: 8px; width: {{progress}}; background: #2d3142"></div></div>
+      </div>
+    </section>
+
+    <section aria-label="Filters" style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+      <button type="button" style="min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #2d3142; background: #2d3142; color: #ffffff; font: 500 14px Geist, sans-serif">To review · 151</button>
+      <button type="button" style="min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #c9cdd6; background: #ffffff; color: #2d3142; font: 500 14px Geist, sans-serif">Confirmed · 5</button>
+      <button type="button" style="min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #c9cdd6; background: #ffffff; color: #2d3142; font: 500 14px Geist, sans-serif">Dismissed · 0</button>
+      <span style="width: 1px; height: 28px; background: #d9dce3; margin: 0 6px"></span>
+      <button type="button" style="min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #c9cdd6; background: #ffffff; color: #2d3142; font: 500 14px Geist, sans-serif">Has a screen</button>
+      <button type="button" style="min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #c9cdd6; background: #ffffff; color: #2d3142; font: 500 14px Geist, sans-serif">Likely duplicates</button>
+      <span style="margin-left: auto; font: 13px 'Geist Mono', monospace; color: #4f5d75">C confirm · M merge · D dismiss · J/K next</span>
+    </section>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+      <section aria-label="Suggestions" style="flex: 1 1 420px; max-width: 520px; background: #ffffff; border: 1px solid #d9dce3; border-radius: 12px; overflow: hidden">
+        <div style="padding: 12px 16px; border-bottom: 1px solid #eceef2; display: flex; justify-content: space-between; font-size: 13px; color: #4f5d75"><span>Area: <b style="color: #2d3142">Racing</b> · 6 suggestions</span><a href="#">Next area →</a></div>
+        <sc-for list="{{items}}" as="item" hint-placeholder-count="6">
+          <button type="button" onClick="{{item.pick}}" style="{{item.rowStyle}}">
+            <span style="display: flex; flex-direction: column; gap: 2px; min-width: 0; text-align: left">
+              <b style="font-size: 15px">{{item.label}}</b>
+              <span style="font: 12px 'Geist Mono', monospace; color: #4f5d75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{item.entry}}</span>
+            </span>
+            <span style="{{item.badgeStyle}}">{{item.statusLabel}}</span>
+          </button>
+        </sc-for>
+      </section>
+
+      <section aria-label="Selected suggestion" style="flex: 999 1 560px; min-width: 0; background: #ffffff; border: 1px solid #d9dce3; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 18px">
+        <div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px">
+          <div style="flex: 1 1 300px">
+            <div style="font: 500 12px 'Geist Mono', monospace; color: #4f5d75; text-transform: uppercase">Suggested · Racing</div>
+            <h2 style="margin: 4px 0 6px; font: 400 34px/1.1 'Instrument Serif', serif">{{sel.label}}</h2>
+            <p style="margin: 0; font-size: 15px; line-height: 1.5; color: #2d3142">{{sel.summary}}</p>
+          </div>
+          <span style="{{sel.badgeStyle}}">{{sel.statusLabel}}</span>
+        </div>
+
+        <div style="display: flex; flex-wrap: wrap; gap: 8px">
+          <button type="button" onClick="{{confirm}}" style="min-height: 44px; padding: 0 18px; border-radius: 8px; border: 1px solid #2d3142; background: #2d3142; color: #ffffff; font: 600 15px Geist, sans-serif">Confirm</button>
+          <label style="display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 6px 0 12px; border: 1px solid #c9cdd6; border-radius: 8px; font-size: 15px">Merge into
+            <select style="min-height: 34px; border: 0; background: #f5f5f5; border-radius: 6px; font: 14px Geist, sans-serif; color: #2d3142; padding: 0 6px"><option>Race finish estimate</option><option>Training load</option></select>
+          </label>
+          <button type="button" style="min-height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid #c9cdd6; background: #ffffff; color: #2d3142; font: 500 15px Geist, sans-serif">Rename</button>
+          <button type="button" onClick="{{dismiss}}" style="min-height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid #c9cdd6; background: #ffffff; color: #2d3142; font: 500 15px Geist, sans-serif">Dismiss</button>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px">
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <b style="font-size: 14px">Where you see it</b>
+            <dc-import name="Shot" kind="cards" url="uat.perf-coach/races" caption="UAT · Races · 7 Dec 12:29" h="{{ 190 }}" hint-size="100%,190px"></dc-import>
+            <a href="Screens.dc.html" style="font-size: 13px">All captures of this screen →</a>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 10px; font-size: 14px">
+            <b>Evidence</b>
+            <span><span style="color: #4f5d75">Entry point</span><br><a href="#" style="font-family: 'Geist Mono', monospace">{{sel.entry}}</a></span>
+            <span><span style="color: #4f5d75">Files</span><br><a href="#" style="font-family: 'Geist Mono', monospace">backend/services/race_calibration.py</a><br><a href="#" style="font-family: 'Geist Mono', monospace">backend/routers/calibration_sprint.py</a></span>
+            <span><span style="color: #4f5d75">Found by</span><br>code index (route) and LLM naming</span>
+            <span style="padding: 10px 12px; border-radius: 8px; background: #fdf6f3; border: 1px solid #f3dcd2; line-height: 1.45"><b>Looks like part of Race finish estimate.</b> It shares 2 files and is called by estimate_race_finish.</span>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <footer style="display: flex; justify-content: flex-end; font: 12px 'Geist Mono', monospace; color: #4f5d75">develop · 4af9811951e6 · built 2026-12-07 12:29</footer>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      sel: 'race-cal',
+      status: {}
+    };
+  }
+  renderVals() {
+    const base = [
+      { id: 'race-cal', label: 'Race calibration', entry: 'POST /api/calibration-sprint', summary: 'Adjusts race predictions using a recent all-out effort, so estimates match how you actually race.' },
+      { id: 'riegel', label: 'Riegel scaling', entry: 'riegel.py::predict_time', summary: 'Scales a known race time to another distance with the Riegel formula.' },
+      { id: 'race-modal', label: 'Race setup modal', entry: 'frontend/pages/races.html', summary: 'Lets you add a target race with date and distance.' },
+      { id: 'races-api', label: 'Races list', entry: 'GET /api/races', summary: 'Lists upcoming and past races for the athlete.' },
+      { id: 'pr', label: 'Personal records', entry: 'GET /api/personal-records', summary: 'Best times per distance from synced runs.' },
+      { id: 'season', label: 'Race-first season', entry: 'season_plan.py::build_season', summary: 'Builds the season backwards from the A race.' }
+    ];
+    const st = this.state.status;
+    const labelOf = (s) => s === 'confirmed' ? 'Confirmed' : s === 'dismissed' ? 'Dismissed' : 'To review';
+    const badge = (s) => 'flex: none; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 500; ' +
+      (s === 'confirmed' ? 'background: #e6f2ea; color: #1f6b3d' : s === 'dismissed' ? 'background: #eceef2; color: #4f5d75' : 'background: #fbeee8; color: #a63a19');
+    const items = base.map((b) => ({
+      ...b,
+      statusLabel: labelOf(st[b.id]),
+      badgeStyle: badge(st[b.id]),
+      rowStyle: 'width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; padding: 10px 16px; border: 0; border-bottom: 1px solid #eceef2; font-family: Geist, sans-serif; color: #2d3142; cursor: pointer; ' +
+        (b.id === this.state.sel ? 'background: #eef1f7; box-shadow: inset 3px 0 0 #bf4520' : 'background: #ffffff'),
+      pick: () => this.setState({ sel: b.id })
+    }));
+    const sel = items.find((i) => i.id === this.state.sel) || items[0];
+    const setStatus = (s) => () => {
+      const next = { ...st, [sel.id]: s };
+      const idx = base.findIndex((b) => b.id === sel.id);
+      const nxt = base[(idx + 1) % base.length].id;
+      this.setState({ status: next, sel: nxt });
+    };
+    const done = Object.keys(st).length;
+    const conf = Object.values(st).filter((v) => v === 'confirmed').length;
+    return {
+      items, sel,
+      confirm: setStatus('confirmed'), dismiss: setStatus('dismissed'),
+      reviewed: 5 + done, confirmedCount: 5 + conf,
+      progress: Math.round(((5 + done) / 156) * 100) + '%'
+    };
+  }
+}
+</script>
+</body>
+</html>

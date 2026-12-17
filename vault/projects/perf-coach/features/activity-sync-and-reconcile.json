@@ -1,0 +1,268 @@
+{
+  "schema_version": "1",
+  "target": "perf-coach",
+  "slug": "activity-sync-and-reconcile",
+  "title": "Activity sync and reconcile",
+  "summary": "Reconcile Strava and Stryd activities into unified workout records with metrics computation and stream ingestion.",
+  "traced_at": "2026-12-02T11:35:28Z",
+  "commit_sha": "5b08518543f5583624698ec61b13afdeba624c7f",
+  "entry_points": [
+    "post_sync_strava",
+    "strava_reconcile"
+  ],
+  "nodes": [
+    {
+      "id": "post_sync_strava",
+      "type": "db",
+      "title": "POST /api/strava/sync",
+      "runtime": "render",
+      "file": "backend/main.py",
+      "symbol": "post_sync_strava",
+      "line_start": 10950,
+      "line_end": 11034,
+      "reads": [
+        "StravaToken",
+        "SyncJob"
+      ],
+      "writes": [
+        "SyncJob"
+      ],
+      "summary": "Creates a Strava sync job and triggers background activity synchronization."
+    },
+    {
+      "id": "strava_reconcile",
+      "type": "api",
+      "title": "POST /api/strava/reconcile",
+      "runtime": "render",
+      "file": "backend/main.py",
+      "symbol": "strava_reconcile",
+      "line_start": 11038,
+      "line_end": 11041,
+      "reads": [],
+      "writes": [],
+      "summary": "Reconciles unlinked Strava activities into existing or new workout records."
+    },
+    {
+      "id": "reconcile_strava_to_workouts",
+      "type": "db",
+      "title": "reconcile_strava_to_workouts",
+      "runtime": "render",
+      "file": "backend/services/workout_reconcile.py",
+      "symbol": "reconcile_strava_to_workouts",
+      "line_start": 45,
+      "line_end": 160,
+      "reads": [
+        "StravaActivity",
+        "Workout",
+        "RemovedActivity"
+      ],
+      "writes": [
+        "Workout"
+      ],
+      "summary": "Converts unlinked Strava activities into workout records by matching to existing workouts or creating new ones."
+    },
+    {
+      "id": "reconcile_workouts",
+      "type": "db",
+      "title": "reconcile_workouts",
+      "runtime": "render",
+      "file": "backend/services/reconcile.py",
+      "symbol": "reconcile_workouts",
+      "line_start": 244,
+      "line_end": 519,
+      "reads": [
+        "StravaActivity",
+        "StrydActivity",
+        "Workout",
+        "RemovedActivity"
+      ],
+      "writes": [
+        "Workout",
+        "WorkoutSplit",
+        "ActivityStream"
+      ],
+      "summary": "Merges Strava and Stryd source activities into unified workouts, syncs splits, and queues downstream processing."
+    },
+    {
+      "id": "compute_run_metrics",
+      "type": "db",
+      "title": "compute_run_metrics",
+      "runtime": "render",
+      "file": "backend/services/reconcile.py",
+      "symbol": "compute_run_metrics",
+      "line_start": 522,
+      "line_end": 600,
+      "reads": [
+        "UserPreferences",
+        "Workout",
+        "WorkoutSplit"
+      ],
+      "writes": [
+        "Workout"
+      ],
+      "summary": "Computes zone2_minutes and TSS for runs from splits; triggers habit autofill for affected weeks."
+    },
+    {
+      "id": "_update_duration_curves",
+      "type": "db",
+      "title": "_update_duration_curves",
+      "runtime": "render",
+      "file": "backend/services/reconcile.py",
+      "symbol": "_update_duration_curves",
+      "line_start": 603,
+      "line_end": 625,
+      "reads": [
+        "Workout"
+      ],
+      "writes": [],
+      "summary": "Rebuilds best-effort duration curves for each touched run workout."
+    },
+    {
+      "id": "_ingest_streams",
+      "type": "db",
+      "title": "_ingest_streams",
+      "runtime": "render",
+      "file": "backend/services/reconcile.py",
+      "symbol": "_ingest_streams",
+      "line_start": 153,
+      "line_end": 218,
+      "reads": [
+        "StravaActivity",
+        "StrydActivity"
+      ],
+      "writes": [
+        "ActivityStream"
+      ],
+      "summary": "Ingests time-series activity stream data (power, HR, cadence) and computes Normalized Power from power samples."
+    },
+    {
+      "id": "compute_best_values",
+      "type": "python",
+      "title": "compute_best_values",
+      "runtime": "render",
+      "file": "backend/services/workout_merge.py",
+      "symbol": "compute_best_values",
+      "line_start": 30,
+      "line_end": 71,
+      "reads": [],
+      "writes": [],
+      "summary": "Selects best field values across manual overrides \u2192 Strava \u2192 Stryd \u2192 workout with HR sanitization."
+    },
+    {
+      "id": "_make_proxy",
+      "type": "python",
+      "title": "_make_proxy",
+      "runtime": "render",
+      "file": "backend/services/reconcile.py",
+      "symbol": "_make_proxy",
+      "line_start": 48,
+      "line_end": 80,
+      "reads": [],
+      "writes": [],
+      "summary": "Builds a SimpleNamespace compatible with compute_best_values, attaching both source activities for precedence evaluation."
+    },
+    {
+      "id": "_apply_best",
+      "type": "python",
+      "title": "_apply_best",
+      "runtime": "render",
+      "file": "backend/services/reconcile.py",
+      "symbol": "_apply_best",
+      "line_start": 83,
+      "line_end": 97,
+      "reads": [],
+      "writes": [],
+      "summary": "Applies best-value computation results to a workout row."
+    },
+    {
+      "id": "_apply_stryd_metrics",
+      "type": "python",
+      "title": "_apply_stryd_metrics",
+      "runtime": "render",
+      "file": "backend/services/reconcile.py",
+      "symbol": "_apply_stryd_metrics",
+      "line_start": 100,
+      "line_end": 125,
+      "reads": [],
+      "writes": [],
+      "summary": "Copies Stryd power, cadence, stride, and treadmill-normalized metrics onto a workout row."
+    },
+    {
+      "id": "_sync_splits",
+      "type": "db",
+      "title": "_sync_splits",
+      "runtime": "render",
+      "file": "backend/services/reconcile.py",
+      "symbol": "_sync_splits",
+      "line_start": 128,
+      "line_end": 150,
+      "reads": [
+        "WorkoutSplit"
+      ],
+      "writes": [
+        "WorkoutSplit"
+      ],
+      "summary": "Replaces a workout's km-splits from Stryd activity's computed splits."
+    }
+  ],
+  "edges": [
+    {
+      "from": "post_sync_strava",
+      "to": "reconcile_workouts",
+      "kind": "triggers"
+    },
+    {
+      "from": "strava_reconcile",
+      "to": "reconcile_strava_to_workouts",
+      "kind": "calls"
+    },
+    {
+      "from": "reconcile_workouts",
+      "to": "_make_proxy",
+      "kind": "calls"
+    },
+    {
+      "from": "reconcile_workouts",
+      "to": "compute_best_values",
+      "kind": "calls"
+    },
+    {
+      "from": "reconcile_workouts",
+      "to": "_apply_best",
+      "kind": "calls"
+    },
+    {
+      "from": "reconcile_workouts",
+      "to": "_apply_stryd_metrics",
+      "kind": "calls"
+    },
+    {
+      "from": "reconcile_workouts",
+      "to": "_sync_splits",
+      "kind": "calls"
+    },
+    {
+      "from": "reconcile_workouts",
+      "to": "_ingest_streams",
+      "kind": "calls"
+    },
+    {
+      "from": "reconcile_workouts",
+      "to": "compute_run_metrics",
+      "kind": "calls"
+    },
+    {
+      "from": "reconcile_workouts",
+      "to": "_update_duration_curves",
+      "kind": "calls"
+    }
+  ],
+  "open_questions": [
+    "What is the full implementation of sync_strava_activities (backend/services/strava_sync)? Does it fetch activities and then call reconcile_workouts?",
+    "What is the complete schema of StravaToken, SyncJob, StravaActivity, StrydActivity, Workout, RemovedActivity, WorkoutSplit, ActivityStream models from backend/models.py?",
+    "What external services or APIs does the Strava sync integrate with (Strava API endpoint URLs, auth flow)?",
+    "What is estimate_tss_for_workout from backend/services/tss.py and how does it select between power/pace/HR formulas?",
+    "What is recompute_autofill_for_week (backend/services/habit_autofill) and how does it link habit logs to workout metrics?",
+    "What is update_athlete_power_curve (backend/services/duration_curve_best_effort) and how are duration curves computed?"
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "schema_version": "1",
+  "target": "perf-coach",
+  "slug": "coach-week-import",
+  "title": "Coach Week Import Feature Flow",
+  "summary": "Bulk import of planned training sessions for a coaching week through a REST API endpoint.",
+  "traced_at": "2026-12-02T11:38:57Z",
+  "commit_sha": "5b08518543f5583624698ec61b13afdeba624c7f",
+  "entry_points": [
+    "create_planned_sessions_bulk"
+  ],
+  "nodes": [
+    {
+      "id": "create_planned_sessions_bulk",
+      "type": "db",
+      "title": "Bulk Create Planned Sessions",
+      "runtime": "render",
+      "file": "backend/main.py",
+      "symbol": "main.create_planned_sessions_bulk",
+      "line_start": 7696,
+      "line_end": 7718,
+      "reads": [],
+      "writes": [
+        "PlannedSession"
+      ],
+      "summary": "Creates multiple planned training sessions in bulk from an input array."
+    }
+  ],
+  "edges": [],
+  "open_questions": [
+    "Source code not provided for helper functions: _validate_planned_type (line 7402), _validate_planned_date (line 7412), _planned_session_dict (line 7472)",
+    "What is the UI or client entry point that initiates the coach week import?",
+    "Are there downstream effects when planned sessions are created (e.g., notifications, reconciliation jobs)?",
+    "What other functions comprise the full coach-week-import feature beyond bulk session creation?"
+  ]
+}
