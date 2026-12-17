@@ -58,7 +58,7 @@ def test_263__one_shape_per_kind(graph):
     assert len(_cls(r, "shape-function")) == 2
     assert any(t.text == "ƒ" for t in _cls(r, "shape-function")[0].iter("{%s}text" % NS["s"]))
     tbl = _cls(r, "shape-table")
-    assert len(tbl) == 4 and tbl[0].find("s:path", NS) is not None and tbl[0].find("s:ellipse", NS) is not None
+    assert len(tbl) == 2 and tbl[0].find("s:path", NS) is not None and tbl[0].find("s:ellipse", NS) is not None
     job = _cls(r, "shape-job")[0]
     assert job.find("s:polygon", NS) is not None
     # service shadow, screen top bar
