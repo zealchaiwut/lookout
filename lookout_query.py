@@ -584,3 +584,186 @@ def impact(project, target, budget=2000, vault=None) -> dict:
         r["truncated"] = True
     r.update(tokens=estimate_tokens(md), markdown=md)
     return r
+
+
+# ---- trace and decisions --------------------------------------------------------------
+
+_STAGE_HEAD = {"screen": "Screen", "route": "Route", "service": "Service",
+               "function": "Functions"}
+
+
+def _trace_graphs(project, vault) -> dict:
+    pdir = _project_dir(project, vault)
+    out = {}
+    for f in _load(project, vault)["features"]:
+        g = _graph(pdir / "features" / f'{f["id"]}.json')
+        if g.get("nodes"):
+            g.setdefault("title", f["label"])
+            out[f["id"]] = g
+    return out
+
+
+def _render_trace(r: dict) -> str:
+    lines = [f'# Trace: {r["symptom"]}']
+    if not r.get("feature"):
+        lines.append("_No traced feature matches this symptom._")
+        return "\n".join(lines) + "\n"
+    lines.append(f'Most likely feature: {r["label"]} ({r["feature"]})'
+                 + (f" — {NOT_CONFIRMED}" if r["status"] != CONFIRMED else ""))
+    for st in r["stages"]:
+        lines += ["", f'## {st["stage"]}']
+        for s in st["steps"]:
+            focal = " ← likely" if s.get("focal") else ""
+            lines.append(f'- {s["title"]}' + (f' (`{s["symbol"]}`)' if s.get("symbol") else "")
+                         + (f' — {s["cite"]}' if s["cite"] else "") + focal)
+    if r["also"]:
+        lines += ["", "Also possible: " + ", ".join(f'{a["label"]} ({a["id"]})' for a in r["also"])]
+    lines += ["", f'_Built from commit `{r["commit"] or "unknown"}`._']
+    return "\n".join(lines) + "\n"
+
+
+def trace(project, symptom, budget=2500, vault=None) -> dict:
+    """Where does a symptom come from? Ranks features with the Trace symptom search and
+    returns the call path route -> service -> functions -> tables, each step with file:line.
+
+    Returns {project, symptom, feature, label, status, commit, stages, also, tokens, markdown};
+    `feature` is None when nothing matches. A suggested feature is labelled not confirmed."""
+    import trace_view
+    graphs = _trace_graphs(project, vault)
+    feats = {f["id"]: f for f in _load(project, vault)["features"]}
+    r = {"project": project, "symptom": symptom, "feature": None, "stages": [], "also": [],
+         "commit": None, "label": None, "status": None}
+    hits = []
+    if graphs:
+        extras = trace_view.search_extras(Path(vault or vault_root()), project, graphs)
+        entries = trace_view.build_index(graphs, extras)
+        for h in trace_view.search(entries, symptom, limit=50):
+            fs = h.get("features") or [h["feature"]]
+            for fid in fs:
+                if fid not in hits:
+                    hits.append(fid)
+    if hits:
+        fid = hits[0]
+        g, f = graphs[fid], feats[fid]
+        tg = trace_view.build_trace_graph(g, symptom)
+        nodes = {n["id"]: n for n in g["nodes"]}
+        stages = {}
+        for n in tg["nodes"]:
+            src = nodes.get(n["id"]) or {}
+            if n["runtime"] == "table":
+                stages.setdefault("Tables", []).append(
+                    {"title": n["title"], "symbol": None, "cite": "", "focal": False})
+                continue
+            stages.setdefault(_STAGE_HEAD.get(n["runtime"], n["runtime"]), []).append(
+                {"title": n["title"], "symbol": src.get("symbol"), "cite": _loc(src),
+                 "focal": bool(n.get("focal"))})
+        # reads are part of the path too: add read-only tables with the access noted
+        written = {s["title"] for s in stages.get("Tables", [])}
+        for n in g["nodes"]:
+            for t in n.get("reads") or []:
+                if t not in written:
+                    written.add(t)
+                    stages.setdefault("Tables", []).append(
+                        {"title": f"{t} (read)", "symbol": None, "cite": _loc(n), "focal": False})
+        r.update(feature=fid, label=f["label"], status=f["status"], commit=f["commit"],
+                 stages=[{"stage": k, "steps": stages[k]}
+                         for k in ("Screen", "Route", "Service", "Functions", "Tables") if k in stages],
+                 also=[{"id": i, "label": feats[i]["label"]} for i in hits[1:3]])
+    md = _render_trace(r)
+    while estimate_tokens(md) > max(1, int(budget)) and any(len(s["steps"]) > 1 for s in r["stages"]):
+        big = max(r["stages"], key=lambda s: len(s["steps"]))
+        big["steps"].pop()
+        r["truncated"] = True
+        md = _render_trace(r)
+    r.update(tokens=estimate_tokens(md), markdown=md)
+    return r
+
+
+_DEC_KEYS = ("date", "reason", "source", "issue", "pr", "supersedes", "replaces", "feature",
+             "confirmed_from", "status")
+
+
+def _parse_decisions_md(path: Path) -> list:
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return []
+    out = []
+    for blk in re.split(r"^## ", text, flags=re.M)[1:]:
+        head, _, rest = blk.partition("\n")
+        m = re.match(r"(\S+)\s+[—–-]\s+(.*)", head.strip())
+        if not m:
+            continue
+        kv, quote, prose = {}, [], []
+        for ln in rest.splitlines():
+            km = re.match(r"^\s*[*_]*(\w+)[*_]*:[*_]*\s*(.*)$", ln)
+            if km and km.group(1).lower() in _DEC_KEYS:
+                kv[km.group(1).lower()] = km.group(2).strip()
+            elif ln.startswith(">"):
+                quote.append(ln.lstrip("> ").strip())
+            elif ln.strip():
+                prose.append(ln.strip())
+        refs = lambda s: re.findall(r"#\d+|[A-Z]{2,}D\d+", s or "")  # noqa: E731
+        src = kv.get("source") or kv.get("confirmed_from") or " ".join(
+            x for x in (kv.get("issue"), kv.get("pr")) if x)
+        replaces = kv.get("supersedes") or kv.get("replaces") or ""
+        out.append({"id": m.group(1), "title": m.group(2).strip(),
+                    "date": kv.get("date", ""),
+                    "reason": kv.get("reason") or " ".join(quote) or " ".join(prose[:2]),
+                    "source": src, "source_refs": refs(src) or refs(m.group(1) + " " + m.group(2)),
+                    "replaces": refs(replaces) or ([replaces] if replaces else []),
+                    "feature": kv.get("feature", ""), "status": kv.get("status", "")})
+    return out
+
+
+def _render_decisions(r: dict) -> str:
+    lines = [f'# Decisions: {r["topic"]}']
+    if not r["matches"]:
+        lines.append("_No matching decision._")
+    for d in r["matches"]:
+        lines += ["", f'## {d["id"]} — {d["title"]}' + (f' ({d["date"]})' if d["date"] else "")]
+        if d["reason"]:
+            lines.append(f'Reason: {_one(d["reason"], 240)}')
+        if d["source"]:
+            lines.append(f'Source: {d["source"]}')
+        if d["replaces"]:
+            lines.append("Replaces: " + ", ".join(d["replaces"]))
+        if d.get("replaced_by"):
+            lines.append("Replaced by: " + ", ".join(d["replaced_by"]) + " (superseded)")
+    return "\n".join(lines) + "\n"
+
+
+def decisions(project, topic, limit=5, budget=2000, vault=None) -> dict:
+    """Search the project's decisions.md for `topic`.
+
+    Returns {project, topic, matches: [{id, title, date, reason, source, replaces,
+    replaced_by, feature}], tokens, markdown}. Newer decisions that replace an older one
+    rank first and the older one is marked "replaced_by"."""
+    pdir = _project_dir(project, vault)
+    decs = _parse_decisions_md(pdir / "decisions.md")
+    qt = set(_tokens(topic))
+    for d in decs:
+        d["replaced_by"] = []
+    for d in decs:
+        for rep in d["replaces"]:
+            for o in decs:
+                if o is not d and (rep == o["id"] or rep in o["source_refs"]):
+                    o["replaced_by"].append(d["id"])
+    scored = []
+    for d in decs:
+        title, body = set(_tokens(d["title"])), set(_tokens(" ".join(
+            [d["reason"], d["feature"], d["id"], d["source"]])))
+        s = 3 * len(qt & title) + len(qt & body)
+        if s:
+            scored.append((bool(d["replaced_by"]), -s, d["date"], d["id"], d))
+    scored.sort(key=lambda x: (x[0], x[1], [-ord(c) for c in x[2]], x[3]))
+    r = {"project": project, "topic": topic,
+         "matches": [{k: v for k, v in x[4].items() if k != "source_refs"}
+                     for x in scored[: max(0, int(limit))]]}
+    md = _render_decisions(r)
+    while estimate_tokens(md) > max(1, int(budget)) and len(r["matches"]) > 1:
+        r["matches"].pop()
+        r["truncated"] = True
+        md = _render_decisions(r)
+    r.update(tokens=estimate_tokens(md), markdown=md)
+    return r
