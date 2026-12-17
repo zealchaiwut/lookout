@@ -31,7 +31,7 @@ import json
 import re
 import sys
 import xml.etree.ElementTree as ET
-from html import escape
+from html import escape, unescape
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).parent
@@ -533,6 +533,9 @@ def lint_svg(svg: str) -> list:
     except ET.ParseError as ex:
         return [f"svg: not well-formed XML ({ex})"]
     ns = "{http://www.w3.org/2000/svg}"
+    if any("band" in (g.get("class") or "").split() for g in root.iter(f"{ns}g")):
+        import diagram_lint                      # option 6 diagram (#268): its own rules
+        return diagram_lint.lint_option6_svg(svg)
     if root.get("role") != "img":
         fails.append("svg: missing role=\"img\"")
     t = root.find(f"{ns}title")
@@ -835,6 +838,28 @@ def _line(pts, cls, frm, to, color):
             f'stroke="{color}" stroke-width="2"/><path class="arrow" d="{arrow}" fill="{color}"/>')
 
 
+def _tag_relations(parts: list, model: dict) -> list:
+    """Stamp data-rel=<n> on every module and top-level box: how many model relations touch it
+    (its own or its functions'). The lint (#268) uses it to tell a box that is connected but not
+    drawn as a line (a call between files) from one with no link at all."""
+    owner = {}
+    for m in model.get("modules") or []:
+        owner[m["id"]] = m["id"]
+        for f in m["functions"]:
+            owner[f["id"]] = m["id"]
+    count = {}
+    for r in model.get("relations") or []:
+        for end in {owner.get(r["from"], r["from"]), owner.get(r["to"], r["to"]), owner.get(r.get("by"), r.get("by"))}:
+            if end:
+                count[end] = count.get(end, 0) + 1
+
+    def stamp(mt):
+        head, ident = mt.group(1), mt.group(2)
+        return f'{head}data-id="{ident}" data-rel="{count.get(unescape(ident), 0)}"'
+    rx = re.compile(r'(<g class="(?:module[^"]*|shape shape-(?:route|screen|job|table))" (?:data-kind="\w+" )?)data-id="([^"]*)"')
+    return [rx.sub(stamp, p) for p in parts]
+
+
 def render_layers_svg(model: dict, title=None) -> str:
     """Option 6 diagram (#263 shapes, #264 layout): functions grouped in file boxes, one counted
     line per (module, table) write pair, reads as chips. Deterministic, no randomness."""
@@ -872,7 +897,11 @@ def render_layers_svg(model: dict, title=None) -> str:
     for i, rt in enumerate(routes):
         for m in calls.get(rt["id"], []):
             first_call.setdefault(m, i)
-    mod_order = sorted([i["id"] for i in (lay.get("backend") or {}).get("items") or []],
+    touched = set()      # modules some relation touches; an unrelated module is left off the drawing (#268)
+    for r in rels:
+        for end in (r["from"], r["to"], r.get("by")):
+            touched.add(fn_mod.get(end, end))
+    mod_order = sorted([i["id"] for i in (lay.get("backend") or {}).get("items") or [] if i["id"] in touched],
                        key=lambda m: first_call.get(m, 10 ** 6))
     home = {}      # route id -> module it sits beside
     for rt in routes:
@@ -957,7 +986,7 @@ def render_layers_svg(model: dict, title=None) -> str:
     bottoms = {l: head + 8 for l in ids}
     for lid in ("screen", "worker"):
         yy = head + 8
-        for it in (lay.get(lid) or {}).get("items") or []:
+        for it in [i for i in (lay.get(lid) or {}).get("items") or []]:
             fn, h = (shape_screen, 56) if lid == "screen" else (shape_job, 44)
             body[lid].append(fn(xs[lid] + pad, yy, V6_ROUTE_W, h, it["title"], it["id"]))
             yy += h + pad
@@ -1067,6 +1096,7 @@ def render_layers_svg(model: dict, title=None) -> str:
     width = max(total_w + MARGIN - (gaps.get(ids[-1], 0) if ids else 0), lw, 2 * MARGIN + 100)
     height = ly + 22 + MARGIN
     ttl = escape(title or model.get("title") or "Diagram")
+    parts = _tag_relations(parts, model)
     return (f'<svg xmlns="http://www.w3.org/2000/svg" role="img" viewBox="0 0 {width} {height}" width="{width}" height="{height}" '
             f'font-family="{V6_FONT}"><title>{ttl}</title><style>{V6_STYLE}</style>' + "".join(parts) + leg
             + f'<script>{V6_SCRIPT}</script></svg>')
