@@ -51,7 +51,7 @@ def _html(tmp_path, only=None):
 
 
 def _section(html, slug):
-    return re.search(rf'<section class="mp-feature" id="feature-{slug}".*?</section></div></section>', html, re.S).group(0)
+    return re.search(rf'<section class="mp-feature" id="feature-{slug}".*?</section></section>', html, re.S).group(0)
 
 
 def _one(tmp_path, slug):
@@ -66,39 +66,19 @@ def test_176__picker_has_filter_and_areas(tmp_path):
     assert h.index('href="race-finish-estimate.html"') > h.index("Racing")
 
 
-def test_176__boxes_in_runtime_columns(tmp_path):
+def test_176__boxes_in_layer_bands_left_to_right(tmp_path):
     sec = _one(tmp_path, "race-finish-estimate")
-    bands = re.findall(r'data-runtime="([^"]+)" style="left:(\d+)px;top:\d+px;width:(\d+)px', sec)
-    order = [b for b, _, _ in bands]
-    assert order == ["browser", "render", "neon"]
-    x = {b: int(l) for b, l, _ in bands}
-    wd = {b: int(w) for b, _, w in bands}
-    for title, rt in [("Performance", "browser"), ("GET /api/performance", "render"),
-                      ("estimate_race_finish", "render"), ("riegel.py", "render"),
-                      ("race_calibration.py", "render"), ("race_finish_estimator.py", "render"),
-                      ("workouts", "neon")]:
-        m = re.search(rf'data-name="{re.escape(title)}"[^>]*style="left:(\d+)px', sec)
-        assert m, title
-        left = int(m.group(1))
-        assert x[rt] <= left < x[rt] + wd[rt], title
-    assert "Local Mac Mini (launchd jobs): not used by this feature" in sec
+    ids = re.findall(r'<g class="band band-(\w+)" data-layer="\w+"><rect class="band-bg" x="([\d.]+)"', sec)
+    assert [b for b, _ in ids] == ["screen", "api", "backend", "database"]
+    xs = [float(x) for _, x in ids]
+    assert xs == sorted(xs)
+    for title in ("Performance", "GET /api/performance", "est.py", "riegel.py", "workouts"):
+        assert title in sec, title
 
 
-def test_176__one_accent_and_every_box_is_a_link(tmp_path):
+def test_176__panel_without_js_has_a_prompt(tmp_path):
     sec = _one(tmp_path, "race-finish-estimate")
-    boxes = re.findall(r'<a class="mp-box[^"]*"[^>]*href="([^"]+)"', sec)
-    assert len(boxes) == 7 and all(boxes)
-    assert sec.count("mp-focal") == 1
-    assert re.search(r'mp-focal" href="[^"]+" data-node="race-finish-estimate--est"', sec)
-
-
-def test_176__panel_without_js_shows_entry_point(tmp_path):
-    sec = _one(tmp_path, "race-finish-estimate")
-    p = re.search(r'<section class="mp-selected".*?</section>', sec, re.S).group(0)
-    assert "estimate_race_finish" in p and "service" in p and "Does a thing." in p
-    assert "More text" not in p
-    assert "Open code" in p and "Wiki" not in p and "Trace from here" in p
-    assert "https://github.com/acme/demo/blob/HEAD/backend/est.py" in p
+    assert 'aria-label="Selected box"' in sec and "Click a box" in sec
 
 
 def test_176__also_part_of_names_features_sharing_workouts(tmp_path):
@@ -108,12 +88,10 @@ def test_176__also_part_of_names_features_sharing_workouts(tmp_path):
     assert "workouts → Race finish estimate" in sync
 
 
-def test_176__page_has_no_script_and_js_hooks(tmp_path):
+def test_176__page_has_no_script_and_one_diagram(tmp_path):
     h = _html(tmp_path, only="race-finish-estimate")
-    assert "<script" not in h
-    assert "Whole feature" in h and "Focus on selected" in h
-    js = (ROOT / "site/assets/lookout.js").read_text()
-    assert "mp-box" in js and "mp-dim" in js and "data-view" in js
+    assert "<script" not in h and h.count("<svg") == 1
+    assert 'class="mp-canvas"' not in h
 
 
 def test_176__real_vault_race_finish_estimate():
@@ -121,8 +99,7 @@ def test_176__real_vault_race_finish_estimate():
     h = mv.render_map_page("perf-coach", g, VAULT, only="race-finish-estimate")
     sec = _section(h, "race-finish-estimate")
     assert "estimate_race_finish" in sec or "Race finish estimate API" in sec
-    assert sec.count("mp-focal") == 1
-    assert 'data-runtime="render"' in sec
+    assert 'class="shape shape-' in sec
 
 
 def test_176__site_writes_map_page(tmp_path):

@@ -616,15 +616,19 @@ def _panel_html(tg: dict, g: dict, ctx: dict, extra: dict) -> str:
 
 
 def render_trace_svg(g: dict, symptom: str = "", ctx: dict = None) -> str:
-    import diagram_render as dr
-    tg = build_trace_graph(g, symptom)
-    if ctx:
-        for n in tg["nodes"]:
-            n["links"] = _link(ctx, g, n)
-            n["href"] = n["links"]["href"]
-            n["panel"] = n["id"]
-    used = {n["runtime"] for n in tg["nodes"]}
-    return dr.render_svg(tg, {k: v for k, v in STAGES if k in used}, tg["title"])
+    """The option 6 diagram (#266): file boxes with their functions in tinted layer bands."""
+    import diagram_model
+    import diagram_render
+    ctx = ctx or {}
+    labels = {}
+    if ctx.get("project"):
+        try:
+            labels = map_view._runtime_labels(ctx["project"], None)[0]
+        except Exception:
+            labels = {}
+    model = diagram_model.build_diagram_model(g, labels)
+    title = f"{g.get('title') or g.get('slug') or 'Trace'} — trace"
+    return map_view.page_svg(diagram_render.render_layers_svg(model, title))
 
 
 def render_trace_panel(g: dict, symptom: str = "", ctx: dict = None, extra: dict = None) -> str:

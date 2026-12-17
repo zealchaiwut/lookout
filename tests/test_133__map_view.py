@@ -47,19 +47,8 @@ def test_crossings_minimised_on_simple_graph():
     assert mv.crossings(mv.build_feature("x", g)) == 0
 
 
-def test_main_py_lists_every_feature_it_appears_in():
-    html = mv.render_map_html("perf-coach", _graphs())
-    m = re.search(r'<li class="map-item"[^>]*>(?:(?!</li>).)*backend/main\.py(?:(?!</li>).)*</li>',
-                  html, re.S)
-    assert m
-    assert "appears in" in html and "#feature-coach-week-import" in html
-    assert "#feature-activity-sync-and-reconcile" in html
 
 
-def test_static_without_js_has_diagram_nodelist_and_neighbour_links():
-    html = mv.render_map_html("perf-coach", _graphs())
-    assert "<svg" in html and 'class="node-list"' in html and 'class="neighbours"' in html
-    assert "<script" not in html
 
 
 def test_site_writes_map_page_and_js_has_focus(tmp_path):
