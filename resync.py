@@ -310,3 +310,61 @@ def render_status_page(st: dict, next_href: str = "/") -> bytes:
 .rs-steps{{list-style:none;padding:0;max-width:34rem}}.rs-step{{display:flex;gap:12px;padding:8px 0;border-bottom:1px solid #eee}}
 .rs-label{{flex:1}}.rs-note{{font:12px monospace;color:#555}}.rs-failed,.rs-needs_login{{color:#bf4520}}</style>
 </head><body><h1>{head}</h1>{steps}{login}{back}</body></html>""".encode("utf-8")
+
+
+# ---- fast resync (#273) -------------------------------------------------------------
+
+def _restamp_graphs(project, vault, repo) -> str:
+    """Move feature graphs whose cited code still verifies (files, symbols, line ranges)
+    onto the clone's HEAD, and refresh their file hashes. No LLM. Graphs that no longer
+    verify keep their old commit and stay reported as stale."""
+    import trace_graph
+    import verify_graph
+    head = trace_graph._commit(repo)
+    fdir = Path(vault) / "projects" / project / "features"
+    if not head or not fdir.is_dir():
+        return "no graphs"
+    moved = kept = 0
+    for gp in sorted(fdir.glob("*.json")):
+        if gp.name.endswith((".files.json", ".trace-failed.json")):
+            continue
+        try:
+            g = json.loads(gp.read_text(encoding="utf-8"))
+        except ValueError:
+            continue
+        if not isinstance(g, dict) or not g.get("nodes"):
+            continue
+        if verify_graph.verify_graph(g, repo, commit_sha=None):
+            kept += 1
+            continue
+        if g.get("commit_sha") != head:
+            g["commit_sha"] = head
+            gp.write_text(json.dumps(g, indent=2), encoding="utf-8")
+        trace_graph._write_hashes(fdir, gp.stem, g, repo)
+        moved += 1
+    return f"{moved} graphs re-verified, {kept} need a re-trace"
+
+
+def run_fast(project, vault, targets_yaml=None) -> dict:
+    """Refresh only the code index, feature graphs and impact.json for one project.
+    No LLM, no capture, no site build. Returns {step: (state, note)}."""
+    ctx = {"vault": Path(vault), "project": project, "targets_yaml": targets_yaml,
+           "options": {}, "progress": None}
+    out = {}
+    _, repo = _repo(ctx)
+    steps = [("code_index", lambda: _stage("code_index")(ctx)),
+             ("features", lambda: _features(ctx)),
+             ("graphs", lambda: (DONE, _restamp_graphs(project, vault, repo))
+              if repo is not None else (SKIPPED, "no local checkout"))]
+    for key, fn in steps:
+        try:
+            out[key] = fn()
+        except Exception as exc:
+            out[key] = (FAILED, f"{type(exc).__name__}: {exc}")
+    try:  # the impact index reads the graphs, so rebuild it after they are re-stamped
+        import lookout_query
+        lookout_query.write_impact(project, vault)
+        out["impact"] = (DONE, "impact.json")
+    except Exception as exc:
+        out["impact"] = (FAILED, f"{type(exc).__name__}: {exc}")
+    return out
