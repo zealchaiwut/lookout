@@ -1001,3 +1001,111 @@ document.querySelectorAll("button[data-draft-action]").forEach(function (b) {
   }
   document.querySelectorAll("figure.mp-diagram, figure.trace-diagram").forEach(init);
 })();
+
+// Diagram hover and click (#265): option 6 diagrams (svg.dg6). Hovering or focusing a function
+// highlights the tables it writes, the line to them and its read chips, and fades the rest.
+// Clicking any box fills the side panel from the box's data-* attributes. No library.
+(function () {
+  "use strict";
+  function words(s) { return s ? s.split(" ").filter(Boolean) : []; }
+  function list(n) { return Array.prototype.slice.call(n || []); }
+  function attr(el, k) { return el.getAttribute(k) || ""; }
+
+  // Mark what stays lit for function `fn` inside `svg`; returns the ids kept on.
+  function highlight(svg, fn) {
+    var writes = words(attr(fn, "data-writes")), reads = words(attr(fn, "data-reads"));
+    var mod = attr(fn, "data-module"), on = [];
+    svg.classList.add("hl");
+    list(svg.querySelectorAll(".shape")).forEach(function (s) {
+      var id = attr(s, "data-id");
+      var lit = s === fn || (attr(s, "data-kind") === "table" && writes.indexOf(id.replace(/^table:/, "")) >= 0);
+      s.classList.toggle("on", lit);
+      if (lit) on.push(id);
+    });
+    list(svg.querySelectorAll(".line, .arrow, .line-label")).forEach(function (l) {
+      var to = attr(l, "data-to");
+      l.classList.toggle("on", attr(l, "data-from") === mod && to.indexOf("table:") === 0 && writes.indexOf(to.slice(6)) >= 0);
+    });
+    list(svg.querySelectorAll(".chip")).forEach(function (c) {
+      var g = c.closest ? c.closest(".module") : null;
+      var same = g ? attr(g, "data-id") === mod : true;
+      c.classList.toggle("on", same && reads.indexOf(attr(c, "data-table")) >= 0);
+    });
+    return on;
+  }
+  function clear(svg) {
+    svg.classList.remove("hl");
+    list(svg.querySelectorAll(".shape, .line, .arrow, .line-label, .chip")).forEach(function (n) { n.classList.remove("on"); });
+  }
+
+  var KIND = {screen: "Screen", route: "API route", service: "Service", function: "Function",
+              table: "Table", job: "Worker job", module: "Module"};
+  function names(svg, ids) {
+    return ids.map(function (i) {
+      var s = list(svg.querySelectorAll(".shape")).filter(function (x) { return attr(x, "data-id") === i; })[0];
+      return s ? attr(s, "data-title") : i.replace(/^table:/, "");
+    });
+  }
+  // Panel content as plain data so it can be tested without a browser.
+  function panelData(svg, box) {
+    var kind = attr(box, "data-kind");
+    var tbl = kind === "table";
+    return {
+      kind: KIND[kind] || kind, title: attr(box, "data-title"),
+      file: attr(box, "data-file"), line: attr(box, "data-line"),
+      calledBy: names(svg, words(attr(box, "data-called-by"))),
+      calls: names(svg, words(attr(box, "data-calls"))),
+      writes: tbl ? names(svg, words(attr(box, "data-written-by"))) : words(attr(box, "data-writes")),
+      writesLabel: tbl ? "Written by" : "Writes",
+      reads: tbl ? names(svg, words(attr(box, "data-read-by"))) : words(attr(box, "data-reads")),
+      code: attr(box, "data-code"), wiki: attr(box, "data-wiki")
+    };
+  }
+  function fill(panel, d) {
+    function row(label, vals) { return "<dt>" + label + "</dt><dd>" + (vals.length ? vals.map(esc).join(", ") : "—") + "</dd>"; }
+    function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+    var file = d.file ? "<code>" + esc(d.file) + (d.line ? ":" + esc(d.line) : "") + "</code>" : "—";
+    panel.innerHTML = '<div class="tp-kicker">' + esc(d.kind) + "</div><b>" + esc(d.title) + "</b><dl>" +
+      "<dt>File</dt><dd>" + file + "</dd>" + row("Called by", d.calledBy) + row("Calls", d.calls) +
+      row(d.writesLabel, d.writes) + row("Reads", d.reads) + '</dl><div class="tp-links">' +
+      (d.code ? '<a class="tp-btn" data-act="code" href="' + esc(d.code) + '">Open code on GitHub</a>' : "") +
+      '<a class="tp-btn" data-act="wiki" href="' + esc(d.wiki || "#") + '">Wiki</a></div>';
+    panel.hidden = false;
+  }
+  function panelFor(svg) {
+    var host = svg.closest(".trace-feature, .mp-feature, section") || svg.parentNode;
+    var p = host.querySelector(".dg-panel");
+    if (p) return p;
+    var aside = host.querySelector("aside.tp");
+    p = document.createElement("div");
+    p.className = "tp-panel dg-panel";
+    if (aside) { list(aside.querySelectorAll("[data-panel-node]")).forEach(function (n) { n.hidden = true; }); aside.appendChild(p); }
+    else { var a = document.createElement("aside"); a.className = "tp"; a.setAttribute("aria-label", "Selected box"); a.appendChild(p); host.appendChild(a); }
+    return p;
+  }
+  function init(svg) {
+    if (svg._dg) return;
+    svg._dg = true;
+    function box(e) { return e.target && e.target.closest ? e.target.closest(".shape") : null; }
+    function over(e) { var b = box(e); if (b && /^(function|service)$/.test(attr(b, "data-kind"))) highlight(svg, b); }
+    function out(e) { if (box(e)) clear(svg); }
+    svg.addEventListener("mouseover", over);
+    svg.addEventListener("mouseout", out);
+    svg.addEventListener("focusin", over);
+    svg.addEventListener("focusout", out);
+    function open(b) {
+      list(svg.querySelectorAll(".shape.sel")).forEach(function (s) { s.classList.remove("sel"); });
+      b.classList.add("sel");
+      fill(panelFor(svg), panelData(svg, b));
+    }
+    svg.addEventListener("click", function (e) { var b = box(e); if (b) open(b); });
+    svg.addEventListener("keydown", function (e) {
+      var b = box(e);
+      if (b && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); open(b); }
+    });
+  }
+  window.lookoutDiagram = {highlight: highlight, clear: clear, panelData: panelData, fill: fill, init: init};
+  function boot() { list(document.querySelectorAll("svg.dg6")).forEach(init); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
+  window.addEventListener("load", boot);
+})();

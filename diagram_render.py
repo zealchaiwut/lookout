@@ -792,7 +792,11 @@ def _legend_svg(entries, x, y):
 V6_CHIP_H = 22
 V6_MAX_FNS = 10
 V6_STYLE = (".more{display:none;cursor:pointer}.js .collapsed .more{display:block}"
-            ".js .collapsed .fn-extra{display:none}")
+            ".js .collapsed .fn-extra{display:none}"
+            ".shape{cursor:pointer}.shape:focus{outline:none}.shape:focus-visible>rect:not(.shadow),.shape:focus-visible>path.cylinder,"
+            ".shape:focus-visible>polygon{stroke:#c2410c;stroke-width:3}"
+            ".hl .shape,.hl .chip,.hl .line,.hl .arrow,.hl .line-label{opacity:.2}"
+            ".hl .on{opacity:1}.hl .shape.on>rect:not(.shadow),.hl .shape.on>path.cylinder{stroke-width:2.5}")
 V6_SCRIPT = ("(function(s){s.classList.add('js');s.querySelectorAll('.module[data-more]').forEach(function(m){"
              "m.classList.add('collapsed');var b=m.querySelector('.more');var o=function(){m.classList.remove('collapsed')};"
              "b.addEventListener('click',o);b.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' ')o()})})})"
@@ -832,16 +836,66 @@ def _line(pts, cls, frm, to, color):
     s = 1 if ax >= bx else -1
     arrow = f"M{ax - 7 * s:g} {ay - 4:g} L{ax:g} {ay:g} L{ax - 7 * s:g} {ay + 4:g} Z"
     return (f'<path class="line {cls}" data-from="{escape(frm)}" data-to="{escape(to)}" d="{d}" fill="none" '
-            f'stroke="{color}" stroke-width="2"/><path class="arrow" d="{arrow}" fill="{color}"/>')
+            f'stroke="{color}" stroke-width="2"/><path class="arrow" data-from="{escape(frm)}" data-to="{escape(to)}" d="{arrow}" fill="{color}"/>')
 
 
-def render_layers_svg(model: dict, title=None) -> str:
+def _deco(frag, attrs):
+    """Add data attributes (and keyboard focus) to the first <g> of a shape fragment."""
+    return frag.replace("<g ", "<g " + attrs + " ", 1)
+
+
+def render_layers_svg(model: dict, title=None, ctx=None) -> str:
     """Option 6 diagram (#263 shapes, #264 layout): functions grouped in file boxes, one counted
     line per (module, table) write pair, reads as chips. Deterministic, no randomness."""
     layers = model.get("layers") or []
     lay = {l["id"]: l for l in layers}
     mods = {m["id"]: m for m in model.get("modules") or []}
     rels = model.get("relations") or []
+    ctx = ctx or {}
+
+    # ---- per-box data for hover and the side panel (#265) ----
+    meta = {}
+    for l in layers:
+        for it in l["items"]:
+            meta[it["id"]] = {"kind": it["kind"], "title": it["title"], "file": it.get("file"), "line": it.get("line")}
+    for m in mods.values():
+        for f in m["functions"]:
+            meta[f["id"]] = {"kind": "function", "title": f["name"], "file": f["file"], "line": f["line"], "module": m["id"]}
+    for mid, m in mods.items():
+        meta[mid] = {"kind": "service", "title": m["name"], "file": m["file"], "line": None, "module": mid}
+    rel_of = {k: {} for k in ("calls_out", "calls_in", "writes", "reads", "written_by", "read_by")}
+
+    def _rel(k, key, val):
+        v = rel_of[k].setdefault(key, [])
+        if val not in v:
+            v.append(val)
+    for r in rels:
+        if r["kind"] == "calls" and r["from"] not in mods and r["to"] not in mods:
+            _rel("calls_out", r["from"], r["to"])
+            _rel("calls_in", r["to"], r["from"])
+        elif r["kind"] in ("writes", "reads"):
+            t = r["to"][len("table:"):]
+            _rel(r["kind"], r["by"], t)
+            _rel("written_by" if r["kind"] == "writes" else "read_by", r["to"], r["by"])
+
+    def code_url(i):
+        f, ln = meta.get(i, {}).get("file"), meta.get(i, {}).get("line")
+        if not (ctx.get("github") and f):
+            return ""
+        return f'https://github.com/{ctx["github"]}/blob/{ctx.get("sha") or "HEAD"}/{f}' + (f"#L{ln}" if ln else "")
+
+    def attrs(i):
+        m = meta.get(i, {})
+        j = lambda k, key=i: " ".join(rel_of[k].get(key, []))
+        a = {"data-title": m.get("title", ""), "data-file": m.get("file") or "", "data-line": m.get("line") or "",
+             "data-called-by": j("calls_in"), "data-calls": j("calls_out"), "data-writes": j("writes"),
+             "data-reads": j("reads"), "data-written-by": j("written_by"), "data-read-by": j("read_by"),
+             "data-code": code_url(i), "data-wiki": ctx.get("wiki") or ""}
+        if m.get("module"):
+            a["data-module"] = m["module"]
+        a = {k: v for k, v in a.items() if v != "" or k in ("data-title",)}
+        return (" ".join(f'{k}="{escape(str(v))}"' for k, v in a.items())
+                + f' tabindex="0" role="button" aria-label="{escape(m.get("kind", ""))} {escape(m.get("title", ""))}"')
     kinds = {i["kind"] for l in layers for i in l["items"]}
     pad, head = 16, 44
     fn_mod = {f["id"]: m["id"] for m in mods.values() for f in m["functions"]}
@@ -959,7 +1013,7 @@ def render_layers_svg(model: dict, title=None) -> str:
         yy = head + 8
         for it in (lay.get(lid) or {}).get("items") or []:
             fn, h = (shape_screen, 56) if lid == "screen" else (shape_job, 44)
-            body[lid].append(fn(xs[lid] + pad, yy, V6_ROUTE_W, h, it["title"], it["id"]))
+            body[lid].append(_deco(fn(xs[lid] + pad, yy, V6_ROUTE_W, h, it["title"], it["id"]), attrs(it["id"])))
             yy += h + pad
         bottoms[lid] = yy
     lines, labels = [], []
@@ -975,11 +1029,11 @@ def render_layers_svg(model: dict, title=None) -> str:
                  _t(bx + pad, my + 24, f"{m['name']} · {len(fns)} function{'' if len(fns) == 1 else 's'}", mono=False, weight=600)]
             cy = my + 34
             if entry:
-                g.append(shape_service(bx + pad, cy, V6_SVC_W, V6_SVC_H, entry["name"], entry["id"], entry=True))
+                g.append(_deco(shape_service(bx + pad, cy, V6_SVC_W, V6_SVC_H, entry["name"], entry["id"], entry=True), attrs(entry["id"])))
                 cy += V6_SVC_H + pad
             def cell(i, f):
-                return shape_function(bx + pad + (i % 2) * (V6_FN_W + pad), cy + (i // 2) * (V6_FN_H + 10),
-                                      V6_FN_W, V6_FN_H, f["name"], f["id"])
+                return _deco(shape_function(bx + pad + (i % 2) * (V6_FN_W + pad), cy + (i // 2) * (V6_FN_H + 10),
+                                            V6_FN_W, V6_FN_H, f["name"], f["id"]), attrs(f["id"]))
             for i, f in enumerate(rest[:cap]):
                 g.append(cell(i, f))
             if more:
@@ -989,7 +1043,7 @@ def render_layers_svg(model: dict, title=None) -> str:
                          f'<rect x="{mx}" y="{my2}" width="{V6_FN_W}" height="{V6_FN_H}" rx="4" fill="#fff" stroke="{V6_GREY}" stroke-dasharray="4 3"/>'
                          + _t(mx + V6_FN_W / 2, my2 + V6_FN_H / 2 + 4.5, f"+{more} more", mono=False, fill=V6_GREY, anchor="middle") + '</g>')
             if not fns:
-                g.append(shape_service(bx + pad, cy, V6_SVC_W, V6_SVC_H, m["name"], mid))
+                g.append(_deco(shape_service(bx + pad, cy, V6_SVC_W, V6_SVC_H, m["name"], mid), attrs(mid)))
             if chh:
                 rows = (len(rest) if not more else len(rest)) 
                 n_rows = (max(len(rest[:cap]) + (1 if more else 0), 0) + 1) // 2 if more else (len(rest) + 1) // 2
@@ -1017,7 +1071,7 @@ def render_layers_svg(model: dict, title=None) -> str:
         lane_x0 = xs["api"] + widths["api"]
         for rt in routes:
             ry = pos[rt["id"]]
-            body["api"].append(shape_route(ax, ry, V6_ROUTE_W, V6_ROUTE_H, rt["title"], rt["id"]))
+            body["api"].append(_deco(shape_route(ax, ry, V6_ROUTE_W, V6_ROUTE_H, rt["title"], rt["id"]), attrs(rt["id"])))
             ch, _h = _chips(_chip_items(own_reads.get(rt["id"], []), own_writes.get(rt["id"], [])), ax, ry + V6_ROUTE_H + 8, V6_ROUTE_W)
             body["api"].append(ch)
             cyc, tx = ry + V6_ROUTE_H / 2, xs["backend"] + pad
@@ -1038,12 +1092,13 @@ def render_layers_svg(model: dict, title=None) -> str:
         sx = xs["backend"] + pad + inner_w
         for mid, t, yy, dashed in drawn:
             label = f"{t} ↑ same table" if dashed else t
-            body["database"].append(shape_table(dx, yy, V6_TBL_W, V6_TBL_H, label, "table:" + t, dashed=dashed))
+            body["database"].append(_deco(shape_table(dx, yy, V6_TBL_W, V6_TBL_H, label, "table:" + t, dashed=dashed),
+                                          attrs("table:" + t).replace('data-title=""', f'data-title="{escape(t)}"')))
             if mid:
                 cyc = yy + V6_TBL_H / 2
                 lines.append(_line([(sx, cyc), (dx, cyc)], "line-writes", mid, "table:" + t, V6_WRITE))
                 labels.append(_t((sx + dx) / 2, cyc - 8, wr_labels[(mid, t)], cls="line-label", size=12, mono=False,
-                                 fill=V6_WRITE, anchor="middle"))
+                                 fill=V6_WRITE, anchor="middle").replace("<text ", f'<text data-from="{escape(mid)}" data-to="table:{escape(t)}" ', 1))
         bottom = max([d[2] + V6_TBL_H for d in drawn] + [head + 8]) + pad
         if note_lines:
             body["database"].append('<g class="db-note">' + "".join(
@@ -1067,6 +1122,6 @@ def render_layers_svg(model: dict, title=None) -> str:
     width = max(total_w + MARGIN - (gaps.get(ids[-1], 0) if ids else 0), lw, 2 * MARGIN + 100)
     height = ly + 22 + MARGIN
     ttl = escape(title or model.get("title") or "Diagram")
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" role="img" viewBox="0 0 {width} {height}" width="{width}" height="{height}" '
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" class="dg6" role="img" viewBox="0 0 {width} {height}" width="{width}" height="{height}" '
             f'font-family="{V6_FONT}"><title>{ttl}</title><style>{V6_STYLE}</style>' + "".join(parts) + leg
             + f'<script>{V6_SCRIPT}</script></svg>')
