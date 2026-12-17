@@ -5,6 +5,12 @@ sprint finishes. Dated per-sprint files live under [docs/changelog/](docs/change
 
 ## Unreleased
 
+- Lookout MCP (sprint-41): `lookout_query.py` read-only query module with
+  `find_feature` (#269), `feature_context` within a token budget (#270), an impact
+  reverse index (#271), `trace` and `decisions` (#272), freshness of cited files and
+  `resync --fast` (#273), and a stdio MCP server with `scripts/mcp_smoke.py` (#274).
+  Changelog: [docs/changelog/sprint-41.md](docs/changelog/sprint-41.md).
+
 - Review queue, Map and Trace (sprint-39): Features review queue becomes one
   grouped list with filter, chips and keyboard keys (#247), bulk actions through
   `POST /features/<target>/batch` with one undo (#248) and one set of counts

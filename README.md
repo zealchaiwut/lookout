@@ -13,7 +13,7 @@ audit trail to this repository and validates vault integrity before doing so.
 |---|---|
 | **[docs/pipeline.md](docs/pipeline.md)** | What runs, in what order, reading what, writing what. **Read this first.** |
 | [PRODUCT.md](PRODUCT.md) | What lookout is for and who uses it |
-| [docs/architecture.md](docs/architecture.md) | Layers and boundaries |
+| [docs/architecture.md](docs/architecture.md) | Layers and boundaries, including the Lookout MCP query layer |
 | [SKILL.md](SKILL.md) | Per-module API reference for every stage |
 | [docs/llm-usage.md](docs/llm-usage.md) | When a model may be called, and how cost is bounded |
 | [docs/hermes-contract.md](docs/hermes-contract.md) | Schema of every file the pipeline reads |
