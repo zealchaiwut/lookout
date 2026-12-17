@@ -279,6 +279,93 @@ def _suggested_sections(feat) -> list:
     ]
 
 
+# ---- freshness: traced commit vs the clone's HEAD ---------------------------------------
+
+def _clone_path(project, targets_yaml=None):
+    """The target's clone from targets.yaml (LOOKOUT_TARGETS or the repo's file), or None."""
+    ty = Path(targets_yaml or os.environ.get("LOOKOUT_TARGETS") or REPO_ROOT / "targets.yaml")
+    try:
+        import yaml
+        data = yaml.safe_load(ty.read_text(encoding="utf-8")) or {}
+        local = ((data.get("targets") or {}).get(project) or {}).get("local")
+        p = Path(local).expanduser() if local else None
+        return p if p is not None and p.is_dir() else None
+    except Exception:
+        return None
+
+
+def _git(clone, *args):
+    import subprocess
+    try:
+        r = subprocess.run(["git", "-C", str(clone), *args], capture_output=True, text=True, timeout=30)
+        return r.stdout if r.returncode == 0 else None
+    except Exception:
+        return None
+
+
+def _hashes(pdir: Path, fid: str) -> dict:
+    try:
+        d = json.loads((pdir / "features" / f"{fid}.files.json").read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _same_content(clone, f, want) -> bool:
+    import hashlib
+    try:
+        return bool(want) and hashlib.sha256((Path(clone) / f).read_bytes()).hexdigest() == want
+    except OSError:
+        return False
+
+
+def _freshness(project, cited, targets_yaml=None) -> dict:
+    """`cited` is a list of (traced_commit, file[, sha256]); a file whose current content
+    matches the recorded hash was re-verified by `resync --fast` and is not stale. Returns {head, stale, since, markdown, footer}:
+    `stale` lists cited files that differ between the traced commit and the clone's HEAD, `markdown` is the "Stale: N cited files changed since <sha>" header ('' if none)."""
+    clone = _clone_path(project, targets_yaml)
+    head = (_git(clone, "rev-parse", "HEAD") or "").strip() if clone else ""
+    by_commit = {}
+    hashes = {}
+    for c in cited:
+        commit, f = c[0], c[1]
+        if commit and f:
+            by_commit.setdefault(commit, set()).add(f)
+            if len(c) > 2 and c[2]:
+                hashes[f] = c[2]
+    stale, since = [], None
+    if clone and head:
+        for commit, files in by_commit.items():
+            out = _git(clone, "diff", "--name-only", "--relative", commit, "--")
+            if out is None:
+                continue
+            hit = sorted(f for f in files & set(out.split("\n"))
+                         if not _same_content(clone, f, hashes.get(f)))
+            if hit and since is None:
+                since = commit
+            stale += [f for f in hit if f not in stale]
+    md = ""
+    if stale:
+        md = (f'**Stale: {len(stale)} cited file{"" if len(stale) == 1 else "s"} changed since '
+              f'{(since or "")[:12]}**\n' + "\n".join(f"- {f}" for f in stale) + "\n\n")
+    commits = sorted(by_commit)
+    footer = (f'_Traced commit `{(commits[0] if commits else "unknown")[:12]}`'
+              + (f', repo HEAD `{head[:12]}`' if head else ", repo HEAD unknown") + "._\n")
+    return {"head": head or None, "stale": stale, "since": since, "markdown": md, "footer": footer}
+
+
+def _apply_fresh(r: dict, fr: dict, md: str) -> str:
+    """Put the stale header first and the commit/HEAD footer last; record both on `r`."""
+    md = fr["markdown"] + md.rstrip("\n") + "\n\n" + fr["footer"]
+    r.update(head=fr["head"], stale=fr["stale"], stale_since=fr["since"],
+             tokens=estimate_tokens(md), markdown=md)
+    return md
+
+
+def _reserve(fr: dict) -> int:
+    return estimate_tokens(fr["markdown"] + fr["footer"]) + 1
+
+
 def _render(title, banner, secs, cut, commit) -> str:
     lines = [f"# {title}"]
     if banner:
@@ -290,7 +377,7 @@ def _render(title, banner, secs, cut, commit) -> str:
     return "\n".join(lines) + "\n"
 
 
-def feature_context(project, feature_id, budget=3000, vault=None) -> dict:
+def feature_context(project, feature_id, budget=3000, vault=None, targets_yaml=None) -> dict:
     """The context pack for one feature, within `budget` tokens (chars / 4).
 
     Returns {project, feature, status, commit, budget, tokens, cut, sections, markdown}
@@ -307,6 +394,9 @@ def feature_context(project, feature_id, budget=3000, vault=None) -> dict:
     banner = ("**not confirmed** — a suggested feature built from code index matches, "
               "not a traced feature.") if suggested else ""
     budget = max(1, int(budget))
+    fr = _freshness(project, [(feat["commit"], n.get("file"), _hashes(_project_dir(project, vault), feat["id"]).get(n.get("file")))
+                         for n in feat["nodes"]], targets_yaml)
+    budget_full, budget = budget, max(1, budget - _reserve(fr))
     all_heads = [h for _, h, _ in secs]
     keep = min(3, len(secs))  # summary, entry points, boxes survive any budget
 
@@ -326,11 +416,12 @@ def feature_context(project, feature_id, budget=3000, vault=None) -> dict:
         shortened = True
     cut = cut_names() + (["boxes (list shortened)"] if shortened else [])
     md = build(cut)
-    return {"project": project, "feature": feat["id"], "label": feat["label"],
-            "status": feat["status"], "commit": feat["commit"], "budget": budget,
-            "tokens": estimate_tokens(md), "cut": cut,
-            "sections": {k: b for k, _, b in secs}, "markdown": md,
-            **({"note": NOT_CONFIRMED} if suggested else {})}
+    r = {"project": project, "feature": feat["id"], "label": feat["label"],
+         "status": feat["status"], "commit": feat["commit"], "budget": budget_full,
+         "cut": cut, "sections": {k: b for k, _, b in secs},
+         **({"note": NOT_CONFIRMED} if suggested else {})}
+    _apply_fresh(r, fr, md)
+    return r
 
 
 # ---- impact: reverse index ------------------------------------------------------------
@@ -552,7 +643,7 @@ def _render_impact(r: dict) -> str:
 NOT_COVERED = "not covered by a confirmed feature"
 
 
-def impact(project, target, budget=2000, vault=None) -> dict:
+def impact(project, target, budget=2000, vault=None, targets_yaml=None) -> dict:
     """What uses `target` (a path, symbol, route or table)?
 
     Returns {project, target, kind, covered, features, screens, wiki, findings, nearest,
@@ -574,6 +665,13 @@ def impact(project, target, budget=2000, vault=None) -> dict:
          "findings": [dict(id=i, **(data.get("findings", {}).get(i) or {})) for i in ent["findings"]],
          "nearest": nearest, "commits": data.get("commits") or []}
     budget = max(1, int(budget))
+    pdir = _project_dir(project, vault)
+    by_id = {f["id"]: f for f in allf}
+    cited = lambda: [(by_id[f["id"]]["commit"], x, _hashes(pdir, f["id"]).get(x))
+                     for f in r["features"] if f["id"] in by_id
+                     for x in _feature_files(pdir, by_id[f["id"]])]
+    fr = _freshness(project, cited(), targets_yaml)
+    budget = max(1, budget - _reserve(fr))
     md = _render_impact(r)
     while estimate_tokens(md) > budget and (r["nearest"] or len(r["features"]) > 1 or r["findings"] or r["screens"]):
         for k in ("nearest", "findings", "screens", "features"):
@@ -582,7 +680,7 @@ def impact(project, target, budget=2000, vault=None) -> dict:
                 break
         md = _render_impact(r)
         r["truncated"] = True
-    r.update(tokens=estimate_tokens(md), markdown=md)
+    _apply_fresh(r, fr, md)
     return r
 
 
@@ -618,11 +716,10 @@ def _render_trace(r: dict) -> str:
                          + (f' — {s["cite"]}' if s["cite"] else "") + focal)
     if r["also"]:
         lines += ["", "Also possible: " + ", ".join(f'{a["label"]} ({a["id"]})' for a in r["also"])]
-    lines += ["", f'_Built from commit `{r["commit"] or "unknown"}`._']
     return "\n".join(lines) + "\n"
 
 
-def trace(project, symptom, budget=2500, vault=None) -> dict:
+def trace(project, symptom, budget=2500, vault=None, targets_yaml=None) -> dict:
     """Where does a symptom come from? Ranks features with the Trace symptom search and
     returns the call path route -> service -> functions -> tables, each step with file:line.
 
@@ -668,14 +765,19 @@ def trace(project, symptom, budget=2500, vault=None) -> dict:
         r.update(feature=fid, label=f["label"], status=f["status"], commit=f["commit"],
                  stages=[{"stage": k, "steps": stages[k]}
                          for k in ("Screen", "Route", "Service", "Functions", "Tables") if k in stages],
-                 also=[{"id": i, "label": feats[i]["label"]} for i in hits[1:3]])
+                 also=[{"id": i, "label": feats[i]["label"]} for i in hits[1:3]],
+                 _nodes=[n for n in g["nodes"] if n.get("file")])
+    fr = _freshness(project, [(r["commit"], x["file"], _hashes(_project_dir(project, vault), r["feature"]).get(x["file"]))
+                         for x in r.get("_nodes", [])], targets_yaml)
+    budget = max(1, int(budget) - _reserve(fr))
     md = _render_trace(r)
-    while estimate_tokens(md) > max(1, int(budget)) and any(len(s["steps"]) > 1 for s in r["stages"]):
+    while estimate_tokens(md) > budget and any(len(s["steps"]) > 1 for s in r["stages"]):
         big = max(r["stages"], key=lambda s: len(s["steps"]))
         big["steps"].pop()
         r["truncated"] = True
         md = _render_trace(r)
-    r.update(tokens=estimate_tokens(md), markdown=md)
+    r.pop("_nodes", None)
+    _apply_fresh(r, fr, md)
     return r
 
 

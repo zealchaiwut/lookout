@@ -140,6 +140,23 @@ def main():
         import capture as capture_module
         sys.exit(capture_module.main([sys.argv[2], "--login"]))
 
+    # Dispatch resync --fast <project>: code index + graphs + impact.json only (#273)
+    if len(sys.argv) >= 2 and sys.argv[1] == "resync":
+        import time
+        import resync as resync_module
+        args = sys.argv[2:]
+        if "--fast" not in args or len([a for a in args if a != "--fast"]) != 1:
+            print("usage: lookout resync --fast <project>", file=sys.stderr)
+            sys.exit(2)
+        project = next(a for a in args if a != "--fast")
+        import lookout_query
+        t0 = time.time()
+        res = resync_module.run_fast(project, lookout_query.vault_root(), TARGETS_YAML)
+        for k, (st, note) in res.items():
+            print(f"{k:<11}{st:<8}{note}")
+        print(f"done in {time.time() - t0:.1f}s")
+        sys.exit(1 if any(st == resync_module.FAILED for st, _ in res.values()) else 0)
+
     # Dispatch decide subcommand
     if len(sys.argv) >= 2 and sys.argv[1] == "decide":
         import decide as decide_module
