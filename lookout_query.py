@@ -869,3 +869,46 @@ def decisions(project, topic, limit=5, budget=2000, vault=None) -> dict:
         md = _render_decisions(r)
     r.update(tokens=estimate_tokens(md), markdown=md)
     return r
+
+
+# ---- project listing, wiki pages, refresh (served by the MCP layer) -------------------
+
+def list_projects(vault=None) -> dict:
+    """Projects in the vault: {projects: [{id, features, confirmed, suggested, wiki_pages}]}."""
+    root = Path(vault or vault_root()) / "projects"
+    out = []
+    for d in sorted(p for p in root.iterdir() if p.is_dir()) if root.is_dir() else []:
+        feats = _load(d.name, vault)["features"]
+        conf = sum(1 for f in feats if f["status"] == CONFIRMED)
+        out.append({"id": d.name, "features": len(feats), "confirmed": conf,
+                    "suggested": len(feats) - conf, "wiki_pages": len(wiki_pages(d.name, vault))})
+    lines = [f'{p["id"]}: {p["confirmed"]} confirmed, {p["suggested"]} not confirmed' for p in out]
+    return {"projects": out, "markdown": "\n".join(lines) or "no projects"}
+
+
+def wiki_pages(project, vault=None) -> list:
+    wdir = _project_dir(project, vault) / "wiki"
+    return sorted(p.stem for p in wdir.glob("*.md")) if wdir.is_dir() else []
+
+
+def read_wiki(project, page, vault=None):
+    """Markdown of one wiki page, or None. The page name cannot leave the wiki folder."""
+    if not re.fullmatch(r"[\w.-]+", page or "") or page.startswith("."):
+        return None
+    p = _project_dir(project, vault) / "wiki" / f"{page}.md"
+    try:
+        return p.read_text(encoding="utf-8")
+    except OSError:
+        return None
+
+
+def refresh(project, vault=None, targets_yaml=None) -> dict:
+    """Run `resync --fast` for one project (the only write path). Returns {project, steps, markdown}."""
+    if not (_project_dir(project, vault)).is_dir():
+        return {"project": project, "error": "unknown project"}
+    import resync
+    steps = resync.run_fast(project, Path(vault or vault_root()), targets_yaml)
+    _CACHE.pop(str(_project_dir(project, vault)), None)
+    lines = [f"{k}: {s} {n}".rstrip() for k, (s, n) in steps.items()]
+    return {"project": project, "steps": {k: list(v) for k, v in steps.items()},
+            "markdown": "\n".join(lines)}
