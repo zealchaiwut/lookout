@@ -1070,3 +1070,38 @@ def render_layers_svg(model: dict, title=None) -> str:
     return (f'<svg xmlns="http://www.w3.org/2000/svg" role="img" viewBox="0 0 {width} {height}" width="{width}" height="{height}" '
             f'font-family="{V6_FONT}"><title>{ttl}</title><style>{V6_STYLE}</style>' + "".join(parts) + leg
             + f'<script>{V6_SCRIPT}</script></svg>')
+
+
+# ---------------------------------------------------------------------------
+# Outline view (#267 F6): the same model as stacked layer cards, no lines.
+# Plain HTML so it is the no-JS fallback; JS only toggles which view shows.
+# ---------------------------------------------------------------------------
+
+def render_outline_html(model: dict) -> str:
+    """One card per layer band (same tint, icon, numbered title), items as chips, ↓ between cards."""
+    mods = {m["id"]: m for m in model.get("modules") or []}
+    cards = []
+    for num, layer in enumerate(model.get("layers") or [], 1):
+        lid = layer["id"]
+        tint, ink, icon = V6_BAND.get(lid, ("#f4f4f4", V6_INK, "•"))
+        chips = []
+        for it in layer["items"]:
+            label = it.get("title") or it.get("name") or it["id"]
+            m = mods.get(it["id"])
+            if m:
+                n = len(m["functions"])
+                label = f"{m['name']} · {n} function{'' if n == 1 else 's'}"
+            chips.append(f'<li class="ol-chip" data-kind="{escape(str(it.get("kind", "")))}" '
+                         f'data-id="{escape(it["id"])}">{escape(str(label))}</li>')
+        cards.append(
+            f'<section class="ol-card ol-{escape(lid)}" data-layer="{escape(lid)}" '
+            f'style="background:{tint};--ol-ink:{ink}">'
+            f'<h3 class="ol-title"><span class="ol-icon" aria-hidden="true">{icon}</span>'
+            f'{escape(_band_title(layer, num))}</h3><ul class="ol-items">{"".join(chips)}</ul></section>')
+    arrow = '<div class="ol-arrow" aria-hidden="true">↓</div>'
+    return f'<div class="dg-outline" data-outline>{arrow.join(cards)}</div>'
+
+
+def wrap_diagram(figure_html: str, model: dict, cls: str = "") -> str:
+    """Outline (visible without JS) + the SVG figure; lookout.js reveals the SVG and adds the toggle."""
+    return (f'<div class="dg {cls}" data-dg>{render_outline_html(model)}{figure_html}</div>')

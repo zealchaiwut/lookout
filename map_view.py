@@ -227,7 +227,9 @@ def render_map_page(project: str, graphs: dict, vault=None, targets_yaml=None, o
         if only is None or s != only:
             continue
         g = dict(graphs[s], slug=s)
-        svg = page_svg(diagram_render.render_layers_svg(diagram_model.build_diagram_model(g, labels), f["title"]))
+        dmodel = diagram_model.build_diagram_model(g, labels)
+        svg = page_svg(diagram_render.render_layers_svg(dmodel, f["title"]))
+        outline = diagram_render.render_outline_html(dmodel)
         chips = [f'<a class="mp-chip" href="{esc(o)}.html">{esc(n["title"])} → {esc(feats[o]["title"])}</a>'
                  for n in f["nodes"].values() for o in sorted(shared[_share_key(n)] - {s})]
         also = "".join(chips) or '<span class="mp-muted">No box here is used by another feature.</span>'
@@ -236,7 +238,7 @@ def render_map_page(project: str, graphs: dict, vault=None, targets_yaml=None, o
             f'<header class="mp-head"><div><div class="mp-kicker">Map · {esc(area_of(s))}</div>'
             f'<h2>{esc(f["title"])}</h2></div></header>'
             '<div class="mp-layout-diagram">'
-            f'<figure class="map-diagram mp-diagram" data-map="{esc(s)}">{svg}</figure>'
+            f'<div class="dg" data-dg>{outline}<figure class="map-diagram mp-diagram" data-map="{esc(s)}">{svg}</figure></div>'
             '<aside class="tp" aria-label="Selected box"><div class="tp-panel" data-panel-node="">'
             '<div class="tp-kicker">Selected</div><p class="mp-muted">Click a box to see what it is, '
             'who calls it and what it writes. Hover a function to light up the tables it writes.</p></div></aside>'
