@@ -246,3 +246,20 @@
 .mp-layout-diagram .tp { flex: 1 1 280px; max-width: 420px; margin: 0; }
 figure svg .shape.sel > rect:not(.shadow), figure svg .shape.sel > path.cylinder, figure svg .shape.sel > polygon { stroke: #c2410c; stroke-width: 3; }
 .tt-row.sel { background: var(--paper-2); font-weight: 600; }
+
+/* Outline view (#267): stacked layer cards, no lines. The no-JS default; the SVG is revealed by JS. */
+.dg .mp-diagram, .dg .trace-diagram { display: none; }
+.dg.dg-svg .mp-diagram, .dg.dg-svg .trace-diagram { display: block; }
+.dg.dg-svg .dg-outline { display: none; }
+.dg-outline { display: flex; flex-direction: column; align-items: stretch; gap: 0; max-width: 100%; }
+.ol-card { border-radius: 14px; padding: 12px 14px; min-width: 0; }
+.ol-title { margin: 0 0 8px; font-size: 15px; font-weight: 600; color: var(--ink); display: flex; gap: 8px; align-items: baseline; }
+.ol-icon { color: var(--ol-ink); }
+.ol-items { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.ol-chip { background: #fff; border: 1px solid rgba(0,0,0,.12); border-radius: 12px; padding: 3px 10px; font: 13px var(--font-node, monospace); color: var(--ink); overflow-wrap: anywhere; min-width: 0; }
+.ol-arrow { text-align: center; font-size: 18px; line-height: 28px; color: var(--muted); }
+.dg-toggle[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.dg-solo { margin: 0 0 8px; }
+.mp-layout-diagram .dg { flex: 3 1 560px; min-width: 0; }
+.mp-layout-diagram .dg .mp-diagram { flex: none; }
+@media (max-width: 600px) { .mp-layout-diagram .dg { flex-basis: 100%; } }

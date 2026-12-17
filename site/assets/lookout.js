@@ -1029,3 +1029,38 @@ document.querySelectorAll("button[data-draft-action]").forEach(function (b) {
     });
   });
 })();
+
+// Outline view (#267): the outline HTML is the no-JS default; JS reveals the SVG (default at
+// widths above 600 px) and adds an Outline toggle next to Fit. The choice persists per page.
+(function () {
+  "use strict";
+  var KEY = "lookout.diagram.view:" + location.pathname;
+  function stored() { try { return localStorage.getItem(KEY); } catch (_) { return null; } }
+  function save(v) { try { localStorage.setItem(KEY, v); } catch (_) {} }
+  function init(dg) {
+    var fig = dg.querySelector("figure");
+    if (!fig) return;
+    var pref = stored();
+    var phone = window.matchMedia && window.matchMedia("(max-width: 600px)").matches;
+    var outline = pref ? pref === "outline" : phone;
+    var btn = document.createElement("button");
+    btn.type = "button"; btn.className = "pz-btn dg-toggle"; btn.textContent = "Outline";
+    function place() {   // next to Fit when the diagram shows; on top of the cards in outline
+      var bar = fig.querySelector(".pz-bar");
+      if (!outline && bar) {
+        var fit = bar.querySelectorAll(".pz-btn")[2];
+        bar.insertBefore(btn, fit ? fit.nextSibling : null); btn.classList.remove("dg-solo");
+      } else { btn.classList.add("dg-solo"); dg.insertBefore(btn, dg.firstChild); }
+    }
+    function show() {
+      dg.classList.toggle("dg-svg", !outline);
+      place();
+      btn.setAttribute("aria-pressed", outline ? "true" : "false");
+      btn.title = outline ? "Show the diagram" : "Show the outline";
+      if (!outline) window.dispatchEvent(new Event("resize"));
+    }
+    btn.addEventListener("click", function () { outline = !outline; save(outline ? "outline" : "diagram"); show(); });
+    show();
+  }
+  document.querySelectorAll("[data-dg]").forEach(init);
+})();

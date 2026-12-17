@@ -344,7 +344,8 @@ def _feature_section(project, slug, g, vault, findings, hist, heading="h2") -> s
                    f'<p class="trace-meta"><span>{len(g["nodes"])} nodes</span>'
                    '<span class="trace-hint">Scroll sideways for the whole diagram; click a box to open it.</span>'
                    '</p>'
-                   f'<figure class="trace-diagram" data-diagram="trace-{escape(slug)}" tabindex="0">{svg}</figure>'
+                   f'<div class="dg" data-dg>{render_trace_svg(g, "", ctx, outline=True)}'
+                   f'<figure class="trace-diagram" data-diagram="trace-{escape(slug)}" tabindex="0">{svg}</figure></div>'
                    '</section>' + render_trace_panel(g, "", ctx, extra) + '</div>')
     except Exception as exc:  # the text list below still renders
         print(f"trace_view: diagram skipped for {slug}: {exc}", file=sys.stderr)
@@ -615,7 +616,7 @@ def _panel_html(tg: dict, g: dict, ctx: dict, extra: dict) -> str:
     return f'<aside class="tp" aria-label="Selected box">{"".join(out)}</aside>'
 
 
-def render_trace_svg(g: dict, symptom: str = "", ctx: dict = None) -> str:
+def render_trace_svg(g: dict, symptom: str = "", ctx: dict = None, outline: bool = False) -> str:
     """The option 6 diagram (#266): file boxes with their functions in tinted layer bands."""
     import diagram_model
     import diagram_render
@@ -627,6 +628,8 @@ def render_trace_svg(g: dict, symptom: str = "", ctx: dict = None) -> str:
         except Exception:
             labels = {}
     model = diagram_model.build_diagram_model(g, labels)
+    if outline:
+        return diagram_render.render_outline_html(model)
     title = f"{g.get('title') or g.get('slug') or 'Trace'} — trace"
     return map_view.page_svg(diagram_render.render_layers_svg(model, title))
 
