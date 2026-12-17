@@ -37,7 +37,7 @@ def test_255__chips_and_collapsible():
 
 def test_255__rows_select_boxes_and_back():
     h = _html()
-    assert 'data-tree-node="_sync_splits"' in h and 'data-id="_sync_splits"' in h
+    assert 'data-tree-node="_sync_splits"' in h and 'class="shape shape-function" data-kind="function" data-id="_sync_splits"' in h
     js = (ROOT / "site/assets/lookout.js").read_text()
     assert "pzCenter" in js and "data-tree-node" in js
 
@@ -51,4 +51,4 @@ def test_255__from_x_list_removed_copy_button_kept():
 
 def test_255__diagram_labels_readable():
     svg = tv.render_trace_svg(tv.map_view.load_graphs(VAULT, "perf-coach")[SLUG])
-    assert min(int(x) for x in re.findall(r"font:(\d+)px", svg)) >= 12
+    assert min(float(x) for x in re.findall(r'font-size="([\d.]+)"', svg)) >= 12

@@ -1020,10 +1020,10 @@ def render_layers_svg(model: dict, title=None) -> str:
             body["api"].append(shape_route(ax, ry, V6_ROUTE_W, V6_ROUTE_H, rt["title"], rt["id"]))
             ch, _h = _chips(_chip_items(own_reads.get(rt["id"], []), own_writes.get(rt["id"], [])), ax, ry + V6_ROUTE_H + 8, V6_ROUTE_W)
             body["api"].append(ch)
-            cyc, tx = ry + V6_ROUTE_H / 2, xs["backend"] + pad
+            cyc, tx = ry + V6_ROUTE_H / 2, xs.get("backend", 0) + pad
             sx = ax + V6_ROUTE_W
             k = 0
-            for m in calls.get(rt["id"], []):
+            for m in (calls.get(rt["id"], []) if "backend" in xs else []):
                 if m == home.get(rt["id"]):
                     lines.append(_line([(sx, cyc), (tx, cyc)], "line-calls", rt["id"], m, V6_GREY))
                 else:
@@ -1035,7 +1035,7 @@ def render_layers_svg(model: dict, title=None) -> str:
                     lines.append(_line([(sx, cyc), (lx, cyc), (lx, py), (tx, py)], "line-calls", rt["id"], m, V6_GREY))
     if "database" in lay:
         dx = xs["database"] + pad
-        sx = xs["backend"] + pad + inner_w
+        sx = xs.get("backend", xs["database"]) + pad + inner_w
         for mid, t, yy, dashed in drawn:
             label = f"{t} ↑ same table" if dashed else t
             body["database"].append(shape_table(dx, yy, V6_TBL_W, V6_TBL_H, label, "table:" + t, dashed=dashed))

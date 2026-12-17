@@ -581,12 +581,14 @@ document.querySelectorAll('section.fp').forEach(function(sec){
     if (!panels.length) return;
     function show(id) {
       var hit = false;
-      panels.forEach(function (p) {
-        var on = p.getAttribute("data-panel-node") === id;
-        p.hidden = !on; hit = hit || on;
-      });
+      id = (id || "").replace(/^table:/, "tbl:");
+      panels.forEach(function (p) { if (p.getAttribute("data-panel-node") === id) hit = true; });
+      if (hit) panels.forEach(function (p) { p.hidden = p.getAttribute("data-panel-node") !== id; });
       sec.querySelectorAll(".node").forEach(function (n) {
         n.classList.toggle("sel", n.getAttribute("data-id") === id);
+      });
+      sec.querySelectorAll("figure.trace-diagram .shape").forEach(function (n) {
+        n.classList.toggle("sel", n.getAttribute("data-id").replace(/^table:/, "tbl:") === id);
       });
       sec.querySelectorAll("[data-tree-node]").forEach(function (r) {
         var on = r.getAttribute("data-tree-node") === id;
@@ -595,6 +597,15 @@ document.querySelectorAll('section.fp').forEach(function(sec){
       });
       return hit;
     }
+    // Option 6 boxes (#266): click or Enter on a box selects it and its tree row.
+    sec.querySelectorAll("figure.trace-diagram svg").forEach(function (svg) {
+      function boxOf(e) { return e.target && e.target.closest ? e.target.closest(".shape") : null; }
+      svg.addEventListener("click", function (e) { var b = boxOf(e); if (b) show(b.getAttribute("data-id")); });
+      svg.addEventListener("keydown", function (e) {
+        var b = boxOf(e);
+        if (b && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); show(b.getAttribute("data-id")); }
+      });
+    });
     sec.querySelectorAll(".node-link").forEach(function (a) {
       a.addEventListener("click", function (e) {
         var g = a.querySelector(".node");
@@ -606,7 +617,8 @@ document.querySelectorAll('section.fp').forEach(function(sec){
         var id = r.getAttribute("data-tree-node");
         show(id);
         var fig = sec.querySelector("figure.trace-diagram");
-        var g = sec.querySelector('.node[data-id="' + id.replace(/"/g, '\\"') + '"]');
+        var g = sec.querySelector('.shape[data-id="' + id.replace(/^tbl:/, "table:").replace(/"/g, '\\"') + '"]')
+          || sec.querySelector('.node[data-id="' + id.replace(/"/g, '\\"') + '"]');
         if (fig && fig.pzCenter && g) fig.pzCenter(g);
       });
     });
@@ -946,7 +958,7 @@ document.querySelectorAll("button[data-draft-action]").forEach(function (b) {
       if (e.target.closest(".pz-bar, .pz-mini")) return;
       pts[e.pointerId] = {x: e.clientX, y: e.clientY};
       if (Object.keys(pts).length === 2) { pinch = dist(); drag = null; return; }
-      var onNode = e.target.closest(".mp-box, .node-link, a, button");
+      var onNode = e.target.closest(".mp-box, .node-link, .shape, a, button");
       if (onNode && !space) return;
       drag = {x: e.clientX, y: e.clientY, ox: x, oy: y}; moved = false;
       view.classList.add("pz-drag");
@@ -1000,4 +1012,20 @@ document.querySelectorAll("button[data-draft-action]").forEach(function (b) {
     }
   }
   document.querySelectorAll("figure.mp-diagram, figure.trace-diagram").forEach(init);
+})();
+
+// Option 6 diagrams (#266): a file box with more than ten functions starts collapsed; "+N more" opens it.
+(function () {
+  "use strict";
+  document.querySelectorAll("figure.mp-diagram svg, figure.trace-diagram svg").forEach(function (svg) {
+    svg.classList.add("js");
+    svg.querySelectorAll(".module[data-more]").forEach(function (m) {
+      m.classList.add("collapsed");
+      var b = m.querySelector(".more");
+      if (!b) return;
+      function open() { m.classList.remove("collapsed"); }
+      b.addEventListener("click", open);
+      b.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") open(); });
+    });
+  });
 })();

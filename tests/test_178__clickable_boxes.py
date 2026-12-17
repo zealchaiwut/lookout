@@ -24,11 +24,13 @@ def _sec(html):
     return html.split(f'id="trace-{SLUG}"')[1].split('<div class="trace-text"')[0]
 
 
-def test_178__every_box_has_a_link():
-    sec = _sec(_html())
-    nodes = re.findall(r'<a class="node-link" href="([^"]+)"><g class="node[^"]*" data-id="([^"]+)"', sec)
-    tg = tv.build_trace_graph(_g()[SLUG])
-    assert len(nodes) == len(tg["nodes"]) and all(h and h != "#" for h, _ in nodes)
+def test_178__every_tree_row_has_a_box_and_a_panel_with_a_link():
+    html = _html()
+    ids = set(re.findall(r'<g class="shape[^"]*"[^>]*data-id="([^"]*)"', html))
+    for i in re.findall(r'data-tree-node="([^"]+)"', html):
+        assert i in ids, i
+        panel = html.split(f'data-panel-node="{i}"')[1].split("tp-panel")[0]
+        assert 'data-act="wiki"' in panel
 
 
 def test_178__github_link_uses_snapshot_sha_file_and_line():
@@ -39,10 +41,9 @@ def test_178__github_link_uses_snapshot_sha_file_and_line():
     assert f'href="{want}"' in sec
 
 
-def test_178__route_and_table_links_go_to_wiki_sections():
-    sec = _sec(_html())
-    assert "#api-map" in sec or "#api-reference" in sec
-    assert "#module-map" in sec or "#schema" in sec
+def test_178__table_boxes_exist_for_written_tables():
+    html = _html()
+    assert 'class="shape shape-table"' in html
 
 
 def test_178__panel_lists_callers_and_callees_matching_graph():

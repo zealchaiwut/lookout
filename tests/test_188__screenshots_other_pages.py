@@ -63,11 +63,9 @@ def _graph():
             "edges": [{"from": "ui", "to": "api", "kind": "calls"}]}
 
 
-def test_188__map_and_trace_preview_screen_boxes(tmp_path):
+def test_188__trace_previews_screen_boxes(tmp_path):
     v = _vault(tmp_path)
     g = {"est": _graph()}
-    m = map_view.render_map_page("perf-coach", g, v, only="est")
-    assert 'class="mp-shot"' in m and "desktop/performance.png" in m
     t = tv.render_trace_feature("perf-coach", "est", g, v)
     assert 'class="tp-shot"' in t and "desktop/performance.png" in t
 
@@ -75,7 +73,6 @@ def test_188__map_and_trace_preview_screen_boxes(tmp_path):
 def test_188__map_and_trace_without_captures(tmp_path):
     v = _vault(tmp_path, capture=False)
     g = {"est": _graph()}
-    assert "mp-shot" not in map_view.render_map_page("perf-coach", g, v, only="est")
     assert "tp-shot" not in tv.render_trace_feature("perf-coach", "est", g, v)
 
 

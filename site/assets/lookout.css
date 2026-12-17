@@ -239,3 +239,10 @@
 
 .mp-collapse { margin: 0 0 8px; font: inherit; font-size: 12px; cursor: pointer; }
 .mp-box[data-group] { border-style: dashed; }
+
+/* Option 6 diagrams on Map and Trace (#266) */
+.mp-layout-diagram { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+.mp-layout-diagram .mp-diagram { flex: 3 1 560px; min-width: 0; }
+.mp-layout-diagram .tp { flex: 1 1 280px; max-width: 420px; margin: 0; }
+figure svg .shape.sel > rect:not(.shadow), figure svg .shape.sel > path.cylinder, figure svg .shape.sel > polygon { stroke: #c2410c; stroke-width: 3; }
+.tt-row.sel { background: var(--paper-2); font-weight: 600; }
