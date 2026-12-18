@@ -157,6 +157,11 @@ def main():
         print(f"done in {time.time() - t0:.1f}s")
         sys.exit(1 if any(st == resync_module.FAILED for st, _ in res.values()) else 0)
 
+    # Dispatch `mcp install` and `ask` (#275)
+    if len(sys.argv) >= 2 and sys.argv[1] in ("mcp", "ask"):
+        import lookout_cli
+        sys.exit(lookout_cli.main(sys.argv[1:]))
+
     # Dispatch decide subcommand
     if len(sys.argv) >= 2 and sys.argv[1] == "decide":
         import decide as decide_module
