@@ -49,7 +49,24 @@ Per-module API reference lives in `SKILL.md`.
 <!-- AUTO:architecture START -->
 <!-- The documentor manages everything between these markers. Do not edit by hand. -->
 
-_No architecture recorded yet. The documentor populates this after the next
-sprint that touches structure._
+### Lookout MCP (sprint-41)
+
+`lookout_query.py` is the one read-only query module over a project vault. It returns plain dicts
+and caches a loaded vault by the mtimes of the files it reads. The MCP server, the CLI and the site
+call it; none of them hold query logic.
+
+- `find_feature`: ranked feature matches (label, id, summary, entry points, symbols, wiki, evidence).
+  Confirmed features get a small boost; suggestions are labelled "not confirmed".
+- `feature_context`: a markdown pack for one feature, cut to a token budget (characters / 4). Cites
+  `file:line` and the commit the graph was built from. Cited files that changed since then are flagged stale.
+- `impact`: reverse index (`write_impact`, `build_impact`) from file, symbol, route or table to features.
+- `trace`, `decisions`: symptom to trace graph, and topic to decision records.
+- `list_projects`, `wiki_pages`, `read_wiki`, `refresh`.
+
+`lookout_mcp.py` is a stdio MCP server whose tools are thin calls into `lookout_query`; errors come
+back as plain messages. It needs the optional MCP SDK (`requirements-mcp.txt`, install in a venv).
+`scripts/mcp_smoke.py` starts it and calls every tool. `resync.run_fast` (`resync --fast`) re-stamps
+feature graphs whose cited code still verifies onto the clone's HEAD, with no LLM call. Apart from
+that, the query path is read-only toward code and the vault.
 
 <!-- AUTO:architecture END -->
