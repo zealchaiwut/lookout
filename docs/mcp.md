@@ -10,6 +10,9 @@ commit they were built from; anything marked "not confirmed" is a suggestion, no
     python3.12 -m venv .venv-mcp
     .venv-mcp/bin/pip install -r requirements-mcp.txt
 
+The requirements file pins `mcp<2` (mcp 2.x removed `mcp.server.fastmcp`, which
+`lookout_mcp.py` imports) and includes `pyyaml` (needed by `feature_catalog`).
+
 ## 2. Print the setup for a project
 
     bin/lookout mcp install perf-coach
