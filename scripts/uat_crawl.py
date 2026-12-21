@@ -172,7 +172,25 @@ def tab_pages(root: Path, project: str) -> list[str]:
 
 
 STATIC_CHECKS = ("links", "fragments", "header", "cross_project", "tabs", "shared_tabs", "size",
-                 "placeholders")
+                 "placeholders", "diagrams")
+
+_SVG_BLOCK = re.compile(r"<svg\b[^>]*>.*?</svg>", re.S)
+
+
+def diagram_failures(root: Path, rel: str) -> list[str]:
+    """Geometry lint (diagram_lint, #268) on every option 6 diagram of a Map or Trace page."""
+    parts = rel.split("/")
+    if len(parts) < 3 or parts[-2] not in ("map", "trace") or parts[-1] == "index.html":
+        return []
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    import diagram_render
+    html = (root / rel).read_text(encoding="utf-8", errors="replace")
+    fails = []
+    for svg in _SVG_BLOCK.findall(html):
+        if 'class="band ' not in svg:
+            continue
+        fails += [f"{rel}: {f}" for f in diagram_render.lint_svg(svg)]
+    return fails
 
 
 def static_checks(root: Path) -> dict[str, list[str]]:
@@ -183,6 +201,7 @@ def static_checks(root: Path) -> dict[str, list[str]]:
     for page in sorted(root.rglob("*.html")):
         rel = page.relative_to(root).as_posix()
         parsed[rel] = _parse(page)
+        res["diagrams"] += diagram_failures(root, rel)
         if page.stat().st_size > MAX_PAGE_BYTES:
             res["size"].append(f"{rel}: {page.stat().st_size // 1024} KB > {MAX_PAGE_BYTES // 1024} KB")
 

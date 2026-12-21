@@ -15,7 +15,7 @@ import shutil
 from pathlib import Path
 
 import capture
-from project_urls import project_url
+from project_urls import project_url, show_diagrams
 
 ESC = html.escape
 VPS = ("desktop", "phone")
@@ -265,7 +265,8 @@ def build(vault, project, out_dir, targets_yaml=None) -> str:
             links = []
             if vp == "desktop" and r in has_cmp:
                 links.append(f'<a href="#cmp-{ESC(capture.route_slug(r))}">Before / after</a>')
-            links.append(f'<a href="{project_url(project, "diagrams", rel_to=f"{project}/screens/index.html")}">Diagram</a>')
+            if show_diagrams():
+                links.append(f'<a href="{project_url(project, "diagrams", rel_to=f"{project}/screens/index.html")}">Diagram</a>')
             if feats:
                 links.append(f'<a href="{project_url(project, "features", rel_to=f"{project}/screens/index.html")}">'
                              f'{ESC(feats[0] if len(feats) == 1 else str(len(feats)) + " features")}</a>')

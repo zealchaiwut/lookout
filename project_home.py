@@ -8,7 +8,7 @@ from pathlib import Path
 
 import yaml
 
-from project_urls import project_url
+from project_urls import project_url, show_diagrams
 
 
 def _HOME(project: str) -> str:
@@ -154,7 +154,7 @@ def next_actions(vault_dir: Path, project: str) -> list[dict]:
         feats = (yaml.safe_load(_read(pdir / "features.yaml")) or {}).get("features") or []
     except Exception:
         feats = []
-    n = sum(1 for f in feats if isinstance(f, dict) and f.get("status") in ("candidate", "suggested"))
+    n = sum(1 for f in feats if isinstance(f, dict) and f.get("status") == "candidate" and not f.get("merged_into"))
     if n:
         acts.append({"n": n, "text": f"Review {n} suggested feature{'s' * (n != 1)}",
                      "href": project_url(project, "features", rel_to=_HOME(project))})
@@ -312,9 +312,10 @@ def render_how_it_runs(vault_dir: Path, project: str, targets_yaml: Path | None 
         f'<li class="ph-rt" data-runtime="{b["kind"]}"><b>{esc(b["title"])}</b>'
         f'<span>{esc(b["desc"])}</span>' + (f'<em>{esc(b["lives"])}</em>' if b["lives"] else "") + "</li>"
         for b in boxes]
+    link = f'<p><a href="{esc(diagrams_href)}">Open system diagram</a>{sys_link}</p>' if show_diagrams() else ""
     return ('<section class="ph-runs"><h2>How it runs</h2><ol class="ph-strip">'
             + '<li class="ph-arrow" aria-hidden="true">→</li>'.join(items)
-            + f'</ol><p><a href="{esc(diagrams_href)}">Open system diagram</a>{sys_link}</p></section>')
+            + f'</ol>{link}</section>')
 
 
 def _feature_summary(vault_dir: Path, project: str, fid: str, label: str) -> str:
@@ -346,8 +347,10 @@ def feature_cards(vault_dir: Path, project: str, trace_page: bool = True) -> lis
             sub = "wiki" if page is wiki else "atlas"
             href = project_url(project, "wiki", fid, rel_to=_HOME(project)) if sub == "wiki" else f"../notes/projects/{project}/{sub}/{fid}.html"
             links.append(("Wiki", href))
-            if "```mermaid" in _read(page):
+            if show_diagrams() and "```mermaid" in _read(page):
                 links.append(("Diagram", href))
+        if (pdir / "map" / f"{fid}.md").is_file():
+            links.append(("Map", project_url(project, "map", fid, rel_to=_HOME(project))))
         if trace_page and (pdir / "features" / f"{fid}.json").is_file():
             links.append(("Trace", project_url(project, "trace", fid, rel_to=_HOME(project))))
         cards.append({"id": fid, "label": label, "summary": _feature_summary(vault_dir, project, fid, label),

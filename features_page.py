@@ -7,6 +7,7 @@ when it serves the page, so a static file:// copy is read-only.
 """
 import difflib
 import html
+from project_urls import show_diagrams
 import json
 import re
 from pathlib import Path
@@ -65,6 +66,21 @@ def _area(f) -> str:
     """Area name from features.yaml; Unsorted when it is missing or only punctuation (a bare dot)."""
     a = str(f.get("area") or "").strip()
     return a if re.search(r"[A-Za-z0-9]", a) else "Unsorted"
+
+
+def is_source(area: str) -> bool:
+    """True when the area is a doc folder/file (README.md, docs/features, PRODUCT.md) rather than a real area."""
+    a = str(area).strip()
+    return a.lower().endswith(".md") or a.lower().startswith(("docs/", "doc/")) or a.lower() in ("docs", "doc")
+
+
+def _code_area(f) -> str:
+    """Code area for Group by: top folder of the first file, else the feature's own area."""
+    for p in f.get("files") or []:
+        p = str(p).strip("./")
+        if "/" in p:
+            return p.split("/")[0]
+    return "Unsorted" if not (f.get("files") or []) and is_source(_area(f)) else _area(f)
 
 
 def _entry(f):
@@ -212,6 +228,121 @@ def _where(vault, project, f):
 _STATUS_LABEL = {"candidate": "To review", "confirmed": "Confirmed", "dismissed": "Dismissed"}
 
 
+def _repo_info(project: str, targets_yaml=None):
+    """(local repo path or None, github slug or "") for a project, from targets.yaml."""
+    try:
+        import yaml  # noqa: PLC0415
+        path = Path(targets_yaml) if targets_yaml else Path(__file__).parent / "targets.yaml"
+        t = ((yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get("targets") or {}).get(project) or {}
+    except Exception:
+        return None, ""
+    local = t.get("local")
+    return (Path(str(local)).expanduser() if local else None), str(t.get("github") or "")
+
+
+def _clip(t, n=280):
+    return t if len(t) <= n else t[:n].rsplit(" ", 1)[0] + "…"
+
+
+def _first_para(lines, start):
+    out = []
+    for ln in lines[start:]:
+        if ln.lstrip().startswith("#"):
+            if out:
+                break
+            continue
+        if not ln.strip():
+            if out:
+                break
+            continue
+        out.append(ln.strip())
+    return _clip(" ".join(out))
+
+
+def doc_paragraph(f, repo):
+    """(doc path, line, paragraph) for the heading that produced the suggestion, or None."""
+    if repo is None:
+        return None
+    want = _norm_label(f.get("label") or f.get("id"))
+    for ev in f.get("evidence") or []:
+        m = re.match(r"([^\s:]+\.(?:md|markdown|rst|txt)):", str(ev))
+        if not m:
+            continue
+        try:
+            lines = (Path(repo) / m.group(1)).read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            continue
+        for i, ln in enumerate(lines):
+            if ln.lstrip().startswith("#") and want and want in _norm_label(ln):
+                return m.group(1), i + 1, _first_para(lines, i + 1)
+        for i, ln in enumerate(lines):  # a table row or list item naming it (README feature tables)
+            if want and want in _norm_label(ln):
+                return m.group(1), i + 1, _clip(ln.strip().strip("|").strip())
+        if "topic document" not in str(ev):
+            continue
+        for i, ln in enumerate(lines):  # a topic document: its first heading
+            if ln.lstrip().startswith("#"):
+                return m.group(1), i + 1, _first_para(lines, i + 1)
+    return None
+
+
+def code_matches(f, index) -> list:
+    """Deterministic name matches against the code index: [(kind, text, reason)]."""
+    if not index:
+        return []
+    stop = {"the", "and", "for", "with", "api", "app", "new", "all", "ui", "page", "view", "feature", "features",
+            "notes", "guide", "reference", "overview", "guidance", "docs", "readme"}
+    names = set()
+    for n in (_norm_label(f.get("label") or ""), _norm_label(f.get("id") or "")):
+        if len(n) >= 3:
+            names.add(n)
+            names |= {w for w in n.split() if len(w) >= 3 and w not in stop}
+    if not names:
+        return []
+
+    def hit(raw):
+        n = _norm_label(raw)
+        return bool(n) and any(f" {x} " in f" {n} " for x in names)
+
+    py = index.get("python") or {}
+    out = []
+    for path, mod in sorted((py.get("modules") or {}).items()):
+        if hit(Path(path).stem):
+            out.append(("file", path, "file name match"))
+        for fn in mod.get("functions") or []:
+            if hit(fn["name"]):
+                out.append(("function", f"{path}::{fn['name']}", "function name match"))
+    for r in py.get("routes") or []:
+        if hit(str(r.get("path", "")).replace("/", " ")):
+            out.append(("route", f"{r.get('method', '')} {r.get('path', '')}".strip(), "route match"))
+    for m in py.get("models") or []:
+        if m.get("table") and hit(m["table"]):
+            out.append(("table", str(m["table"]), "table name match"))
+    return out
+
+
+def _evidence_panel(f, repo, github, index) -> str:
+    dp = doc_paragraph(f, repo)
+    if dp:
+        path, line, para = dp
+        href = f"https://github.com/{github}/blob/HEAD/{path}#L{line}" if github else ""
+        ref = (f'<a href="{ESC(href)}"><code>{ESC(path)}:{line}</code></a>' if href
+               else f'<code>{ESC(path)}:{line}</code>')
+        doc = (f'<h4>What your docs say</h4><p class="doc-para">{ESC(para)}</p>'
+               f'<p class="doc-src">{ref}</p>') if para else ""
+    else:
+        doc = ""
+    ms = code_matches(f, index)
+    if ms:
+        code = ('<h4>Code it points to</h4><ul class="code-matches">' + "".join(
+            f'<li data-kind="{k}"><code>{ESC(t)}</code> <span class="why">{ESC(r)}</span></li>'
+            for k, t, r in ms[:6]) + "</ul>")
+    else:
+        code = ('<h4>Code it points to</h4><p class="none code-none">No code matched this name. '
+                'It may be a doc section rather than a feature.</p>')
+    return f'<div class="evidence-panel">{doc}{code}</div>'
+
+
 def _slug(s):
     return re.sub(r"[^a-z0-9]+", "-", str(s).lower()).strip("-") or "uncategorized"
 
@@ -223,17 +354,17 @@ def _form(project, fid, action, label, extra="", primary=False):
             f'<button type="submit"{cls}{DISABLED}>{label}</button></form>')
 
 
-def _actions(project, f, confirmed_ids, pre=None):
+def _actions(project, f, confirmed, pre=None):
     fid = f["id"]
-    has_targets = any(o != fid for o in confirmed_ids)
-    pv = f' value="{ESC(pre)}"' if pre else ""
-    # One shared <datalist id="merge-targets-<project>"> per page keeps the page small (#202).
-    merge = (_form(project, fid, "merge", "Merge into",
-                   f'<input name="into" list="merge-targets-{ESC(project)}"{pv} placeholder="Confirmed feature" '
-                   f'aria-label="Merge into: pick a confirmed feature">')
-             if has_targets else "")
+    opts = [(i, l) for i, l in confirmed if i != fid]
+    merge = ""
+    if opts:
+        o = '<option value="">Merge into…</option>' + "".join(
+            f'<option value="{ESC(i)}"{" selected" if i == pre else ""}>{ESC(l)}</option>' for i, l in opts)
+        merge = _form(project, fid, "merge", "Merge into",
+                      f'<select class="field" name="into" aria-label="Merge into">{o}</select>')
     rename = _form(project, fid, "rename", "Rename",
-                   f'<input name="label" value="{ESC(f.get("label") or fid)}" '
+                   f'<input class="field" name="label" value="{ESC(f.get("label") or fid)}" '
                    f'aria-label="New name">')
     return (f'<div class="rq-actions">{_form(project, fid, "confirm", "Confirm", primary=True)}{merge}{rename}'
             f'{_form(project, fid, "dismiss", "Dismiss")}</div>')
@@ -244,37 +375,14 @@ def _evidence_block(title, items, ul) -> str:
     return f"<h5>{title}</h5>{ul(items)}" if items else ""
 
 
-def _detail(project, f, by_rel, atlas_map=None, confirmed_ids=None, hint=None, where=""):
+def _detail(project, f, by_rel, atlas_map=None, confirmed_ids=None, hint=None, where="", panel=""):
     fid = f["id"]
-    base = f"projects/{project}"
-    wiki = by_rel.get(f"{base}/atlas/{fid}.md")
-    diagram = None
-    if wiki is not None:
-        try:
-            if "```mermaid" in wiki.path.read_text(encoding="utf-8", errors="replace"):
-                diagram = wiki
-        except OSError:
-            pass
-    tiles, missing = [], []
-    for label, note in (("Wiki", wiki), ("Diagram", diagram),
-                        ("Logic wiki", by_rel.get(f"{base}/wiki/{fid}.md")),
-                        ("Trace", by_rel.get(f"{base}/trace/{fid}.md")),
-                        ("Map", by_rel.get(f"{base}/map/{fid}.md"))):
-        if note is not None and label == "Diagram" and wiki is not None and note is wiki:
-            tiles[-1] = tiles[-1].replace(">Wiki</a>", ">Wiki + diagram</a>")  # same page: one tile (#202)
-        elif note is not None:
-            tiles.append(f'<a class="tile" href="../../{ESC(note.out_rel.as_posix())}">{label}</a>')
-        else:
-            missing.append(label)
-    if missing:  # one grey tile, not one per gap: keeps a 150-feature page small
-        tiles.append(f'<span class="tile off" aria-disabled="true">Not linked yet: {ESC(" / ".join(m.lower() for m in missing))}</span>')
-
     def ul(items):
         return ("<ul>" + "".join(f"<li><code>{ESC(str(i))}</code></li>" for i in items) + "</ul>"
                 if items else "<p class=\"none\">none recorded</p>")
 
     notes = [n for n in ((atlas_map or {}).get(fid) or [])
-             if n.get("note") != fid and (n.get("title") or "") != (f.get("label") or "")]  # the Wiki tile already says it
+             if n.get("note") != fid and (n.get("title") or "") != (f.get("label") or "")]
     notes_html = ""
     if notes:
         notes_html = ("<h4>Atlas notes</h4><ul class=\"atlas-notes\">" + "".join(
@@ -293,14 +401,13 @@ def _detail(project, f, by_rel, atlas_map=None, confirmed_ids=None, hint=None, w
                if status == "candidate" else "")
     return (
         f'<article class="detail" id="d-{ESC(project)}-{ESC(fid)}" data-id="{ESC(fid)}" data-status="{ESC(status)}">'
-        f'<div class="kind">{ESC(kind)} · {ESC(area)}</div>'
-        f'<h3>{ESC(f.get("label") or fid)} <span class="status {ESC(status)}">{ESC(_STATUS_LABEL.get(status, "To review"))}</span></h3>'
-        + (f'<p class="summary">{ESC(summ)}</p>' if summ else "") + dup + actions + where +
+        f'<div class="kind">{ESC(kind)} · {"Source" if is_source(area) else "Area"}: {ESC(area)}</div>'
+        f'<h3>{ESC(f.get("label") or fid)} <span class="status {ESC(status)}">{ESC(status)}</span></h3>'
+        + (f'<p class="summary">{ESC(summ)}</p>' if summ else "") + dup + actions + panel + where +
         '<div class="evidence"><h4>Evidence</h4>'
         + _evidence_block("Entry point", eps[:1], ul) + _evidence_block("Files", f.get("files"), ul)
         + f'<h5>Found by</h5><p>{ESC(found_by(f))}</p>'
         + _evidence_block("Evidence", [e for e in (f.get("evidence") or []) if e != full_summ], ul) + _evidence_block("Screens", f.get("screens"), ul)
-        + (f'<h5>Linked to code</h5><div class="tiles">{"".join(tiles)}</div>' if tiles else "")
         + f'{notes_html}</div></article>')
 
 
@@ -322,8 +429,10 @@ def _row(project, f, dup, selected):
     fid = f["id"]
     status = f.get("status", "candidate")
     label = {"confirmed": "Confirmed", "dismissed": "Dismissed"}.get(status, "To review")
-    flags = (" has-screen" if f.get("screens") else "") + (" dup" if fid in dup else "")
-    return (f'<li class="fp-row{" sel" if selected else ""}{flags}" data-id="{ESC(fid)}" data-status="{ESC(status)}">'
+    flags = ((" has-screen" if f.get("screens") else "")
+             + (" linked" if (f.get("files") or f.get("entry_points")) else "") + (" dup" if fid in dup else ""))
+    return (f'<li class="fp-row{" sel" if selected else ""}{flags}" data-id="{ESC(fid)}" data-status="{ESC(status)}" '
+            f'data-code="{ESC(_code_area(f))}">'
             f'<a href="#d-{ESC(project)}-{ESC(fid)}"><span class="rl"><b>{ESC(f.get("label") or fid)}</b>' +
             (f'<span class="entry">{ESC(_entry(f))}</span>' if _entry(f) else "") + '</span>' +
             f'<span class="badge {ESC(status)}">{label}</span></a></li>')
@@ -368,13 +477,19 @@ def page_counts(allf: list, vault=None, project=None) -> dict:
             "dups": sum(1 for f in pending if f["id"] in dup)}
 
 
-def _project_section(project, feats, by_rel, amap, vault=None):
+def _project_section(project, feats, by_rel, amap, vault=None, repo=None, github=""):
     allf = feats
     live = [f for f in allf if not f.get("merged_into")]
     c = page_counts(allf, vault, project)
     hnt = hints(allf, vault, project)
     dup = {k: v["into"] for k, v in hnt.items()}
     confirmed_ids = [f["id"] for f in live if f.get("status") == "confirmed"]
+    confirmed = [(f["id"], f.get("label") or f["id"]) for f in live if f.get("status") == "confirmed"]
+    try:
+        import feature_catalog as _fc  # noqa: PLC0415
+        cindex = _fc.latest_code_index(vault, project) if vault is not None else None
+    except Exception:
+        cindex = None
     dflt = default_area(live)
     areas = sorted({_area(f) for f in live})
     sel_id = None
@@ -384,53 +499,71 @@ def _project_section(project, feats, by_rel, amap, vault=None):
             break
     if sel_id is None and dflt:
         sel_id = next(f["id"] for f in live if (_area(f)) == dflt)
-    pct = round(100 * c["reviewed"] / c["total"]) if c["total"] else 0
-    head = (f'<div class="fp-head"><div><p class="fp-lead">Lookout found these in the code. Confirm the real '
-            f'features, merge pieces of the same one, dismiss the rest.</p></div>'
-            f'<div class="fp-progress"><div class="pl"><b data-c="reviewed-line">{c["reviewed"]} of {c["total"]} reviewed</b>'
-            f'<span data-c="confirmed-line">{c["confirmed"]} confirmed</span></div>'
-            f'<div class="bar" role="progressbar" aria-label="Features reviewed" aria-valuenow="{pct}" aria-valuemin="0" aria-valuemax="100">'
-            f'<div style="width:{pct}%"></div></div></div></div>')
-    chips = [("candidate", "pending", "To review", c["pending"]), ("confirmed", "confirmed", "Confirmed", c["confirmed"]),
-             ("dismissed", "dismissed", "Dismissed", c["dismissed"]), ("screen", "screen", "Has a screen", c["screen"]),
-             ("dup", "dups", "Likely duplicates", c["dups"])]
-    chip_html = "".join(f'<a class="chip{" on" if k == "candidate" else ""}" data-filter="{k}" role="button" aria-pressed="{"true" if k == "candidate" else "false"}" '
+    src = {"docs": "your docs", "code": "code signals", "llm": "LLM names and groups"}
+    cs = counts(allf)
+    top = max(src, key=lambda k: cs[k])
+    sentence = (f'Lookout found <b data-c="total">{c["total"]}</b> possible features in {ESC(project)}.'
+                + (f' Most came from {src[top]}.' if cs[top] else ""))
+    switch = '<div class="fp-seg" role="group" aria-label="Review status">' + "".join(
+        f'<a class="chip seg{" on" if k == "candidate" else ""}" data-filter="{k}" href="#p-{ESC(project)}" '
+        f'data-c="{ck}">{t} · {c[ck]}</a>'
+        for k, ck, t in (("candidate", "pending", "To review"), ("confirmed", "confirmed", "Confirmed"),
+                         ("dismissed", "dismissed", "Dismissed"))) + '</div>'
+    head = (f'<div class="fp-head"><p class="fp-lead" data-c="summary">{sentence}</p>{switch}</div>')
+    chips = [("all", "total", "All", len(live)), ("linked", "linked", "Linked to code", sum(1 for f in live if f.get("files") or f.get("entry_points"))),
+             ("dup", "dups", "Likely duplicates", c["dups"]),
+             ("screen", "screen", "Has a screen", c["screen"])]
+    chip_html = "".join(f'<a class="chip{" on" if k == "candidate" else ""}" data-filter="{k}" '
                         f'href="#p-{ESC(project)}" data-c="{ck}">{ESC(t)} · {n}</a>'
                         for k, ck, t, n in chips)
+    # One list of every suggestion, grouped by Source (default), each group collapsible with its count (#247).
     area_html = []
-    for i, a in enumerate(areas):
+    for a in areas:
         fs = [f for f in live if (_area(f)) == a]
-        nxt = areas[(i + 1) % len(areas)]
         rows = "".join(_row(project, f, dup, f["id"] == sel_id) for f in fs)
+        noun = "Source" if is_source(a) else "Area"
         area_html.append(
-            f'<div class="fp-area{" cur" if a == dflt else ""}" id="area-{ESC(project)}-{_slug(a)}" '
-            f'data-area="{ESC(a)}"><div class="fp-areahead"><span>Area: <b>{ESC(a)}</b> · '
-            f'{len(fs)} suggestions</span><a class="next-area" data-next="{ESC(nxt)}" '
-            f'href="#area-{ESC(project)}-{_slug(nxt)}">Next area →</a></div><ul class="fp-rows">{rows}</ul></div>')
+            f'<details class="fp-area" open id="area-{ESC(project)}-{_slug(a)}" data-area="{ESC(a)}">'
+            f'<summary class="fp-areahead"><input type="checkbox" class="fp-checkgroup" aria-label="Select all in {ESC(a)}">'
+            f'<span>{noun}: <b>{ESC(a)}</b></span>'
+            f'<span class="count" data-n="{len(fs)}">{len(fs)}</span></summary><ul class="fp-rows">{rows}</ul></details>')
+    tools = ('<div class="fp-tools"><input type="search" class="fp-filter" placeholder="Filter suggestions" '
+             'aria-label="Filter suggestions" autocomplete="off">'
+             '<label class="fp-group">Group by <select class="fp-groupby" aria-label="Group by">'
+             '<option value="source" selected>Source</option><option value="code">Code area</option>'
+             '<option value="none">None</option></select></label></div>')
+    nav = ('<div class="fp-nav" aria-label="Move through suggestions" hidden>'
+           '<button type="button" class="btn btn-secondary fp-prev">← Previous</button>'
+           '<span class="fp-pos" aria-live="polite"></span>'
+           '<button type="button" class="btn btn-secondary fp-next">Next →</button></div>')
+    bulk = ('<div class="fp-bulk" role="toolbar" aria-label="Bulk actions" hidden>'
+            '<b class="fp-bulkn">0 selected</b>'
+            '<button type="button" class="fp-bulk-dismiss" data-bulk="dismiss">Dismiss</button>'
+            f'<input class="fp-bulk-into" list="merge-targets-{ESC(project)}" placeholder="Merge into…" aria-label="Merge into">'
+            '<button type="button" class="fp-bulk-merge" data-bulk="merge">Merge into</button>'
+            '<button type="button" class="fp-bulk-confirm" data-bulk="confirm">Confirm</button></div>')
+
     def _one(f):
         if f["id"] != sel_id and f.get("status") != "candidate":
             return _stub(project, f)
-        return _detail(project, f, by_rel, amap, confirmed_ids, hnt.get(f["id"]), _where(vault, project, f))
+        return _detail(project, f, by_rel, amap, confirmed, hnt.get(f["id"]), _where(vault, project, f),
+                       _evidence_panel(f, repo, github, cindex))
 
     details = "".join(
         _one(f).replace('class="detail"', 'class="detail sel"' if f["id"] == sel_id else 'class="detail"', 1)
         .replace('class="detail stub"', 'class="detail stub sel"' if f["id"] == sel_id else 'class="detail stub"', 1)
         for f in live)
-    cs = counts(allf)
-    strip = (f'<details class="fp-foundby"><summary>Where these came from</summary><p>Found by: {cs["docs"]} from your docs · '
-             f'{cs["code"]} from signals in the code · {cs["llm"]} named by the model.</p></details>')
     dl = (f'<datalist id="merge-targets-{ESC(project)}">'
           + "".join(f'<option value="{ESC(i)}">' for i in confirmed_ids) + "</datalist>")
-    return (f'<section class="fp" id="p-{ESC(project)}" data-project="{ESC(project)}">{head}{dl}'
-            f'<div class="fp-filterrow"><div class="chips" role="group" aria-label="Filter suggestions">{chip_html}</div>'
-            f'<p class="fp-keys" aria-label="Keyboard shortcuts"><kbd>C</kbd> confirm · <kbd>M</kbd> merge · <kbd>R</kbd> rename · <kbd>D</kbd> dismiss · <kbd>J</kbd>/<kbd>K</kbd> next</p></div>'
-            f'<h2 class="rq-h">Review queue <span class="count" data-c="pending">{c["pending"]}</span></h2>'
-            f'<div class="fp-cols"><div class="fp-list" role="region" aria-label="Suggestions">{"".join(area_html)}</div>'
-            f'<div class="details" role="region" aria-label="Selected suggestion">{details}</div></div>'
-            f'{strip}<details class="fp-all"><summary>All features by area</summary>{_tree(project, [f for f in live if f.get("status") == "confirmed"])}</details>')
+    return (f'<section class="fp" id="p-{ESC(project)}" data-project="{ESC(project)}"><h2>{ESC(project)}</h2>{head}{dl}'
+            f'<div class="chips" aria-label="Filters">{chip_html}</div>'
+            f'<h3 class="rq-h">Review queue <span class="count" data-c="pending">{c["pending"]}</span></h3>'
+            f'{tools}<div class="fp-cols"><div class="fp-listwrap">{nav}<div class="fp-list">{"".join(area_html)}</div>{bulk}</div>'
+            f'<div class="details">{details}</div></div>'
+            f'<details class="fp-all"><summary>All features by area</summary>{_tree(project, [f for f in live if f.get("status") == "confirmed"])}</details>')
 
 
-def render_body(vault: Path, projects: list, notes: list) -> str:
+def render_body(vault: Path, projects: list, notes: list, targets_yaml=None) -> str:
     """The Features page for the given projects (one project per page since #202)."""
     by_rel = {n.rel.as_posix(): n for n in notes}
     sections = []
@@ -448,7 +581,7 @@ def render_body(vault: Path, projects: list, notes: list) -> str:
         unm_html = ("<h3>Unmapped atlas notes <span class=\"count\">%d</span></h3><ul class=\"unmapped\">" % len(unm)
                     + "".join(f'<li><code>{ESC(u["note"])}</code> {ESC(u.get("title") or "")}</li>'
                               for u in unm) + "</ul>") if unm else ""
-        sections.append(_project_section(project, feats, by_rel, amap, vault) + unm_html + "</section>")
+        sections.append(_project_section(project, feats, by_rel, amap, vault, *_repo_info(project, targets_yaml)) + unm_html + "</section>")
     if not sections:
         who = ESC(projects[0]) if len(projects) == 1 else "any project"
         return ("<h1>Features</h1><div class=\"empty-state\">No feature catalog for "
@@ -467,19 +600,15 @@ CSS = """\
 .fp .ft-dot.candidate { background: transparent; border: 1.5px solid var(--accent); }
 .detail { border: 1px solid var(--border); border-radius: 4px; padding: .6rem 1rem; margin-bottom: .8rem; }
 .detail:target { outline: 2px solid var(--accent); }
-.tiles { display: flex; gap: .5rem; }
-.tile { border: 1px solid var(--border); border-radius: 3px; padding: .2rem .7rem; text-decoration: none; }
-.tile.off { opacity: .45; }
 .queue { list-style: none; padding: 0; }
 .rq-item { border-bottom: 1px solid var(--border); padding: .5rem 0; }
 .rq-actions { display: flex; gap: .6rem; flex-wrap: wrap; margin-top: .3rem; }
 .rv { display: inline-flex; gap: .3rem; }
 .none, .fp-note { color: var(--muted, #666); }
 .fp-head { display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: flex-end; justify-content: space-between; }
-.fp-progress { flex: 0 1 24rem; }
-.fp-progress .pl { display: flex; justify-content: space-between; }
-.fp-progress .bar { height: 8px; border-radius: 4px; background: var(--border); overflow: hidden; }
-.fp-progress .bar div { height: 8px; background: var(--text); }
+.fp-seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--border); }
+.fp-seg .chip { border: 0; color: var(--text-muted, #666); }
+.fp-seg .chip.on { color: var(--bg); }
 .chips { display: flex; flex-wrap: wrap; gap: .5rem; margin: .8rem 0; }
 .fp-list { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
 .fp-areahead { display: flex; justify-content: space-between; padding: .6rem 1rem; border-bottom: 1px solid var(--border); }
@@ -505,7 +634,24 @@ CSS = """\
 .rv-toast { position: fixed; bottom: 1rem; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg);
   padding: .5rem 1rem; border-radius: 6px; display: flex; gap: .8rem; align-items: center; z-index: 50; }
 .rv-toast button { background: transparent; color: inherit; border: 1px solid currentColor; border-radius: 4px; cursor: pointer; }
-.js .fp-area:not(.cur) { display: none; }
+.fp-area > summary { cursor: pointer; list-style: none; }
+.fp-tools { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; margin: .4rem 0; }
+.fp-filter { min-height: 2.2rem; flex: 1 1 14rem; max-width: 26rem; padding: 0 .7rem; }
+.fp-bulk { position: sticky; bottom: 1rem; display: flex; gap: .6rem; align-items: center; margin-top: .8rem;
+  padding: .6rem 1rem; background: #1b1b1f; color: #fff; border-radius: 8px; }
+.fp-bulk[hidden] { display: none; }
+.fp-bulk button { min-height: 2.2rem; background: transparent; color: inherit; border: 1px solid currentColor; border-radius: 4px; cursor: pointer; padding: 0 .8rem; }
+.fp-bulk input { min-height: 2.2rem; max-width: 12rem; }
+.fp-row .fp-check, .fp-areahead .fp-checkgroup { margin: 0 .5rem; }
+.fp-row { display: flex; align-items: center; } .fp-row a { flex: 1; }
+.fp-nav { display: flex; gap: .8rem; align-items: center; margin-bottom: .5rem; }
+.fp-nav[hidden] { display: none; }
+.fp-nav .fp-pos { font-variant-numeric: tabular-nums; color: var(--text-muted, #666); }
+.fp-list.flat .fp-areahead { display: none; }
+.details { min-width: 0; position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; align-self: start; }
+.evidence-panel { margin: .6rem 0; }
+.doc-para { margin: .2rem 0; } .doc-src, .code-matches .why { color: var(--text-muted, #666); font-size: .85rem; }
+.code-matches { list-style: none; padding: 0; margin: .2rem 0; }
 .js .detail:not(.sel) { display: none; }
 .js .detail:target { display: block; }
 .rv .btn { min-height: 36px; }

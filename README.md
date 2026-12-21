@@ -13,7 +13,7 @@ audit trail to this repository and validates vault integrity before doing so.
 |---|---|
 | **[docs/pipeline.md](docs/pipeline.md)** | What runs, in what order, reading what, writing what. **Read this first.** |
 | [PRODUCT.md](PRODUCT.md) | What lookout is for and who uses it |
-| [docs/architecture.md](docs/architecture.md) | Layers and boundaries |
+| [docs/architecture.md](docs/architecture.md) | Layers and boundaries, including the Lookout MCP query layer |
 | [SKILL.md](SKILL.md) | Per-module API reference for every stage |
 | [docs/llm-usage.md](docs/llm-usage.md) | When a model may be called, and how cost is bounded |
 | [docs/hermes-contract.md](docs/hermes-contract.md) | Schema of every file the pipeline reads |
@@ -91,6 +91,13 @@ repo path, interpreter, and PATH for the installing machine. Do not copy them
 into `~/Library/LaunchAgents/` by hand. The PATH substitution is required:
 launchd's default PATH has no `gh`, so a run would collect zero GitHub issues
 and still report success. See [docs/pipeline.md](docs/pipeline.md#nightly-job).
+
+The job commits snapshots only when the checkout is on the target's
+`snapshot_branch`; run it in a dedicated clone. Pushing is opt-in with
+`LOOKOUT_NIGHTLY_PUSH=1` (default off; each run reports commits ahead of origin).
+
+Browser check of the Map and system diagram (needs `requirements-dev.txt`):
+`python3 scripts/browser_smoke.py`.
 
 If a run is interrupted while holding the lock:
 

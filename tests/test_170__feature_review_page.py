@@ -63,13 +63,14 @@ def test_170__default_area_racing_else_first_pending():
 
 def test_170__page_opens_on_racing(vault):
     h = _body(vault)
-    assert re.search(r'class="fp-area cur"[^>]*data-area="Racing"', h)
-    assert "Area: <b>Racing</b> · 4 suggestions" in h and "Next area" in h
+    # #247: one list with every group, no one-area-at-a-time queue or Next area link
+    assert re.search(r'class="fp-area"[^>]*data-area="Racing"', h) and "Area: <b>Racing</b>" in h
+    assert "Next area" not in h
 
 
 def test_170__progress_and_chip_counts_match_yaml(vault):
     h = _body(vault)
-    assert "2 of 5 reviewed" in h and "1 confirmed" in h
+    assert "of 5 reviewed" not in h  # #249: progress line replaced by the segmented switch
     assert "To review · 3" in h and "Confirmed · 1" in h and "Dismissed · 1" in h
     assert "Has a screen · 1" in h and "Likely duplicates · 2" in h
 
@@ -86,8 +87,8 @@ def test_170__detail_panel_actions_and_evidence(vault):
     d = d[:d.index("</article>")]
     assert "Suggested" in d and "Confirm</button>" in d and "Merge into" in d
     assert "Rename</button>" in d and "Dismiss</button>" in d
-    assert 'list="merge-targets-t"' in d and '<option value="ccc">' in h and '<option value="bbb">' not in h[h.index('<datalist'):h.index('</datalist>')]  # confirmed only
-    for w in ("Entry point", "Files", "Found by", "Linked to code"):
+    assert '<select class="field" name="into"' in d and '<option value="ccc">' in d and '<option value="bbb">' not in d  # #250: select of confirmed only
+    for w in ("Entry point", "Files", "Found by", "Code it points to"):  # #250
         assert w in d
 
 
@@ -105,4 +106,4 @@ def test_170__site_generates(vault, tmp_path):
     out = tmp_path / "o"
     rs.generate_site(vault, out)
     page = (out / "t" / "features" / "index.html").read_text()
-    assert "of 5 reviewed" in page
+    assert "Lookout found" in page and "possible features in t" in page

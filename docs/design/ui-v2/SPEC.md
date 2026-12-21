@@ -48,3 +48,45 @@ Fonts: Instrument Serif (page titles, big numbers), Geist (UI text), Geist Mono 
 - POST endpoints are localhost only and keep the origin check.
 - Human-owned files (features.yaml, decisions.md, findings review file) change only through explicit actions.
 - Placeholders in the boards such as [N], [UAT url] or [value] are not copy: show real values or hide the element.
+
+## Review queue: one list (#247)
+
+The Features review queue is one scrollable list of every suggestion in the current status, grouped by Source (README.md, docs/features, PRODUCT.md, ...). Each group is collapsible and shows its count. A doc folder is labelled **Source**; confirmed features keep their real **Area**. Above the list: a filter box, chips All / Linked to code / Likely duplicates (plus the status chips), and Group by Source / Code area / None. The detail panel has Previous / Next with "N of M" for the current view (wraps both ways). Keys: J next, K previous, C confirm, D dismiss, M merge, X select. Filtering keeps the selection when it is still visible; otherwise it moves to the first visible row.
+
+Note: boards FeaturesReview2.dc.html and TraceExplorer.dc.html were not in this folder; the section follows the text of the issue.
+
+**Bulk actions (#248).** Row and group-header checkboxes in the review queue. Selecting any shows a dark bar: "N selected", Dismiss, Merge into, Confirm. One `POST /features/<target>/batch` (`action`, repeated `id`, `into`) applies the action through `catalog_review.review_batch` as a single write; the response carries the original file text as the undo token and one toast offers Undo (`action=undo`), restoring the file byte for byte.
+
+## Wiki topics in the left nav (#251)
+
+- The wiki feature list lives only in the left sidebar (By area); the wiki body holds no list.
+- A suggested docs/calculations topic opens `<project>/wiki/<id>.html`: a draft rendered from the doc, labelled "From your docs, not checked against code", with **Confirm as feature** and **Dismiss** buttons (POST `/features/<project>/confirm|dismiss`). No greyed non-links.
+- **On this page** is sticky and highlights the section in view (`nav-current`, set by lookout.js on scroll).
+- Boards FeaturesReview2.dc.html and TraceExplorer.dc.html were not in docs/design/ui-v2/; this follows the issue text.
+
+## Diagrams (option 6, sprint-40)
+
+Mockup: `DiagramV6.dc.html`. How it must look: `DiagramV6.png`. Decision of 17 Dec: Map and Trace both use option 6.
+
+- **Layer bands.** One tinted band per layer, in order Screen · API · Backend · Database · Worker. Each band has an icon and a numbered title with the runtime name from targets.yaml (1. API · Render, blue; 2. Backend · Python, green; 3. Database · Neon, purple). Only layers with content are drawn.
+- **One shape per kind.**
+  - screen: window with a dark top bar
+  - API route: blue pill
+  - service: bold box with a shadow; the entry service of a module sits at the top of its box (accent border)
+  - function: small grey box with ƒ
+  - table: cylinder
+  - worker job: parallelogram
+- **Grouped by file.** Functions sit inside their module box, in two columns. More than 10 collapse to "+N more", which expands on click.
+- **Few lines.**
+  - Lines run only between neighbouring bands: API → module, and module → table.
+  - There is one line per (module, table) pair, labelled "writes · 3 functions" or "writes · fn" when one function writes.
+  - Write lines and tables are database purple; call lines are grey.
+  - Reads never get a line. They show as chips on the box that reads.
+  - A table already drawn for another entry point is drawn again as a dashed "same table ↑" copy.
+  - Tables are ordered by their first writer.
+- **Legend** under every diagram, listing only the kinds on screen.
+- **Interaction.**
+  - Hovering or focusing a function highlights the tables it writes, the line and its chips, and fades the rest.
+  - Clicking a box opens the side panel: kind, file:line, called by, calls, writes, reads, Open code on GitHub, Wiki.
+- **Outline.** A toggle next to Fit shows the same model as stacked layer cards with chips and ↓ between them, and no lines. It is the default at phone width and when JavaScript is off.
+- **Layout.** Layout is deterministic code in `diagram_render.py`. There is no LLM drawing and no new dependency. The LLM only names groups and writes one-line descriptions.

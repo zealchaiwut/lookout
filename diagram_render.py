@@ -31,7 +31,7 @@ import json
 import re
 import sys
 import xml.etree.ElementTree as ET
-from html import escape
+from html import escape, unescape
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).parent
@@ -533,6 +533,9 @@ def lint_svg(svg: str) -> list:
     except ET.ParseError as ex:
         return [f"svg: not well-formed XML ({ex})"]
     ns = "{http://www.w3.org/2000/svg}"
+    if any("band" in (g.get("class") or "").split() for g in root.iter(f"{ns}g")):
+        import diagram_lint                      # option 6 diagram (#268): its own rules
+        return diagram_lint.lint_option6_svg(svg)
     if root.get("role") != "img":
         fails.append("svg: missing role=\"img\"")
     t = root.find(f"{ns}title")
@@ -649,3 +652,486 @@ def main(argv=None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
+
+# ---------------------------------------------------------------------------
+# Option 6 (#263 F2): shapes per kind, tinted layer bands, legend.
+# Drawn from the F1 diagram model (diagram_model.build_diagram_model).
+# Positions here are a simple stacked placement; F3 owns the real layout.
+# ---------------------------------------------------------------------------
+
+V6_INK = "#2d3142"
+V6_GREY = "#4f5d75"          # call lines
+V6_WRITE = "#6a3fa0"         # write lines and tables (database purple)
+V6_BLUE = "#2e5aa8"
+V6_ACCENT = "#bf4520"
+V6_FN_FILL, V6_FN_STROKE = "#f7f8fa", "#c9cdd6"
+V6_BAND = {   # layer id -> (tint, ink, icon)
+    "screen": ("#fdf3e3", "#9a6212", "▭"),
+    "api": ("#e8f0fd", V6_BLUE, "◍"),
+    "backend": ("#e4f3ec", "#2f7d4f", "☰"),
+    "database": ("#efe9f8", V6_WRITE, "⛁"),
+    "worker": ("#fde9e9", "#a33a3a", "⟳"),
+}
+V6_FONT = "Geist, system-ui, sans-serif"
+V6_MONO = "'Geist Mono', monospace"
+V6_FS = 13            # every label is >= 12 px
+V6_FN_W, V6_FN_H = 190, 36
+V6_SVC_W, V6_SVC_H = 250, 52
+V6_TBL_W, V6_TBL_H = 190, 56
+V6_ROUTE_W, V6_ROUTE_H = 230, 44
+
+
+def _t(x, y, s, cls="", size=V6_FS, mono=True, weight=None, fill=V6_INK, anchor="start"):
+    w = f' font-weight="{weight}"' if weight else ""
+    c = f' class="{cls}"' if cls else ""
+    return (f'<text{c} x="{x}" y="{y}" font-size="{size}" text-anchor="{anchor}" fill="{fill}"'
+            f' font-family="{V6_MONO if mono else V6_FONT}"{w}>{escape(str(s))}</text>')
+
+
+def shape_screen(x, y, w, h, label, nid=""):
+    return (f'<g class="shape shape-screen" data-kind="screen" data-id="{escape(nid)}">'
+            f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="6" fill="#fff" stroke="{V6_INK}" stroke-width="1.5"/>'
+            f'<path class="topbar" d="M{x} {y + 6}A6 6 0 0 1 {x + 6} {y}H{x + w - 6}A6 6 0 0 1 {x + w} {y + 6}V{y + 14}H{x}Z" fill="{V6_INK}"/>'
+            + _t(x + w / 2, y + h / 2 + 10, label, anchor="middle") + '</g>')
+
+
+def shape_route(x, y, w, h, label, nid=""):
+    return (f'<g class="shape shape-route" data-kind="route" data-id="{escape(nid)}">'
+            f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{h / 2:g}" fill="#eaf0fb" stroke="{V6_BLUE}" stroke-width="1.5"/>'
+            + _t(x + w / 2, y + h / 2 + 4.5, label, anchor="middle") + '</g>')
+
+
+def shape_service(x, y, w, h, label, nid="", entry=False):
+    stroke = V6_ACCENT if entry else V6_INK
+    cls = "shape shape-service" + (" entry" if entry else "")
+    out = (f'<g class="{cls}" data-kind="service" data-id="{escape(nid)}">'
+           f'<rect class="shadow" x="{x}" y="{y + 3}" width="{w}" height="{h}" rx="7" fill="{V6_INK}"/>'
+           f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="7" fill="#fff" stroke="{stroke}" stroke-width="2.5"/>')
+    if entry:
+        out += _t(x + 14, y + 22, label, weight=600) + _t(x + 14, y + 40, "entry", cls="sublabel", size=12, mono=False, fill=V6_GREY)
+    else:
+        out += _t(x + 14, y + h / 2 + 4.5, label, weight=600)
+    return out + '</g>'
+
+
+def shape_function(x, y, w, h, label, nid=""):
+    return (f'<g class="shape shape-function" data-kind="function" data-id="{escape(nid)}">'
+            f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="4" fill="{V6_FN_FILL}" stroke="{V6_FN_STROKE}" stroke-width="1.5"/>'
+            + _t(x + 10, y + h / 2 + 4.5, "ƒ", cls="fn-mark", mono=False, fill=V6_GREY)
+            + _t(x + 26, y + h / 2 + 4.5, label) + '</g>')
+
+
+def shape_table(x, y, w, h, label, nid="", dashed=False):
+    ry = 9
+    d = (f"M{x} {y + ry}A{w / 2:g} {ry} 0 0 1 {x + w} {y + ry}V{y + h - ry}"
+         f"A{w / 2:g} {ry} 0 0 1 {x} {y + h - ry}Z")
+    dash = ' stroke-dasharray="5 4"' if dashed else ""
+    return (f'<g class="shape shape-table" data-kind="table" data-id="{escape(nid)}">'
+            f'<path class="cylinder" d="{d}" fill="#fff" stroke="{V6_WRITE}" stroke-width="1.5"{dash}/>'
+            f'<ellipse class="cap" cx="{x + w / 2:g}" cy="{y + ry}" rx="{w / 2:g}" ry="{ry}" fill="none" stroke="{V6_WRITE}" stroke-width="1.5"{dash}/>'
+            + _t(x + w / 2, y + h / 2 + 8, label, anchor="middle") + '</g>')
+
+
+def shape_job(x, y, w, h, label, nid=""):
+    sk = 14
+    pts = f"{x + sk},{y} {x + w},{y} {x + w - sk},{y + h} {x},{y + h}"
+    return (f'<g class="shape shape-job" data-kind="job" data-id="{escape(nid)}">'
+            f'<polygon points="{pts}" fill="#fff" stroke="#a33a3a" stroke-width="1.5"/>'
+            + _t(x + w / 2, y + h / 2 + 4.5, label, anchor="middle") + '</g>')
+
+
+def _band_title(layer, num):
+    rt = layer.get("runtime") or ""
+    return f"{num}. {layer['name']}" + (f" · {rt}" if rt else "")
+
+
+def _legend(model, kinds):
+    rel = {r["kind"] for r in model.get("relations") or []}
+    has_fn = any(m["functions"] for m in model.get("modules") or [])
+    entries = []   # (key, label)
+    for key, label, on in (("screen", "Screen", "screen" in kinds), ("route", "API route", "route" in kinds),
+                           ("service", "Service", "module" in kinds), ("function", "Function", has_fn),
+                           ("table", "Table", "table" in kinds), ("job", "Worker job", "job" in kinds),
+                           ("calls", "calls", "calls" in rel), ("writes", "writes", "writes" in rel),
+                           ("reads", "reads X", "reads" in rel)):
+        if on:
+            entries.append((key, label))
+    return entries
+
+
+def _legend_svg(entries, x, y):
+    out, cx = [f'<g class="legend">'], x
+    for key, label in entries:
+        out.append(f'<g class="legend-item" data-kind="{key}">')
+        if key == "screen":
+            out.append(f'<rect x="{cx}" y="{y}" width="34" height="22" rx="3" fill="#fff" stroke="{V6_INK}"/><rect x="{cx}" y="{y}" width="34" height="5" fill="{V6_INK}"/>'); cx += 42
+        elif key == "route":
+            out.append(f'<rect x="{cx}" y="{y}" width="34" height="22" rx="11" fill="#eaf0fb" stroke="{V6_BLUE}"/>'); cx += 42
+        elif key == "service":
+            out.append(f'<rect x="{cx}" y="{y}" width="34" height="22" rx="5" fill="#fff" stroke="{V6_INK}" stroke-width="2"/>'); cx += 42
+        elif key == "function":
+            out.append(f'<rect x="{cx}" y="{y}" width="34" height="22" rx="3" fill="{V6_FN_FILL}" stroke="{V6_FN_STROKE}"/>'); cx += 42
+        elif key == "table":
+            out.append(f'<rect x="{cx}" y="{y}" width="34" height="22" rx="11" fill="#fff" stroke="{V6_WRITE}"/>'); cx += 42
+        elif key == "job":
+            out.append(f'<polygon points="{cx + 6},{y} {cx + 34},{y} {cx + 28},{y + 22} {cx},{y + 22}" fill="#fff" stroke="#a33a3a"/>'); cx += 42
+        elif key in ("calls", "writes"):
+            col = V6_GREY if key == "calls" else V6_WRITE
+            out.append(f'<line x1="{cx}" y1="{y + 11}" x2="{cx + 34}" y2="{y + 11}" stroke="{col}" stroke-width="2"/>'); cx += 42
+        else:
+            out.append(f'<rect x="{cx}" y="{y + 2}" width="52" height="19" rx="9" fill="#e8f0fd"/>'
+                       + _t(cx + 26, y + 16, "reads X", size=12, mono=False, fill=V6_BLUE, anchor="middle")); cx += 60
+        text = "reads as a chip, not a line" if key == "reads" else label
+        if key != "reads":
+            pass
+        out.append(_t(cx, y + 16, text, cls="legend-label", size=V6_FS, mono=False, fill=V6_GREY))
+        cx += int(len(text) * 7.4) + 28
+        out.append('</g>')
+    out.append('</g>')
+    return "".join(out), cx
+
+
+V6_CHIP_H = 22
+V6_MAX_FNS = 10
+V6_STYLE = (".more{display:none;cursor:pointer}.js .collapsed .more{display:block}"
+            ".js .collapsed .fn-extra{display:none}")
+V6_SCRIPT = ("(function(s){s.classList.add('js');s.querySelectorAll('.module[data-more]').forEach(function(m){"
+             "m.classList.add('collapsed');var b=m.querySelector('.more');var o=function(){m.classList.remove('collapsed')};"
+             "b.addEventListener('click',o);b.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' ')o()})})})"
+             "(document.currentScript.ownerSVGElement)")
+
+
+def _chips(items, x, y, maxw):
+    """Wrap chips [(text, cls, table)] into rows; returns (svg, height)."""
+    out, cx, cy = [], x, y
+    for text, cls, tbl in items:
+        w = int(len(text) * 7.2) + 18
+        if cx > x and cx + w > x + maxw:
+            cx, cy = x, cy + V6_CHIP_H + 4
+        fill, ink = ("#e8f0fd", V6_BLUE) if cls == "chip-read" else ("#efe9f8", V6_WRITE)
+        out.append(f'<g class="chip {cls}" data-table="{escape(tbl)}">'
+                   f'<rect x="{cx}" y="{cy}" width="{w}" height="{V6_CHIP_H}" rx="11" fill="{fill}"/>'
+                   + _t(cx + w / 2, cy + 15, text, size=12, fill=ink, anchor="middle") + '</g>')
+        cx += w + 6
+    return "".join(out), (cy + V6_CHIP_H - y) if items else 0
+
+
+def _chip_items(reads, writes=()):
+    items = [((("reads " if i == 0 else "") + t), "chip-read", t) for i, t in enumerate(reads)]
+    items += [((("writes " if i == 0 else "") + t), "chip-write", t) for i, t in enumerate(writes)]
+    return items
+
+
+def _wrap(text, n):
+    import textwrap
+    return textwrap.wrap(text, n) or [""]
+
+
+def _line(pts, cls, frm, to, color):
+    d = "M" + " L".join(f"{x:g} {y:g}" for x, y in pts)
+    ax, ay = pts[-1]
+    bx, by = pts[-2]
+    s = 1 if ax >= bx else -1
+    arrow = f"M{ax - 7 * s:g} {ay - 4:g} L{ax:g} {ay:g} L{ax - 7 * s:g} {ay + 4:g} Z"
+    return (f'<path class="line {cls}" data-from="{escape(frm)}" data-to="{escape(to)}" d="{d}" fill="none" '
+            f'stroke="{color}" stroke-width="2"/><path class="arrow" d="{arrow}" fill="{color}"/>')
+
+
+def _tag_relations(parts: list, model: dict) -> list:
+    """Stamp data-rel=<n> on every module and top-level box: how many model relations touch it
+    (its own or its functions'). The lint (#268) uses it to tell a box that is connected but not
+    drawn as a line (a call between files) from one with no link at all."""
+    owner = {}
+    for m in model.get("modules") or []:
+        owner[m["id"]] = m["id"]
+        for f in m["functions"]:
+            owner[f["id"]] = m["id"]
+    count = {}
+    for r in model.get("relations") or []:
+        for end in {owner.get(r["from"], r["from"]), owner.get(r["to"], r["to"]), owner.get(r.get("by"), r.get("by"))}:
+            if end:
+                count[end] = count.get(end, 0) + 1
+
+    def stamp(mt):
+        head, ident = mt.group(1), mt.group(2)
+        return f'{head}data-id="{ident}" data-rel="{count.get(unescape(ident), 0)}"'
+    rx = re.compile(r'(<g class="(?:module[^"]*|shape shape-(?:route|screen|job|table))" (?:data-kind="\w+" )?)data-id="([^"]*)"')
+    return [rx.sub(stamp, p) for p in parts]
+
+
+def render_layers_svg(model: dict, title=None) -> str:
+    """Option 6 diagram (#263 shapes, #264 layout): functions grouped in file boxes, one counted
+    line per (module, table) write pair, reads as chips. Deterministic, no randomness."""
+    layers = model.get("layers") or []
+    lay = {l["id"]: l for l in layers}
+    mods = {m["id"]: m for m in model.get("modules") or []}
+    rels = model.get("relations") or []
+    kinds = {i["kind"] for l in layers for i in l["items"]}
+    pad, head = 16, 44
+    fn_mod = {f["id"]: m["id"] for m in mods.values() for f in m["functions"]}
+    fn_name = {f["id"]: f["name"] for m in mods.values() for f in m["functions"]}
+    routes = list((lay.get("api") or {}).get("items") or [])
+    torder = [i["id"][len("table:"):] for i in (lay.get("database") or {}).get("items") or []]
+
+    calls, mod_w, mod_reads, own_reads, own_writes = {}, {}, {}, {}, {}
+    for r in rels:
+        if r["kind"] == "calls" and r["to"] in mods:
+            calls.setdefault(r["from"], []).append(r["to"])
+        elif r["kind"] in ("writes", "reads"):
+            t, by = r["to"][len("table:"):], r["by"]
+            m = fn_mod.get(by)
+            if r["kind"] == "writes":
+                if m:
+                    names = mod_w.setdefault(m, {}).setdefault(t, [])
+                    if by not in names:
+                        names.append(by)
+                else:
+                    own_writes.setdefault(by, []).append(t)
+            else:
+                tgt = mod_reads.setdefault(m, []) if m else own_reads.setdefault(by, [])
+                if t not in tgt:
+                    tgt.append(t)
+    # modules ordered by their first calling route (stable), others after in file order
+    first_call = {}
+    for i, rt in enumerate(routes):
+        for m in calls.get(rt["id"], []):
+            first_call.setdefault(m, i)
+    touched = set()      # modules some relation touches; an unrelated module is left off the drawing (#268)
+    for r in rels:
+        for end in (r["from"], r["to"], r.get("by")):
+            touched.add(fn_mod.get(end, end))
+    mod_order = sorted([i["id"] for i in (lay.get("backend") or {}).get("items") or [] if i["id"] in touched],
+                       key=lambda m: first_call.get(m, 10 ** 6))
+    home = {}      # route id -> module it sits beside
+    for rt in routes:
+        for m in mod_order:
+            if m in calls.get(rt["id"], []):
+                home[rt["id"]] = m
+                break
+    rt_by_mod = {m: [rt for rt in routes if home.get(rt["id"]) == m] for m in mod_order}
+
+    def route_block(rt):
+        ch, chh = _chips(_chip_items(own_reads.get(rt["id"], []), own_writes.get(rt["id"], [])), 0, 0, V6_ROUTE_W)
+        return V6_ROUTE_H + (chh + 8 if chh else 0) + 10
+
+    # ---- backend column: module boxes ----
+    inner_w = 2 * V6_FN_W + 3 * pad
+    mod_box, y = {}, head + 8
+    for mid in mod_order:
+        m = mods[mid]
+        fns = m["functions"]
+        entry = next((f for f in fns if f["id"] == m.get("entry")), None)
+        rest = [f for f in fns if f is not entry]
+        cap = max(V6_MAX_FNS - (1 if entry else 0), 0) if len(fns) > V6_MAX_FNS else len(rest)
+        more = len(fns) - V6_MAX_FNS if len(fns) > V6_MAX_FNS else 0
+        rows = (len(rest) + 1) // 2
+        if more:
+            rows = max(rows, (cap // 2) + 1)
+        chip_svg, chh = _chips(_chip_items(mod_reads.get(mid, [])), 0, 0, inner_w - 2 * pad)
+        content = 34 + (V6_SVC_H + pad if entry else 0) + rows * (V6_FN_H + 10) + (chh + pad if chh else 0) + pad
+        if not fns:
+            content = max(content, 34 + V6_SVC_H + pad)
+        tw = mod_w.get(mid, {})
+        need_t = 8 + len(tw) * (V6_TBL_H + 10)
+        need_r = 8 + sum(route_block(rt) for rt in rt_by_mod[mid])
+        h = max(content, need_t, need_r)
+        mod_box[mid] = (y, h, entry, rest, cap, more, chh)
+        y += h + pad
+    back_bottom = y
+
+    # ---- database column: tables drawn beside their writer ----
+    drawn, tbl_pos, seen = [], {}, set()   # (module, table, y, dashed)
+    for mid in mod_order:
+        my = mod_box[mid][0]
+        for i, t in enumerate(t for t in torder if t in mod_w.get(mid, {})):
+            drawn.append((mid, t, my + 8 + i * (V6_TBL_H + 10), t in seen))
+            seen.add(t)
+    ty = max([d[2] + V6_TBL_H + 10 for d in drawn] + [head + 8])
+    for t in torder:
+        if t not in seen and any(t in w for w in own_writes.values()):
+            drawn.append((None, t, ty, False))
+            seen.add(t)
+            ty += V6_TBL_H + 10
+    read_only = [t for t in torder if t not in seen]
+    note = ([f"Not written here: {', '.join(read_only)}"] if read_only else [])
+    note_lines = _wrap(note[0], 30) if note else []
+
+    # ---- gaps and x positions ----
+    wr_labels = {}
+    for mid, t, _y, _d in drawn:
+        if mid:
+            names = mod_w[mid][t]
+            wr_labels[(mid, t)] = f"writes · {fn_name[names[0]]}" if len(names) == 1 else f"writes · {len(names)} functions"
+    extra = sum(max(len([m for m in calls.get(rt['id'], []) if m != home.get(rt['id'])]), 0) for rt in routes)
+    gaps = {}
+    ids = [l["id"] for l in layers]
+    for a, b in zip(ids, ids[1:]):
+        g = 28
+        if (a, b) == ("api", "backend"):
+            g = 60 + 10 * extra
+        elif (a, b) == ("backend", "database") and wr_labels:
+            g = max(28, int(max(len(s) for s in wr_labels.values()) * 7.4) + 20 - 2 * pad)
+        gaps[a] = g
+    widths = {"screen": V6_ROUTE_W + 2 * pad, "api": V6_ROUTE_W + 2 * pad, "backend": inner_w + 2 * pad,
+              "database": V6_TBL_W + 2 * pad, "worker": V6_ROUTE_W + 2 * pad}
+    xs, x = {}, MARGIN
+    for l in ids:
+        xs[l] = x
+        x += widths[l] + gaps.get(l, 0)
+    total_w = x
+
+    # ---- draw boxes ----
+    body = {l: [] for l in ids}
+    bottoms = {l: head + 8 for l in ids}
+    for lid in ("screen", "worker"):
+        yy = head + 8
+        for it in [i for i in (lay.get(lid) or {}).get("items") or []]:
+            fn, h = (shape_screen, 56) if lid == "screen" else (shape_job, 44)
+            body[lid].append(fn(xs[lid] + pad, yy, V6_ROUTE_W, h, it["title"], it["id"]))
+            yy += h + pad
+        bottoms[lid] = yy
+    lines, labels = [], []
+    if "backend" in lay:
+        bx = xs["backend"] + pad
+        for mid in mod_order:
+            m = mods[mid]
+            my, h, entry, rest, cap, more, chh = mod_box[mid]
+            fns = m["functions"]
+            cls = "module" + (" has-more" if more else "")
+            g = [f'<g class="{cls}" data-id="{escape(mid)}"' + (f' data-more="{more}"' if more else "") + '>'
+                 f'<rect x="{bx}" y="{my}" width="{inner_w}" height="{h}" rx="10" fill="#fff" stroke="{V6_INK}" stroke-width="2"/>',
+                 _t(bx + pad, my + 24, f"{m['name']} · {len(fns)} function{'' if len(fns) == 1 else 's'}", mono=False, weight=600)]
+            cy = my + 34
+            if entry:
+                g.append(shape_service(bx + pad, cy, V6_SVC_W, V6_SVC_H, entry["name"], entry["id"], entry=True))
+                cy += V6_SVC_H + pad
+            def cell(i, f):
+                return shape_function(bx + pad + (i % 2) * (V6_FN_W + pad), cy + (i // 2) * (V6_FN_H + 10),
+                                      V6_FN_W, V6_FN_H, f["name"], f["id"])
+            for i, f in enumerate(rest[:cap]):
+                g.append(cell(i, f))
+            if more:
+                g.append('<g class="fn-extra">' + "".join(cell(cap + i, f) for i, f in enumerate(rest[cap:])) + '</g>')
+                mx, my2 = bx + pad + (cap % 2) * (V6_FN_W + pad), cy + (cap // 2) * (V6_FN_H + 10)
+                g.append(f'<g class="more" role="button" tabindex="0" data-id="{escape(mid)}">'
+                         f'<rect x="{mx}" y="{my2}" width="{V6_FN_W}" height="{V6_FN_H}" rx="4" fill="#fff" stroke="{V6_GREY}" stroke-dasharray="4 3"/>'
+                         + _t(mx + V6_FN_W / 2, my2 + V6_FN_H / 2 + 4.5, f"+{more} more", mono=False, fill=V6_GREY, anchor="middle") + '</g>')
+            if not fns:
+                g.append(shape_service(bx + pad, cy, V6_SVC_W, V6_SVC_H, m["name"], mid))
+            if chh:
+                rows = (len(rest) if not more else len(rest)) 
+                n_rows = (max(len(rest[:cap]) + (1 if more else 0), 0) + 1) // 2 if more else (len(rest) + 1) // 2
+                cy2 = cy + n_rows * (V6_FN_H + 10) + (4 if n_rows else 0)
+                if not rest and not entry:
+                    cy2 = cy
+                g.append(_chips(_chip_items(mod_reads.get(mid, [])), bx + pad, cy2, inner_w - 2 * pad)[0])
+            body["backend"].append("".join(g) + "</g>")
+        bottoms["backend"] = back_bottom
+    if "api" in lay:
+        ax = xs["api"] + pad
+        yy, lane = {}, 0
+        pos = {}
+        for mid in mod_order:
+            cy = mod_box[mid][0] + 8
+            for rt in rt_by_mod[mid]:
+                pos[rt["id"]] = cy
+                cy += route_block(rt)
+        tail = max([mod_box[m][0] + mod_box[m][1] for m in mod_order] + [head + 8])
+        for rt in routes:
+            if rt["id"] not in pos:
+                pos[rt["id"]] = tail
+                tail += route_block(rt)
+        bottoms["api"] = tail
+        lane_x0 = xs["api"] + widths["api"]
+        for rt in routes:
+            ry = pos[rt["id"]]
+            body["api"].append(shape_route(ax, ry, V6_ROUTE_W, V6_ROUTE_H, rt["title"], rt["id"]))
+            ch, _h = _chips(_chip_items(own_reads.get(rt["id"], []), own_writes.get(rt["id"], [])), ax, ry + V6_ROUTE_H + 8, V6_ROUTE_W)
+            body["api"].append(ch)
+            cyc, tx = ry + V6_ROUTE_H / 2, xs.get("backend", 0) + pad
+            sx = ax + V6_ROUTE_W
+            k = 0
+            for m in (calls.get(rt["id"], []) if "backend" in xs else []):
+                if m == home.get(rt["id"]):
+                    lines.append(_line([(sx, cyc), (tx, cyc)], "line-calls", rt["id"], m, V6_GREY))
+                else:
+                    my, h = mod_box[m][0], mod_box[m][1]
+                    py = my + h - 12 - 8 * k
+                    lx = lane_x0 + 14 + 10 * lane
+                    lane += 1
+                    k += 1
+                    lines.append(_line([(sx, cyc), (lx, cyc), (lx, py), (tx, py)], "line-calls", rt["id"], m, V6_GREY))
+    if "database" in lay:
+        dx = xs["database"] + pad
+        sx = xs.get("backend", xs["database"]) + pad + inner_w
+        for mid, t, yy, dashed in drawn:
+            label = f"{t} ↑ same table" if dashed else t
+            body["database"].append(shape_table(dx, yy, V6_TBL_W, V6_TBL_H, label, "table:" + t, dashed=dashed))
+            if mid:
+                cyc = yy + V6_TBL_H / 2
+                lines.append(_line([(sx, cyc), (dx, cyc)], "line-writes", mid, "table:" + t, V6_WRITE))
+                labels.append(_t((sx + dx) / 2, cyc - 8, wr_labels[(mid, t)], cls="line-label", size=12, mono=False,
+                                 fill=V6_WRITE, anchor="middle"))
+        bottom = max([d[2] + V6_TBL_H for d in drawn] + [head + 8]) + pad
+        if note_lines:
+            body["database"].append('<g class="db-note">' + "".join(
+                _t(dx, bottom + 14 + 16 * i, s, size=12, mono=False, fill=V6_GREY) for i, s in enumerate(note_lines)) + '</g>')
+            bottom += 16 * len(note_lines) + 14
+        bottoms["database"] = bottom
+    band_h = max(bottoms.values()) + pad
+    parts = []
+    for num, layer in enumerate(layers, 1):
+        lid = layer["id"]
+        tint, ink, icon = V6_BAND[lid]
+        bx, bw = xs[lid], widths[lid]
+        parts.append(f'<g class="band band-{lid}" data-layer="{lid}">'
+                     f'<rect class="band-bg" x="{bx}" y="{MARGIN}" width="{bw}" height="{band_h}" rx="14" fill="{tint}"/>'
+                     + _t(bx + pad, MARGIN + 28, icon, cls="band-icon", size=16, mono=False, fill=ink)
+                     + _t(bx + pad + 24, MARGIN + 28, _band_title(layer, num), cls="band-title", size=15, mono=False, weight=600, fill=V6_INK)
+                     + f'<g transform="translate(0,{MARGIN})">{"".join(body[lid])}</g></g>')
+    parts.append(f'<g class="lines" transform="translate(0,{MARGIN})">{"".join(lines)}{"".join(labels)}</g>')
+    ly = MARGIN + band_h + 24
+    leg, lw = _legend_svg(_legend(model, kinds), MARGIN, ly)
+    width = max(total_w + MARGIN - (gaps.get(ids[-1], 0) if ids else 0), lw, 2 * MARGIN + 100)
+    height = ly + 22 + MARGIN
+    ttl = escape(title or model.get("title") or "Diagram")
+    parts = _tag_relations(parts, model)
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" role="img" viewBox="0 0 {width} {height}" width="{width}" height="{height}" '
+            f'font-family="{V6_FONT}"><title>{ttl}</title><style>{V6_STYLE}</style>' + "".join(parts) + leg
+            + f'<script>{V6_SCRIPT}</script></svg>')
+
+
+# ---------------------------------------------------------------------------
+# Outline view (#267 F6): the same model as stacked layer cards, no lines.
+# Plain HTML so it is the no-JS fallback; JS only toggles which view shows.
+# ---------------------------------------------------------------------------
+
+def render_outline_html(model: dict) -> str:
+    """One card per layer band (same tint, icon, numbered title), items as chips, ↓ between cards."""
+    mods = {m["id"]: m for m in model.get("modules") or []}
+    cards = []
+    for num, layer in enumerate(model.get("layers") or [], 1):
+        lid = layer["id"]
+        tint, ink, icon = V6_BAND.get(lid, ("#f4f4f4", V6_INK, "•"))
+        chips = []
+        for it in layer["items"]:
+            label = it.get("title") or it.get("name") or it["id"]
+            m = mods.get(it["id"])
+            if m:
+                n = len(m["functions"])
+                label = f"{m['name']} · {n} function{'' if n == 1 else 's'}"
+            chips.append(f'<li class="ol-chip" data-kind="{escape(str(it.get("kind", "")))}" '
+                         f'data-id="{escape(it["id"])}">{escape(str(label))}</li>')
+        cards.append(
+            f'<section class="ol-card ol-{escape(lid)}" data-layer="{escape(lid)}" '
+            f'style="background:{tint};--ol-ink:{ink}">'
+            f'<h3 class="ol-title"><span class="ol-icon" aria-hidden="true">{icon}</span>'
+            f'{escape(_band_title(layer, num))}</h3><ul class="ol-items">{"".join(chips)}</ul></section>')
+    arrow = '<div class="ol-arrow" aria-hidden="true">↓</div>'
+    return f'<div class="dg-outline" data-outline>{arrow.join(cards)}</div>'
+
+
+def wrap_diagram(figure_html: str, model: dict, cls: str = "") -> str:
+    """Outline (visible without JS) + the SVG figure; lookout.js reveals the SVG and adds the toggle."""
+    return (f'<div class="dg {cls}" data-dg>{render_outline_html(model)}{figure_html}</div>')

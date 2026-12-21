@@ -91,6 +91,10 @@
   font-weight: 600; cursor: pointer; text-decoration: none;
 }
 .btn-primary { background: var(--ink); color: var(--on-ink); }
+.field {
+  min-height: 36px; padding: 0 10px; border: 1px solid var(--rule-solid); border-radius: 8px;
+  background: var(--paper-2); color: var(--ink); font-family: var(--font-node); font-size: 14px;
+}
 .btn-secondary { background: var(--paper-2); color: var(--ink); border-color: var(--rule-ctl); }
 @media (max-width: 720px) {
   .btn, .chip, .filter-chip { min-height: 44px; }
@@ -165,6 +169,16 @@
 .trace-meta { display: flex; flex-wrap: wrap; gap: 16px; font-size: 13px; color: var(--muted); margin: 0 0 8px; }
 .trace-diagram { margin: 0; overflow-x: auto; }
 .trace-layout .tp { flex: 1 1 300px; max-width: 420px; margin: 0; }
+.trace-tree { flex: 0 1 260px; font-size: 14px; }
+.trace-tree h2 { font: 600 15px var(--font-label); margin: 0 0 8px; }
+.trace-tree ul { list-style: none; margin: 0; padding-left: 14px; }
+.trace-tree > ul { padding-left: 0; }
+.tt-row { display: inline-flex; gap: 6px; align-items: baseline; background: none; border: 0; padding: 3px 6px; border-radius: 6px; font: inherit; color: var(--ink); cursor: pointer; text-align: left; }
+.tt-row.sel { background: var(--paper-2); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.tt-chip { font: 500 11px var(--mono); border: 1px solid var(--rule-solid); border-radius: 4px; padding: 0 4px; }
+.tt-writes { color: var(--muted); font-size: 12px; }
+.trace-tree summary { cursor: pointer; }
+.trace-copy { margin: 12px 0; }
 .trace-text > summary { cursor: pointer; font-size: 14px; margin: 12px 0; }
 .trace-diagram .node-link { cursor: pointer; }
 .trace-diagram .node.sel rect { stroke: var(--accent); stroke-width: 2.5; }
@@ -610,3 +624,43 @@ a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visibl
 
 /* ux:write */
 /* /ux:write */
+
+/* Pan and zoom viewer (#253). No JS: the figure stays a scrollable panel. */
+.mp-diagram, .trace-diagram { max-height: 70vh; overflow: auto; max-width: 100%; }
+.pz { padding: 0; overflow: hidden; height: 70vh; max-height: none; width: 100%; position: relative; }
+.pz-view { position: absolute; inset: 0; overflow: hidden; cursor: grab; touch-action: none; outline-offset: -2px; }
+.pz-view.pz-space, .pz-view.pz-drag { cursor: grabbing; }
+.pz-stage { position: absolute; left: 0; top: 0; width: max-content; transform-origin: 0 0; user-select: none; }
+.pz-bar { position: absolute; top: 8px; right: 8px; display: flex; align-items: center; gap: 4px; padding: 4px; background: var(--paper-2); border: 1px solid var(--rule-solid); border-radius: 8px; cursor: default; }
+.pz-btn { min-width: 32px; min-height: 32px; border: 1px solid var(--rule-solid); border-radius: 6px; background: var(--paper); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+.pz-pct { min-width: 44px; text-align: center; font-size: 13px; color: var(--muted); }
+.pz-mini { position: absolute; right: 8px; bottom: 8px; width: 140px; height: 90px; background: var(--paper-2); border: 1px solid var(--rule-solid); border-radius: 6px; cursor: pointer; }
+.pz-mini[hidden] { display: none; }
+.pz-mini-box { position: absolute; border: 2px solid var(--accent); background: rgba(127,127,127,.15); pointer-events: none; box-sizing: border-box; }
+
+.mp-collapse { margin: 0 0 8px; font: inherit; font-size: 12px; cursor: pointer; }
+.mp-box[data-group] { border-style: dashed; }
+
+/* Option 6 diagrams on Map and Trace (#266) */
+.mp-layout-diagram { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+.mp-layout-diagram .mp-diagram { flex: 3 1 560px; min-width: 0; }
+.mp-layout-diagram .tp { flex: 1 1 280px; max-width: 420px; margin: 0; }
+figure svg .shape.sel > rect:not(.shadow), figure svg .shape.sel > path.cylinder, figure svg .shape.sel > polygon { stroke: #c2410c; stroke-width: 3; }
+.tt-row.sel { background: var(--paper-2); font-weight: 600; }
+
+/* Outline view (#267): stacked layer cards, no lines. The no-JS default; the SVG is revealed by JS. */
+.dg .mp-diagram, .dg .trace-diagram { display: none; }
+.dg.dg-svg .mp-diagram, .dg.dg-svg .trace-diagram { display: block; }
+.dg.dg-svg .dg-outline { display: none; }
+.dg-outline { display: flex; flex-direction: column; align-items: stretch; gap: 0; max-width: 100%; }
+.ol-card { border-radius: 14px; padding: 12px 14px; min-width: 0; }
+.ol-title { margin: 0 0 8px; font-size: 15px; font-weight: 600; color: var(--ink); display: flex; gap: 8px; align-items: baseline; }
+.ol-icon { color: var(--ol-ink); }
+.ol-items { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.ol-chip { background: #fff; border: 1px solid rgba(0,0,0,.12); border-radius: 12px; padding: 3px 10px; font: 13px var(--font-node, monospace); color: var(--ink); overflow-wrap: anywhere; min-width: 0; }
+.ol-arrow { text-align: center; font-size: 18px; line-height: 28px; color: var(--muted); }
+.dg-toggle[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.dg-solo { margin: 0 0 8px; }
+.mp-layout-diagram .dg { flex: 3 1 560px; min-width: 0; }
+.mp-layout-diagram .dg .mp-diagram { flex: none; }
+@media (max-width: 600px) { .mp-layout-diagram .dg { flex-basis: 100%; } }

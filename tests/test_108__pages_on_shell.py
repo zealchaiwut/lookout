@@ -82,7 +82,8 @@ def test_108__js_only_enhances():
     js = (ROOT / "site/assets/lookout.js").read_text()
     # #165: same-origin search-index.json fetch; #171 adds the review POST helper;
     # #208 adds the wiki "Write it" POST (a different page scope, so it can't share the review helper).
-    assert js.count("fetch(") <= 3 and "fetch(url)" in js or "fetch(" not in js
+    # #251 adds the draft-page Confirm/Dismiss POST (budget 3 -> 4).
+    assert js.count("fetch(") <= 4 and "fetch(url)" in js or "fetch(" not in js
     assert "XMLHttpRequest" not in js
     assert "innerHTML" not in js
 

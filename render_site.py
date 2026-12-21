@@ -53,6 +53,14 @@ import sys
 from pathlib import Path
 
 
+def show_diagrams() -> bool:
+    return __import__("project_urls").show_diagrams()
+
+
+def set_show_diagrams(v) -> None:
+    __import__("project_urls").set_show_diagrams(v)
+
+
 def project_url(*args, **kw) -> str:
     """The one builder of tab links (project_urls.py); imported lazily like the other page modules."""
     return __import__("project_urls").project_url(*args, **kw)
@@ -1419,7 +1427,8 @@ def build_section_map(vault_dir: Path, notes: list, tree: dict, config: dict) ->
     data for a tab still gets the page, with an empty state that says what to run.
     """
     projects = list(config.get("targets", [])) or sorted(tree["projects"])
-    return {(p, t): project_url(p, t) for p in projects for t, _, _ in NAV_ITEMS}
+    return {(p, t): project_url(p, t) for p in projects for t, _, _ in NAV_ITEMS
+            if t != "diagrams" or show_diagrams()}
 
 
 _CARET = ('<svg class="caret" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">'
@@ -1491,6 +1500,8 @@ def render_shell_header(page_type: str, prefix: str, config: dict, stamp: dict |
     items = []
     for key, label, _ in NAV_ITEMS:
         if project is None and key != "overview":
+            continue
+        if key == "diagrams" and not show_diagrams():
             continue
         target = href(project, key)
         if key == page_type:
@@ -1738,7 +1749,7 @@ def render_feature_tree(project: str, entries: list, notes: list, current, vault
         trace = by_rel.get(f"{base}/trace/{slug}.md")
         fmap = by_rel.get(f"{base}/map/{slug}.md")
         out = []
-        for letter, label, target in (("W", "Wiki", wiki), ("D", "Diagram", diagram),
+        for letter, label, target in (("W", "Wiki", wiki), ("D", "Diagram", diagram if show_diagrams() else None),
                                       ("T", "Trace", trace), ("M", "Map", fmap)):
             if target is not None:
                 out.append(f'<a class="ft-badge" href="{href_to(target)}" title="{label}">{letter}</a>')
@@ -1814,10 +1825,12 @@ def render_feature_tree(project: str, entries: list, notes: list, current, vault
         review_page = esc(project_url(project, "features", rel_to=current.out_rel.as_posix()))
         sug = __import__("wiki_page").suggested_topics(vault_dir, project)
         if sug:
-            lis = "".join(f'<li><a href="{review_page}#d-{esc(project)}-{esc(f["id"])}">{esc(str(f.get("label") or f["id"]))}</a></li>'
-                          for f in sug)
+            lis = "".join(
+                f'<li class="{"current" if f["id"] == wiki_stem else ""}"><a href="{esc(f["id"])}.html"'
+                f'{" aria-current=\"page\"" if f["id"] == wiki_stem else ""}>{esc(str(f.get("label") or f["id"]))}</a></li>'
+                for f in sug)
             area_body += (f'<div class="ft-heading ft-suggested-h">Suggested · {len(sug)}</div>'
-                          f'<p class="ft-none">Topics from docs/calculations. Review them on the Features page.</p><ul class="ft-suggested">{lis}</ul>')
+                          f'<p class="ft-none">Drafts from docs/calculations. Open one to confirm or dismiss it.</p><ul class="ft-suggested">{lis}</ul>')
     elif pending:
         review = esc(("/".join([".."] * (len(current.out_rel.parts) - 1)) + "/" if current else "")
                      + project_url(project, "features"))
@@ -2085,10 +2098,13 @@ def write_diagrams(vault_dir, out_dir, config, sections, proj, targets_yaml=None
 
 def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = None) -> int:
     """Render the vault to `out_dir`. Returns the number of HTML files written."""
+    _HREF_CACHE.clear()
+    _INDEX_SCREENS_CACHE.clear()
     notes = collect_notes(vault_dir)
     link_index = build_link_index(notes, vault_dir)
     tree = build_tree(notes)
     config = load_targets_config(targets_yaml)
+    set_show_diagrams(((config or {}).get("ui") or {}).get("show_diagrams", False))
     sections = build_section_map(vault_dir, notes, tree, config)
 
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -2171,7 +2187,7 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
     for proj in all_projects:
         try:
             fp = __import__("features_page")
-            fbody = fp.render_body(vault_dir, [proj], notes) if fp.load(vault_dir, proj) else empty(
+            fbody = fp.render_body(vault_dir, [proj], notes, targets_yaml) if fp.load(vault_dir, proj) else empty(
                 "Features", proj, f"Run <code>python3 catalog_seed.py {html.escape(proj)}</code> to suggest features.")
             write_tab(proj, "features", "index.html", "Features", fbody)
         except Exception as exc:  # a broken catalog must not cost the site
@@ -2180,10 +2196,28 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
         try:
             wp = __import__("wiki_page")
             write_tab(proj, "wiki", "index.html", "Wiki", wp.render_index(vault_dir, proj))
+            for f in wp.suggested_topics(vault_dir, proj):
+                fid = f["id"]
+                if (vault_dir / "projects" / proj / "wiki" / f"{fid}.md").is_file():
+                    continue  # a written wiki page wins
+                _note = type("N", (), {"rel": Path("projects") / proj / "wiki" / f"{fid}.md",
+                                    "out_rel": Path(proj) / "wiki" / f"{fid}.html", "path": Path(f"{fid}.md"),
+                                    "title": fid})()
+                write_tab(proj, "wiki", f"{fid}.html", str(f.get("label") or fid),
+                          wp.render_draft(vault_dir, proj, f, lambda t, n=_note: render_markdown(t, n, link_index), targets_yaml))
         except Exception as exc:
             print(f"render_site: wiki index skipped for {proj}: {exc}", file=sys.stderr)
 
     for proj in all_projects:
+        if not show_diagrams():  # ticket 252: no diagrams pages; old URLs bounce to the map
+            _map = "../" + project_url(proj, "map").split("/", 1)[1]
+            _rdir = out_dir / proj / "diagrams"
+            _rdir.mkdir(parents=True, exist_ok=True)
+            (_rdir / "index.html").write_text(
+                '<!doctype html><meta charset="utf-8"><title>Moved</title>'
+                '<meta http-equiv="refresh" content="0; url=' + _map + '">'
+                '<p><a href="' + _map + '">Open the map</a></p>', encoding="utf-8")
+            continue
         try:
             if not write_diagrams(vault_dir, out_dir, config, sections, proj, targets_yaml,
                                 sidebar_fn=sidebar_for):

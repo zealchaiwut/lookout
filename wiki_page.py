@@ -11,6 +11,7 @@ in the page (steps are anchors to them) and every history entry is listed
 Confirm/dismiss buttons are rendered disabled; serve_site.py enables them.
 """
 import html
+from project_urls import show_diagrams
 import json
 import re
 from pathlib import Path
@@ -368,6 +369,70 @@ def suggested_topics(vault: Path, project: str) -> list:
     return sorted(out, key=lambda f: str(f.get("label") or f["id"]).lower())
 
 
+def _doc_text(project: str, f: dict, targets_yaml=None) -> tuple:
+    """(doc path, text) of the first docs/calculations evidence file readable in the project's local repo."""
+    try:
+        local = __import__("project_home")._target(project, targets_yaml).get("local")
+    except Exception:
+        local = None
+    for e in f.get("evidence") or []:
+        rel = str(e).split(":", 1)[0].strip()
+        if not rel.startswith("docs/calculations/"):
+            continue
+        if local and ".." not in rel.split("/"):
+            try:
+                return rel, (Path(str(local)).expanduser() / rel).read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                pass
+        return rel, ""
+    return "", ""
+
+
+def _add_heading_ids(html: str) -> tuple:
+    """Give every <h2> an id; return (html, [(id, text)])."""
+    heads, seen = [], set()
+
+    def sub(m):
+        text = re.sub(r"<[^>]+>", "", m.group(2)).strip()
+        base = _slug(text) or "section"
+        i, n = base, 2
+        while i in seen:
+            i, n = f"{base}-{n}", n + 1
+        seen.add(i)
+        heads.append((i, text))
+        return f'<h2 id="{i}"{m.group(1)}>{m.group(2)}</h2>'
+    return re.sub(r"<h2([^>]*)>(.*?)</h2>", sub, html, flags=re.S), heads
+
+
+def render_draft(vault: Path, project: str, f: dict, render_md, targets_yaml=None) -> str:
+    """Draft page for a suggested docs/calculations topic: the doc itself, unchecked, with Confirm / Dismiss."""
+    path, text = _doc_text(project, f, targets_yaml)
+    title = str(f.get("label") or f["id"])
+    body = render_md(text) if text.strip() else (
+        f'<p class="muted">The doc {ESC(path or "for this topic")} could not be read from the local repo.</p>')
+    body = re.sub(r"<h1[^>]*>.*?</h1>", "", body, count=1, flags=re.S)
+    # links in the doc are relative to its repo folder and would 404 here: keep the text, drop the link
+    body = re.sub(r'<a [^>]*href="(?!https?://|#|mailto:)[^"]*"[^>]*>(.*?)</a>', r"\1", body, flags=re.S)
+    body, heads = _add_heading_ids(body)
+    fid = ESC(f["id"])
+
+    def form(action, label, cls):
+        return (f'<form class="rv" method="post" action="/features/{ESC(project)}/{action}">'
+                f'<input type="hidden" name="id" value="{fid}"><button type="submit" class="btn {cls}" '
+                f'data-draft-action="{action}" disabled data-needs-server="1">{label}</button></form>')
+    nav = ""
+    if heads:
+        nav = ('<nav class="on-this-page" aria-label="On this page"><div class="nav-label">On this page</div>'
+               + "".join(f'<a href="#{i}">{ESC(t)}</a>' for i, t in heads) + "</nav>")
+    return (f'<div class="wiki-layout">{nav}<main class="wiki-main"><header class="wiki-head"><div class="wiki-head-main">'
+            f'<div class="wiki-kind">Draft · suggested topic</div><h1 class="wiki-title">{ESC(title)}</h1>'
+            f'<p class="wiki-summary draft-note">From your docs, not checked against code.'
+            f'{" Source: " + ESC(path) if path else ""}</p>'
+            f'<div class="draft-actions">{form("confirm", "Confirm as feature", "btn-primary")}'
+            f'{form("dismiss", "Dismiss", "btn-secondary")}</div></div></header>'
+            f'<section class="wiki-section draft-body">{body}</section></main></div>')
+
+
 def render_index(vault: Path, project: str) -> str:
     """<project>/wiki/index.html: every confirmed feature, with its page when one is written."""
     vault = Path(vault)
@@ -450,7 +515,7 @@ def render_page(vault: Path, note, render_md, github: str = "") -> str:
         '<div class="wiki-chips">' + "".join(f'<span class="chip">{ESC(c)}</span>' for c in chips) + "</div>"
         '<div class="wiki-links">'
         f'<a href="{prefix}{ESC(project)}/map/{ESC(slug)}.html">Map</a>'
-        f'<a href="{prefix}{ESC(project)}/diagrams/index.html">Diagram</a>'
+        + (f'<a href="{prefix}{ESC(project)}/diagrams/index.html">Diagram</a>' if show_diagrams() else "") +
         f'<a href="{prefix}{ESC(project)}/trace/{ESC(slug)}.html">Trace</a></div></div>'
         f'<div class="wiki-where"><div class="wiki-where-cap">Where it shows · {ESC(screen or "no screen")}</div>{slot}</div>'
         "</header>")
@@ -544,5 +609,7 @@ CSS = """
 .wiki-questions { background: var(--bg); border: 1px dashed #bf4520; border-radius: 10px; padding: 16px 20px; }
 .issue-list { padding-left: 1.2rem; }
 .kind-tag { font: 500 12px var(--mono); color: var(--text-muted); }
+.draft-actions { display: flex; gap: 12px; }
+.draft-actions form { margin: 0; }
 @media (max-width: 720px) { .on-this-page { position: static; max-width: none; } }
 """

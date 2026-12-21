@@ -5,6 +5,29 @@ sprint finishes. Dated per-sprint files live under [docs/changelog/](docs/change
 
 ## Unreleased
 
+- Lookout MCP (sprint-41): `lookout_query.py` read-only query module with
+  `find_feature` (#269), `feature_context` within a token budget (#270), an impact
+  reverse index (#271), `trace` and `decisions` (#272), freshness of cited files and
+  `resync --fast` (#273), and a stdio MCP server with `scripts/mcp_smoke.py` (#274).
+  Changelog: [docs/changelog/sprint-41.md](docs/changelog/sprint-41.md).
+
+- Review queue, Map and Trace (sprint-39): Features review queue becomes one
+  grouped list with filter, chips and keyboard keys (#247), bulk actions through
+  `POST /features/<target>/batch` with one undo (#248) and one set of counts
+  (#249); wiki topics move to the left nav with draft pages for doc topics
+  (#251); Map and Trace get a shared pan and zoom viewer (#253), Map draws each
+  feature whole with collapsible service boxes (#254), and Trace gets a call tree
+  beside the diagram (#255). Changelog:
+  [docs/changelog/sprint-39.md](docs/changelog/sprint-39.md).
+
+- Resync guard, nightly push, green suite, browser smoke (sprint-38): resync
+  pulls only on a clean snapshot branch (#242); opt-in `LOOKOUT_NIGHTLY_PUSH`
+  and an ahead-of-origin report (#243); suite green with documented skips
+  (#244); render caches cleared per site build, literal contradiction verify and
+  path-derived Trace project (#245); `scripts/browser_smoke.py` Playwright check
+  of the Map and system diagram (#246). Changelog:
+  [docs/changelog/sprint-38.md](docs/changelog/sprint-38.md).
+
 - Map and diagram cards (sprint-36): `map_layout.py` layers the feature Map by
   call depth with one lane per edge and full labels, checked by
   `geometry_lint.py` (#213); Diagrams card thumbnails are scaled real diagrams

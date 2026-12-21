@@ -126,3 +126,50 @@ def review(vault, target: str, fid: str, action: str, arg: str = "", today=None)
     yaml.safe_load(new)  # never write something unparsable
     path.write_text(new, encoding="utf-8")
     return entry_chunk(old, fid) if action != "undo" else None
+
+
+BATCH_ACTIONS = ("confirm", "dismiss", "merge")
+
+
+def review_batch(vault, target: str, ids, action: str, arg: str = "", today=None):
+    """Apply confirm/dismiss/merge to many entries as ONE read and ONE write.
+
+    Returns the whole original file text, which is the undo token (restore_batch)."""
+    if action not in BATCH_ACTIONS:
+        raise ReviewError(f"unknown batch action {action!r}", 404)
+    ids = list(dict.fromkeys(i for i in ids if i))
+    if not ids:
+        raise ReviewError("no features selected")
+    if action == "merge" and (arg or "").strip() in ids:
+        raise ReviewError("merge target cannot be one of the selected features")
+    path = Path(vault) / "projects" / target / "features.yaml"
+    if not path.is_file():
+        raise ReviewError("no features.yaml for target", 404)
+    old = path.read_text(encoding="utf-8")
+    new = old
+    for fid in ids:  # all in memory; nothing is written unless every id applies
+        new = apply_action(new, fid, action, arg, today)
+    yaml.safe_load(new)
+    path.write_text(new, encoding="utf-8")
+    return old
+
+
+def restore_batch(vault, target: str, token: str) -> None:
+    """Undo a batch: put back the exact pre-batch file text."""
+    path = Path(vault) / "projects" / target / "features.yaml"
+    if not path.is_file():
+        raise ReviewError("no features.yaml for target", 404)
+
+    def _ids(text):
+        try:
+            return sorted(str((d or {}).get("id")) for _, _, d, _ in catalog_seed._item_slices(text))
+        except Exception:
+            raise ReviewError("undo token is not valid yaml") from None
+
+    try:
+        yaml.safe_load(token or "")
+    except yaml.YAMLError:
+        raise ReviewError("undo token is not valid yaml") from None
+    if not token or _ids(token) != _ids(path.read_text(encoding="utf-8")):
+        raise ReviewError("undo token does not match this catalog")
+    path.write_text(token, encoding="utf-8")

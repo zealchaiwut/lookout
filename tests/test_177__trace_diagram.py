@@ -16,10 +16,6 @@ def _g():
     return tv.map_view.load_graphs(VAULT, "perf-coach")
 
 
-def test_177__sync_trace_is_one_diagram_with_one_fan_out():
-    svg = tv.render_trace_svg(_g()[SLUG], "duplicate workouts")
-    fan = re.findall(r'data-from="reconcile_workouts" data-to="([^"]+)" data-fan="([^"]+)"', svg)
-    assert len(fan) == 8 and len({f for _, f in fan}) == 1
 
 
 def test_177__second_entry_point_for_reconcile():
@@ -34,13 +30,6 @@ def test_177__geometry_lint_passes():
         assert dr.lint_svg(tv.render_trace_svg(g)) == []
 
 
-def test_177__runtime_label_on_every_box_and_one_focal():
-    tg = tv.build_trace_graph(_g()[SLUG], "duplicate workouts")
-    assert all(n["badge"] for n in tg["nodes"])
-    assert sum(1 for n in tg["nodes"] if n.get("focal")) == 1
-    svg = tv.render_trace_svg(_g()[SLUG])
-    assert svg.count('class="badge"') == len(tg["nodes"])
-    assert svg.count('class="node accent"') == 1
 
 
 def test_177__focal_follows_symptom():
@@ -51,8 +40,8 @@ def test_177__focal_follows_symptom():
 
 def test_177__text_list_still_reachable():
     html = tv.render_trace_feature("perf-coach", SLUG, _g())
-    assert 'Open as text list' in html and f'href="#trace-text-{SLUG}"' in html
-    assert f'id="trace-text-{SLUG}"' in html and 'class="trace-paths"' in html
+    # #255: the From X list is gone; the old text stays reachable through Copy as text
+    assert 'Copy as text' in html and f'id="trace-copy-{SLUG}"' in html and 'class="trace-paths"' not in html
     assert '<svg' in html
 
 

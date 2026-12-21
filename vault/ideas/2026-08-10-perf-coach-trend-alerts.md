@@ -4,7 +4,7 @@ created: 2026-08-10
 status: shipped
 targets: [perf-coach]
 issues: [62]
-assessed: 2026-12-02
+assessed: 2026-12-22
 ---
 
 Add a trend-alert layer to perf-coach that detects statistically significant

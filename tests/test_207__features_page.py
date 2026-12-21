@@ -27,7 +27,8 @@ def test_207__area_fallback_is_unsorted_not_dot():
 
 
 def test_207__one_area_current():
-    assert _page().count('class="fp-area cur"') == 1
+    # #247: every group is listed (collapsible), none hidden as "not current"
+    assert _page().count('class="fp-area"') == 2 and 'class="fp-area cur"' not in _page()
 
 
 def test_207__buttons_use_shared_classes():
@@ -39,7 +40,7 @@ def test_207__buttons_use_shared_classes():
 def test_207__no_counter_boxes():
     h = _page()
     assert 'class="strip"' not in h and "<b>1</b> Your docs" not in h
-    assert h.count("Found by:") == 1
+    assert "Found by:" not in h  # #249: replaced by one summary sentence
 
 
 def test_207__lazy_detail_for_non_queue_rows():

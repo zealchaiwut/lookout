@@ -339,25 +339,63 @@ def _feature_section(project, slug, g, vault, findings, hist, heading="h2") -> s
            f'<{heading}>{escape(g.get("title") or slug)}</{heading}>']
     try:
         svg = render_trace_svg(g, "", ctx)
-        out.append('<div class="trace-layout"><section class="trace-diagram-panel" aria-label="Trace diagram">'
+        out.append('<div class="trace-layout">' + _tree_html(build_trace_graph(g, ""), g, set(re.findall(r'<g class="shape[^"]*"[^>]*data-id="([^"]*)"', svg))) +
+                   '<section class="trace-diagram-panel" aria-label="Trace diagram">'
                    f'<p class="trace-meta"><span>{len(g["nodes"])} nodes</span>'
-                   '<span class="trace-hint">Scroll sideways for the whole diagram. Click a box to see it in the panel.</span>'
-                   f'<a href="#trace-text-{escape(slug)}">Text list</a></p>'
-                   f'<figure class="trace-diagram" data-diagram="trace-{escape(slug)}" tabindex="0">{svg}</figure>'
+                   '<span class="trace-hint">Scroll sideways for the whole diagram; click a box to open it.</span>'
+                   '</p>'
+                   f'<div class="dg" data-dg>{render_trace_svg(g, "", ctx, outline=True)}'
+                   f'<figure class="trace-diagram" data-diagram="trace-{escape(slug)}" tabindex="0">{svg}</figure></div>'
                    '</section>' + render_trace_panel(g, "", ctx, extra) + '</div>')
     except Exception as exc:  # the text list below still renders
         print(f"trace_view: diagram skipped for {slug}: {exc}", file=sys.stderr)
-    out.append(f'<details class="trace-text" id="trace-text-{escape(slug)}">'
-               '<summary>Open as text list</summary>')
+    out.append(_copy_text(g, slug, nodes))
+    out.append("</section>")
+    return "\n".join(out)
+
+
+def _copy_text(g: dict, slug: str, nodes: dict) -> str:
+    """The old 'From X' text list, kept only as copy-to-clipboard text (no list on the page)."""
+    lines = []
     for s in start_nodes(g):
-        out.append(f'<h3>From {escape(nodes[s]["title"])} {_badge(nodes[s])}</h3><ol class="trace-paths">')
+        lines.append(f'From {nodes[s]["title"]} ({nodes[s].get("runtime") or "unknown"})')
         for path in trace_back(g, s):
-            rest = path[1:] or path  # the heading already names the start node
-            out.append("<li>" + " -> ".join(
-                f'{escape(nodes[i]["title"])} {_badge(nodes[i])}' for i in rest) + "</li>")
-        out.append("</ol>")
-    out.append("</details></section>")
-    return "\n".join(out).replace(" -> ", " → ")
+            lines.append("  " + " → ".join(f'{nodes[i]["title"]} ({nodes[i].get("runtime") or "unknown"})' for i in path))
+    return (f'<p class="trace-copy"><button type="button" class="btn" data-copy-text="trace-copy-{escape(slug)}">Copy as text</button></p>'
+            f'<textarea class="trace-copy-src" id="trace-copy-{escape(slug)}" readonly hidden>{escape(chr(10).join(lines))}</textarea>')
+
+
+CHIPS = {"route": "API", "service": "SVC", "function": "FN"}
+
+
+def _tree_html(tg: dict, g: dict, drawn=None) -> str:
+    """Collapsible call tree: entry points -> services -> functions, with writes counts."""
+    nodes = {n["id"]: n for n in tg["nodes"] if drawn is None or n["id"] in drawn}   # only boxes that are drawn (#268)
+    kids, writes = {}, {}
+    for e in tg["edges"]:
+        if e["label"] == "writes":
+            writes[e["from"]] = writes.get(e["from"], 0) + 1
+        elif e["from"] in nodes and e["to"] in nodes:
+            kids.setdefault(e["from"], []).append(e["to"])
+    roots = [i for i in (g.get("entry_points") or []) if i in nodes and nodes[i]["runtime"] in CHIPS] or \
+        [n["id"] for n in tg["nodes"] if n["runtime"] == "route"]
+
+    def row(i):
+        n = nodes[i]
+        w = writes.get(i)
+        return (f'<button type="button" class="tt-row" data-tree-node="{escape(i)}">'
+                f'<span class="tt-chip tt-{n["runtime"]}">{CHIPS.get(n["runtime"], n["runtime"])}</span> '
+                f'<span class="tt-name">{escape(n["title"])}</span>'
+                + (f' <span class="tt-writes">writes {w} {'note' if w == 1 else 'notes'}</span>' if w else "") + '</button>')
+
+    def walk(i, seen):
+        ch = [c for c in kids.get(i, []) if c not in seen and nodes[c]["runtime"] in CHIPS]
+        if not ch:
+            return f'<li class="tt-leaf">{row(i)}</li>'
+        inner = "".join(walk(c, seen | {i}) for c in ch)
+        return f'<li><details open><summary>{row(i)}</summary><ul>{inner}</ul></details></li>'
+    return ('<nav class="trace-tree" aria-label="Call tree"><h2>Call tree</h2><ul>'
+            + "".join(walk(r, set()) for r in roots) + "</ul></nav>")
 
 
 def render_trace_empty(project: str) -> str:
@@ -582,16 +620,22 @@ def _panel_html(tg: dict, g: dict, ctx: dict, extra: dict) -> str:
     return f'<aside class="tp" aria-label="Selected box">{"".join(out)}</aside>'
 
 
-def render_trace_svg(g: dict, symptom: str = "", ctx: dict = None) -> str:
-    import diagram_render as dr
-    tg = build_trace_graph(g, symptom)
-    if ctx:
-        for n in tg["nodes"]:
-            n["links"] = _link(ctx, g, n)
-            n["href"] = n["links"]["href"]
-            n["panel"] = n["id"]
-    used = {n["runtime"] for n in tg["nodes"]}
-    return dr.render_svg(tg, {k: v for k, v in STAGES if k in used}, tg["title"])
+def render_trace_svg(g: dict, symptom: str = "", ctx: dict = None, outline: bool = False) -> str:
+    """The option 6 diagram (#266): file boxes with their functions in tinted layer bands."""
+    import diagram_model
+    import diagram_render
+    ctx = ctx or {}
+    labels = {}
+    if ctx.get("project"):
+        try:
+            labels = map_view._runtime_labels(ctx["project"], None)[0]
+        except Exception:
+            labels = {}
+    model = diagram_model.build_diagram_model(g, labels)
+    if outline:
+        return diagram_render.render_outline_html(model)
+    title = f"{g.get('title') or g.get('slug') or 'Trace'} — trace"
+    return map_view.page_svg(diagram_render.render_layers_svg(model, title))
 
 
 def render_trace_panel(g: dict, symptom: str = "", ctx: dict = None, extra: dict = None) -> str:

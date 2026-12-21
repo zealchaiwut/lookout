@@ -1,0 +1,4 @@
+{"timestamp": "2026-12-18T10:00:00Z", "message": {"usage": {"input_tokens": 1000, "output_tokens": 100}, "content": [{"type": "tool_use", "name": "mcp__lookout__feature_context", "input": {"feature": "race-finish-estimate"}}]}}
+{"timestamp": "2026-12-18T10:01:00Z", "message": {"usage": {"input_tokens": 1000, "output_tokens": 100}, "content": [{"type": "tool_use", "name": "Read", "input": {"file_path": "app/estimate.py"}}]}}
+{"timestamp": "2026-12-18T10:02:00Z", "message": {"usage": {"input_tokens": 1000, "output_tokens": 100}, "content": [{"type": "tool_use", "name": "Edit", "input": {"file_path": "app/estimate.py"}}]}}
+{"timestamp": "2026-12-18T10:03:00Z", "message": {"usage": {"input_tokens": 1000, "output_tokens": 100}, "content": [{"type": "tool_use", "name": "Read", "input": {"file_path": "app/after.py"}}]}}

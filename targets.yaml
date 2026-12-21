@@ -1,5 +1,7 @@
 contract_version: 1
 snapshot_branch: develop
+ui:
+  show_diagrams: false   # #252: Diagrams tab/links hidden; code kept
 sources:
   commander_api: http://localhost:8000
   journal_entries: ~/dev/journal/entries
