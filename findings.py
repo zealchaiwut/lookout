@@ -170,7 +170,9 @@ def _contradiction_finding(feature, c, repo):
     return {
         "id": make_id("Code contradicts doc", feature, f'{c["doc"]["file"]}|{c["claim"]}'),
         "kind": "Code contradicts doc",
-        "title": f'{c["doc"]["file"]} says something the code does not do',
+        "title": (f'{Path(c["doc"]["file"]).name}: comment and code disagree'
+                  if Path(c["doc"]["file"]).name == Path(c["code"]["file"]).name
+                  else f'{Path(c["doc"]["file"]).name} and {Path(c["code"]["file"]).name} disagree'),
         "detail": c["claim"],
         "feature": feature, "since": "",
         "commits": [], "more_commits": 0,
@@ -338,7 +340,18 @@ def _gh(github, file, line=None):
     return f"https://github.com/{github}/blob/HEAD/{file}" + (f"#L{line}" if line else "")
 
 
-def _row(project, f, github):
+_STATUS_LABEL = {"confirmed": "Confirmed", "dismissed": "Dismissed"}
+
+
+def _short_date(iso):
+    try:
+        d = datetime.date.fromisoformat(iso)
+    except (TypeError, ValueError):
+        return ""
+    return f"{d.day} {d.strftime('%b')}" + ("" if d.year == datetime.date.today().year else f" {d.year}")
+
+
+def _row(project, f, github, linked=()):
     e = escape
     fid = e(f["id"])
     act = f"/findings/{e(project)}/{fid}"
@@ -363,33 +376,48 @@ def _row(project, f, github):
         '<input type="hidden" name="redirect" value="1">'
         f'<button class="btn {"btn-primary" if a == "confirm" else "btn-secondary"}" type="submit">'
         f'{a.title()}</button></form>' for a in ("confirm", "dismiss"))
-    clist = f'<ul class="finding-commits">{commits}</ul>' if commits else ""
+    clist = (f'<p class="finding-subhead">Biggest changes since the doc was edited</p>'
+             f'<ul class="finding-commits">{commits}</ul>') if commits else ""
+    feat = e(f["feature"])
+    if f["feature"] in linked:
+        feat = f'<a href="../trace/{feat}.html">{feat}</a>'
+    since = _short_date(f["since"])
+    since_html = (f'<time class="mono-label" datetime="{e(f["since"])}">{e(since)}</time>' if since
+                  else '<span class="finding-nodate">No date</span>')
+    st = f["status"]
+    badge = (f'<span class="badge badge-{e(st)}" data-status-badge{"" if st in _STATUS_LABEL else " hidden"}>'
+             f'{_STATUS_LABEL.get(st, "")}</span>')
     return (f'<article class="finding-row" id="{fid}" data-status="{e(f["status"])}" '
             f'data-kind="{e(f["kind"])}" data-feature="{e(f["feature"])}">'
-            '<div class="finding-head" data-finding-toggle>'
+            '<div class="finding-head">'
             f'<span class="kind {_KIND_CLASS.get(f["kind"], "")}">{e(f["kind"])}</span>'
-            f'<span><b>{e(f["title"])}</b><br><span class="finding-detail">{e(f["detail"])}</span></span>'
-            f'<span>{e(f["feature"])}</span><span class="mono-label">{e(f["since"])}</span>'
-            f'<span class="finding-actions"><span class="badge badge-{e(f["status"])}" data-status-badge>'
-            f'{e(f["status"])}</span>{buttons}</span></div>'
-            f'<div class="finding-more">{clist}{verify}<p class="finding-links">{" · ".join(links)}</p></div>'
+            '<span class="finding-main"><button type="button" class="finding-toggle" data-finding-toggle '
+            f'aria-expanded="true" aria-controls="{fid}-more"><b>{e(f["title"])}</b>'
+            '<span class="finding-caret" aria-hidden="true"></span></button>'
+            f'<span class="finding-detail">{e(f["detail"])}</span></span>'
+            f'<span class="finding-feature">{feat}</span>{since_html}'
+            f'<span class="finding-actions">{badge}{buttons}</span></div>'
+            '<p class="finding-error" role="alert" hidden></p>'
+            f'<div class="finding-more" id="{fid}-more">{clist}{verify}<p class="finding-links">{" · ".join(links)}</p></div>'
             '</article>')
 
 
-def render_page(project: str, findings: list, github: str = "", notes_html: str = "") -> str:
+def render_page(project: str, findings: list, github: str = "", notes_html: str = "", linked=()) -> str:
     e = escape
     new = sum(1 for f in findings if f["status"] == "new")
     conf = sum(1 for f in findings if f["status"] == "confirmed")
     feats = sorted({f["feature"] for f in findings if f["feature"]})
-    chips = "".join(
+    chips = '<span class="chip-group" role="group" aria-label="Status">' + "".join(
         f'<button type="button" class="filter-chip{" filter-chip--active" if v == "new" else ""}" '
-        f'data-filter-status="{v}">{t}</button>'
-        for v, t in (("new", "To triage"), ("confirmed", "Confirmed"), ("dismissed", "Dismissed")))
-    chips += '<span class="chip-sep"></span>' + "".join(
-        f'<button type="button" class="filter-chip" data-filter-kind="{e(k)}">{e(k)}</button>' for k in KINDS)
+        f'aria-pressed="{"true" if v == "new" else "false"}" data-filter-status="{v}">{t}</button>'
+        for v, t in (("new", "To triage"), ("confirmed", "Confirmed"), ("dismissed", "Dismissed"))) + '</span>'
+    chips += ('<span class="chip-sep" aria-hidden="true"></span>'
+              '<span class="chip-group" role="group" aria-label="Kind">' + "".join(
+        f'<button type="button" class="filter-chip" aria-pressed="false" data-filter-kind="{e(k)}">{e(k)}</button>'
+        for k in KINDS) + '</span>')
     opts = '<option value="">All features</option>' + "".join(
         f'<option value="{e(s)}">{e(s)}</option>' for s in feats)
-    rows = "".join(_row(project, f, github) for f in findings) or \
+    rows = "".join(_row(project, f, github, linked) for f in findings) or \
         '<p class="empty-state">No findings recorded.</p>'
     return (
         f'<section class="findings-page" data-findings-page data-project="{e(project)}">'
@@ -403,11 +431,12 @@ def render_page(project: str, findings: list, github: str = "", notes_html: str 
         '<span>Kind</span><span>Finding</span><span>Feature</span><span>Since</span><span>Action</span></div>'
         f'{rows}</div>'
         '<div class="findings-foot">'
-        f'<span data-showing>Showing {len(findings)} of {len(findings)}.</span>'
+        f'<span data-showing aria-live="polite">Showing {len(findings)} of {len(findings)}.</span>'
+        '<span>Confirmed findings can be sent to Commander as a fix sprint.</span>'
         f'<form method="post" action="/findings/{e(project)}/export" class="findings-export">'
         '<button class="btn btn-secondary" type="submit">Export confirmed as bulk-create file</button></form>'
         '</div>'
-        + (f'<details class="findings-notes"><summary>Wiki debug notes</summary>{notes_html}</details>'
+        + (f'<details class="findings-notes"><summary>Wiki debug notes</summary>{notes_html.replace('<h1>', '<h2>').replace('</h1>', '</h2>')}</details>'
            if notes_html else "")
         + '</section>')
 

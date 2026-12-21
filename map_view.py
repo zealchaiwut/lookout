@@ -249,15 +249,15 @@ def render_map_page(project: str, graphs: dict, vault=None, targets_yaml=None, o
     if only is None:
         intro = ('<p class="mp-muted">Pick a feature to see its map, one feature per page.</p>'
                  if feats else "")
-        return (f'<section class="map-view mp" data-mp><h1 class="mp-title">Map — {esc(project)}</h1>{intro}'
+        return (f'<section class="map-view mp" data-mp><h1 class="mp-title">Map: {esc(project)}</h1>{intro}'
                 f'<div class="mp-layout">{"".join(side)}<div class="mp-main"></div></div></section>')
-    return (f'<section class="map-view mp" data-mp><p><a href="index.html">← Map — {esc(project)}</a></p>'
+    return (f'<section class="map-view mp" data-mp>'
             f'<div class="mp-layout">{"".join(side)}<div class="mp-main">{"".join(main)}</div></div></section>')
 
 
 def render_map_empty(project: str) -> str:
     esc = escape
-    return (f'<section class="map-view mp"><h1 class="mp-title">Map — {esc(project)}</h1><div class="empty-state">'
+    return (f'<section class="map-view mp"><h1 class="mp-title">Map: {esc(project)}</h1><div class="empty-state">'
             f'No map for <strong>{esc(project)}</strong> yet. The map is drawn from the feature graphs, so confirm '
             f'features, then run <code>python3 trace_graph.py {esc(project)} &lt;feature-id&gt;</code> '
             f'or Resync {esc(project)}.</div></section>')

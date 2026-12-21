@@ -225,6 +225,9 @@ def _where(vault, project, f):
     return f'<div class="where"><h4>Where you see it</h4>{body}</div>'
 
 
+_STATUS_LABEL = {"candidate": "To review", "confirmed": "Confirmed", "dismissed": "Dismissed"}
+
+
 def _repo_info(project: str, targets_yaml=None):
     """(local repo path or None, github slug or "") for a project, from targets.yaml."""
     try:
@@ -416,7 +419,7 @@ def _stub(project, f):
     return (f'<article class="detail stub" id="d-{ESC(project)}-{ESC(fid)}" data-id="{ESC(fid)}" '
             f'data-status="{ESC(status)}" data-lazy="1">'
             f'<div class="kind">{ESC(status.capitalize())} · {ESC(_area(f))}</div>'
-            f'<h3>{ESC(f.get("label") or fid)} <span class="status {ESC(status)}">{ESC(status)}</span></h3>'
+            f'<h3>{ESC(f.get("label") or fid)} <span class="status {ESC(status)}">{ESC(_STATUS_LABEL.get(status, "To review"))}</span></h3>'
             + (f'<p class="summary">{ESC(summ)}</p>' if summ else "")
             + (f'<h5>Entry point</h5><p><code>{ESC(_entry(f))}</code></p>' if _entry(f) else "")
             + f'<h5>Found by</h5><p>{ESC(found_by(f))}</p></article>')
@@ -586,7 +589,6 @@ def render_body(vault: Path, projects: list, notes: list, targets_yaml=None) -> 
                 f"{ESC(projects[0]) if len(projects) == 1 else '&lt;target&gt;'}</code> to suggest features.</div>")
     return (f"<h1>Features</h1><p class=\"fp-counts\">{total['features']} features · "
             f"{total['areas']} areas</p>"
-            '<p class="fp-note">Review buttons work only while <code>serve_site.py</code> is running.</p>'
             + "".join(sections))
 
 
@@ -608,9 +610,6 @@ CSS = """\
 .fp-seg .chip { border: 0; color: var(--text-muted, #666); }
 .fp-seg .chip.on { color: var(--bg); }
 .chips { display: flex; flex-wrap: wrap; gap: .5rem; margin: .8rem 0; }
-.chip { min-height: 2.2rem; display: inline-flex; align-items: center; padding: 0 .9rem; border-radius: 999px;
-  border: 1px solid var(--border); text-decoration: none; color: var(--text); }
-.chip.on { background: var(--text); color: var(--bg); border-color: var(--text); }
 .fp-list { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
 .fp-areahead { display: flex; justify-content: space-between; padding: .6rem 1rem; border-bottom: 1px solid var(--border); }
 .fp-rows { list-style: none; margin: 0; padding: 0; }
@@ -622,7 +621,7 @@ CSS = """\
 .fp-row .entry { font-family: var(--mono, monospace); font-size: .8rem; color: var(--text-muted, #666);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .badge { flex: none; padding: .15rem .6rem; border-radius: 999px; font-size: .8rem; border: 1px solid var(--border); }
-.badge.confirmed { color: #1f6b3d; } .badge.candidate { color: #a63a19; }
+.badge.confirmed { color: var(--ok); } .badge.candidate { color: var(--kind-bug); }
 .detail .kind { font-family: var(--mono, monospace); font-size: .8rem; text-transform: uppercase; color: var(--text-muted, #666); }
 .hint { border: 1px solid var(--accent); border-radius: 6px; padding: .5rem .8rem; margin: .5rem 0; }
 .hint .why { color: var(--text-muted, #666); }
