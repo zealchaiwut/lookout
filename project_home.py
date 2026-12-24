@@ -574,9 +574,29 @@ def _state_block(vault_dir: Path, project: str) -> str:
 def _brief_block(vault_dir: Path, project: str, targets_yaml: Path | None = None) -> str:
     try:
         import overview_brief
-        return overview_brief.render_brief(vault_dir, project, targets_yaml)
+        return overview_brief.render_brief(vault_dir, project, targets_yaml) \
+            + likely_features_block(vault_dir, project, targets_yaml)
     except Exception:
         return ""
+
+
+def likely_features_block(vault_dir: Path, project: str, targets_yaml: Path | None = None) -> str:
+    """Strong suggestions on the Overview, marked as not confirmed (#295)."""
+    try:
+        import catalog_rank
+        import features_page
+        repo, _ = features_page._repo_info(project, targets_yaml)
+        items = catalog_rank.likely(vault_dir, project, repo)
+    except Exception:
+        return ""
+    if not items:
+        return ""
+    esc = html.escape
+    lis = "".join(f'<li><b>{esc(i["label"])}</b> <span class="badge candidate">Not confirmed</span> '
+                  f'<small>{esc(i["reason"])}</small></li>' for i in items)
+    return ('<section class="ob-likely" data-ob="likely"><h3>Likely features</h3>'
+            '<p><small>Suggested from evidence. Not confirmed by the owner.</small></p>'
+            f'<ul>{lis}</ul></section>')
 
 
 def render_body(vault_dir: Path, project: str, situation_href: str | None = None,
