@@ -2137,7 +2137,7 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
     except Exception:
         features_css = ""
     wiki_css = __import__("wiki_page").CSS
-    home_css = __import__("project_home").CSS + __import__("diagrams_index").CSS + __import__("screens_page").CSS
+    home_css = __import__("project_home").CSS + __import__("overview_brief").CSS + __import__("diagrams_index").CSS + __import__("screens_page").CSS
     (out_dir / "style.css").write_text(CSS + SHELL_CSS + FEATURE_TREE_CSS + features_css + wiki_css + home_css,
                                        encoding="utf-8")
     tokens_dest = out_dir / "assets" / "lookout.css"

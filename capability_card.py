@@ -89,15 +89,18 @@ def _load_manifest(snapshot_dir: Path) -> dict:
 
 
 def _read_target_readme(target_config: dict) -> str:
-    """Read README.md from the target's local clone, or '' if unavailable."""
+    """PRODUCT.md (the authority for purpose, #293) else README.md from the local clone, or ''."""
     local = target_config.get("local")
     if not local:
         return ""
-    readme = Path(local).expanduser() / "README.md"
-    try:
-        return readme.read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return ""
+    for name in ("PRODUCT.md", "README.md"):
+        try:
+            text = (Path(local).expanduser() / name).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        if text.strip():
+            return text
+    return ""
 
 
 def _load_target_config(target: str, targets_yaml: Path) -> dict:

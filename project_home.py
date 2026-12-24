@@ -65,15 +65,10 @@ def _read(path: Path) -> str:
 def description(vault_dir: Path, project: str, targets_yaml: Path | None = None) -> tuple[str, str]:
     """(text, source label): PRODUCT.md, then README.md, then the capability one-liner."""
     pdir = vault_dir / "projects" / project
-    local = _target(project, targets_yaml).get("local")
-    roots = [pdir / "spec"]
-    if local:
-        roots.append(Path(str(local)).expanduser())
-    for name in ("PRODUCT.md", "README.md"):
-        for root in roots:
-            para = first_paragraph(_read(root / name))
-            if para:
-                return para, name
+    import overview_brief  # one purpose text for every page (#293)
+    pur = overview_brief.purpose(vault_dir, project, targets_yaml)
+    if pur["text"]:
+        return pur["text"], pur["source"]
     try:
         import capability_card
         body = capability_card._extract_what_it_is(_read(pdir / "capability.md"))
@@ -576,6 +571,14 @@ def _state_block(vault_dir: Path, project: str) -> str:
         return ""
 
 
+def _brief_block(vault_dir: Path, project: str, targets_yaml: Path | None = None) -> str:
+    try:
+        import overview_brief
+        return overview_brief.render_brief(vault_dir, project, targets_yaml)
+    except Exception:
+        return ""
+
+
 def render_body(vault_dir: Path, project: str, situation_href: str | None = None,
                 targets_yaml: Path | None = None, trace_page: bool = True) -> str:
     esc = html.escape
@@ -604,6 +607,7 @@ def render_body(vault_dir: Path, project: str, situation_href: str | None = None
         f'<p class="ph-desc">{esc(text)}</p>'
         f'<div class="ph-source">{esc(origin)}</div>'
         f'<div class="ph-chips">{"".join(chips)}</div></section>'
+        + _brief_block(vault_dir, project, targets_yaml)
         + render_start_here(vault_dir, project)
         + _state_block(vault_dir, project)
         + render_known_issues(vault_dir, project)
