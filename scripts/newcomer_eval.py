@@ -105,7 +105,7 @@ def copy_pages(site, project, dest):
 
 def run_agent(binary, prompt, workdir):
     r = subprocess.run([binary, "-p", prompt, "--output-format", "stream-json", "--verbose",
-                        "--allowedTools", "Read,Glob,Grep"], cwd=workdir, capture_output=True, text=True, timeout=900)
+                        "--tools", "Read,Glob,Grep", "--allowedTools", "Read,Glob,Grep"], cwd=workdir, capture_output=True, text=True, timeout=900)
     if r.returncode != 0:
         raise SystemExit(f"agent failed: {(r.stderr or '').strip()[-200:]}")
     return r.stdout
