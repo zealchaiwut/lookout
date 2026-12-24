@@ -238,6 +238,8 @@ def _capture(ctx):
                                        viewports=("desktop",) if not ctx["options"].get("phone", True) else None)
     except capture.CaptureRefused as exc:
         return SKIPPED, str(exc)[:100]
+    if entries and entries[0]["status"] == capture.NOT_RUNNING:
+        return SKIPPED, entries[0]["reason"][:100]
     bad = [e for e in entries if e["status"] in ("needs_login", "session_expired")]
     if bad:
         return NEEDS_LOGIN, "needs login"

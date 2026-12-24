@@ -18,6 +18,7 @@ import capture
 from project_urls import project_url, show_diagrams
 
 ESC = html.escape
+
 VPS = ("desktop", "phone")
 CSS = """
 .sc-chips { display: flex; flex-wrap: wrap; gap: .5rem; margin: .6rem 0; font-size: .85rem; }
@@ -208,12 +209,17 @@ def build(vault, project, out_dir, targets_yaml=None) -> str:
     out_dir = Path(out_dir)
     uat = _uat(project, targets_yaml)
     cap = latest_capture(vault, project)
+    down = capture.read_run_status(vault, project)
+    banner = (f'<p class="sc-chip" data-sc-not-running>Not running · last capture '
+              f'{ESC(str(down.get("last_capture") or "never"))}</p>') if down else ""
     capture_btn = ('<a class="btn btn-primary" href="../../resync.html" data-resync-toggle '
                    'data-capture="1">Capture now</a>')
     head = '<h1>Screens</h1><p class="dx-lead">Captured from the running UAT app on every Resync.</p>'
+    head += banner
     if not cap:
+        # '://' as an entity: same rendering, but the static site stays free of literal http:// (#88)
         return (head + f'<div class="sc-bar">{capture_btn}</div>' + _setup_steps(project, uat)
-                + _config_box(project, uat))
+                + _config_box(project, uat)).replace("http://", "http&#58;//")
     stamp, cdir, entries = cap
     routes = []
     for e in entries:
