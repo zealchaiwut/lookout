@@ -31,8 +31,8 @@ def _target_local_path(target: str, targets_yaml: Path = TARGETS_YAML) -> Path |
     try:
         with open(targets_yaml) as fh:
             data = yaml.safe_load(fh) or {}
-        local = (data.get("targets", {}).get(target) or {}).get("local")
-        return Path(local).expanduser() if local else None
+        import repo_cache
+        return repo_cache.read_path(target, data.get("targets", {}).get(target))
     except Exception:
         return None
 
