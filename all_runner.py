@@ -432,7 +432,9 @@ def run_all(targets_yaml=None, lint_script=None, lock_path=None, repo_root=None,
     results = []
     stage_log = {}
 
+    import stage_progress
     try:
+      with stage_progress.term_as_exit():
         for target in targets:
             print(f"\n--- [{target}] ---")
             success, reason = run_one(
