@@ -122,7 +122,9 @@ def derive_target(target: str, vault_dir: Path | None = None) -> list[dict]:
 
     def stage(name, fn):
         note = STAGE_NOTES.get(name)
-        return _run_stage(name, fn, project_dir / note if note else None)
+        if note is None:
+            return _run_stage(name, fn)
+        return _run_stage(name, fn, project_dir / note)
 
     results.append(stage(
         "capability_card",
