@@ -7,7 +7,7 @@ sources:
   journal_entries: ~/dev/journal/entries
   notion_todos_db: <placeholder>
   notion_digest_page_id: <placeholder>
-production_ports: [8000]   # #287: localhost ports that are PRD; capture refuses them
+production_ports: [8000, 9000, 8899]   # #287: localhost ports that are PRD; capture refuses them
 targets:
   asset-studio:
     commander_slug: asset-studio
@@ -67,7 +67,7 @@ targets:
     # Code lives in uat/ (not the repo root). Optional fallback; Lookout reads its own clone (#281).
     local: ~/dev/viral-radar/uat
     uat:   # #287: shared-password HTTP Basic, password read from the environment
-      base_url: http://localhost:8642
+      base_url: http://localhost:60999
       start_page: /
       routes: auto
       samples: {}
@@ -84,8 +84,8 @@ targets:
   lookout:
     commander_slug: lookout
     github: zealchaiwut/lookout
-    uat:   # #287: Lookout's own site (serve_site.py); no login needed
-      base_url: http://localhost:8899
+    uat:   # #287: Lookout's UAT site (PRD is :8899); no login needed
+      base_url: http://localhost:8900
       start_page: /index.html
       routes: [/index.html]
       samples: {}

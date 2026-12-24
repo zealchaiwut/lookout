@@ -20,8 +20,8 @@ process that runs Lookout.
 |---|---|---|
 | commander | `http://localhost:8001` | none |
 | perf-coach | `http://localhost:9001` | `POST /auth/test-login`, athlete `lookout-test` |
-| viral-radar | `http://localhost:8642` | shared password, HTTP Basic |
-| lookout | `http://localhost:8899` | none |
+| viral-radar | `http://localhost:60999` | shared password, HTTP Basic |
+| lookout | `http://localhost:8900` | none |
 
 Adjust `base_url` and fill `samples` (ids for routes such as `/plans/{plan_id}`)
 in `targets.yaml` to match your UAT instance.
