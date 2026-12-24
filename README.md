@@ -140,3 +140,7 @@ env var named in `llm.api.api_key_env` (default `OPENAI_API_KEY`). Switch with
 | sprint-14.1 | atlas_trace per-feature entry-point discovery and batch tracing; mermaid → inline SVG rendering; note ownership badges and source links; readability fixes in generated site |
 | sprint-35 | Site UI rework: wiki sidebar with Write it, Findings fix, Trace page, full-width/phone layout, project home (#208–#212) |
 | — | Pipeline wiring (derive.py), endpoint collection, LLM gate (cli/api backends), machine-independent launchd install |
+
+## Automatic refresh
+
+A 15-minute model-free check and a nightly full run keep pages current; pages warn when data is over 48 hours old or behind develop. Plists and install steps: [ops/README.md](ops/README.md). They are not installed by this repo.
