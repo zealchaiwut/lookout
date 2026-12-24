@@ -207,6 +207,28 @@ def render_start_here(vault_dir: Path, project: str) -> str:
     return f'<section class="ph-start"><h2>Start here</h2><ol class="ph-cards">{cards}{extra}</ol></section>'
 
 
+def render_known_issues(vault_dir: Path, project: str, limit: int = 5) -> str:
+    """Top page problems found by the crawler (issue #289); '' when there are none."""
+    try:
+        import findings
+        fs = findings.open_page_findings(vault_dir, project)
+    except Exception:
+        return ""
+    if not fs:
+        return ""
+    esc = html.escape
+    lis = []
+    for f in fs[:limit]:
+        img = (f'<img class="ph-shot" src="../{esc(f["screenshot"])}" alt="Screenshot of {esc(f["page"])}" loading="lazy">'
+               if f["screenshot"] else "")
+        src = f' · <code>{esc(f["source_file"])}</code>' if f["source_file"] else ""
+        lis.append(f'<li class="ph-issue">{img}<span class="ph-text"><b>{esc(f["title"])}</b>'
+                   f'<small>{esc(f["detail"])} · first seen {esc(f["first_seen"])}, last seen {esc(f["last_seen"])}{src}</small></span></li>')
+    more = len(fs) - limit
+    tail = f'<p class="ph-hidden">{more} more on the Findings page.</p>' if more > 0 else ""
+    return f'<section class="ph-issues"><h2>Known issues</h2><ul class="ph-cards">{"".join(lis)}</ul>{tail}</section>'
+
+
 _KIND_ORDER = ("browser", "web", "database", "worker")
 _KIND_TITLE = {"browser": "Browser", "web": "Web service", "database": "Database", "worker": "Background jobs"}
 _KIND_DESC = {"browser": "Pages the user opens and the scripts behind them.",
@@ -575,6 +597,7 @@ def render_body(vault_dir: Path, project: str, situation_href: str | None = None
         f'<div class="ph-source">{esc(origin)}</div>'
         f'<div class="ph-chips">{"".join(chips)}</div></section>'
         + render_start_here(vault_dir, project)
+        + render_known_issues(vault_dir, project)
         + "".join(h for _, h in main if h)
         + '</div><aside class="ph-side" aria-label="Recent changes and data sources">'
         + "".join(h for _, h in side if h) + hidden_html + "</aside></div>"

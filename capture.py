@@ -534,6 +534,9 @@ def crawl_target(target, vault=None, targets_yaml=None, driver=None, index=None,
     f = vault / "projects" / target / "screens" / "crawl.json"
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(json.dumps(res, indent=2))
+    import findings
+    findings.record_page_problems(vault, target, res, res["crawled"][:10],
+                                  restricted=uat.get("restricted_routes") or (), uat=uat, index=index)
     return res
 
 

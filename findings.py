@@ -24,7 +24,7 @@ from html import escape
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).parent
-KINDS = ("Possible bug", "Doc out of date", "Code contradicts doc")
+KINDS = ("Possible bug", "Doc out of date", "Code contradicts doc", "Page problem")
 ACTIONS = {"confirm": "confirmed", "dismiss": "dismissed"}
 MAX_COMMITS = 3
 _ID_RE = re.compile(r"^f-[0-9a-f]{10}$")
@@ -214,6 +214,146 @@ def _drift_finding(f, since=""):
     }
 
 
+# ---- page problems (issue #289) -------------------------------------------------------
+# Detected from the crawl (vault/projects/<p>/screens/crawl.json), kept in
+# vault/projects/<p>/page-findings.json. One finding per problem, however many pages show it.
+# A finding closes after CLEAN_RUNS_TO_CLOSE clean runs and reopens if the problem returns.
+
+CLEAN_RUNS_TO_CLOSE = 2
+PAGE_KIND = "Page problem"
+LOADING_LIMIT_MS = 15000
+_PROBLEM_TITLE = {
+    "error_status": "Page answers with an error",
+    "dead_menu_link": "Menu link leads nowhere",
+    "still_loading": "Page still loading after 15 seconds",
+    "console_error": "Browser console error",
+    "sideways_scroll": "Page scrolls sideways at 390 px",
+    "unauthorised_page": "Page open to users who should not see it",
+}
+
+
+def page_findings_path(vault, project) -> Path:
+    return Path(vault) / "projects" / project / "page-findings.json"
+
+
+def detect_page_problems(crawl: dict, restricted=()) -> list[dict]:
+    """-> [{key, problem, detail, pages[]}] from one crawl; same problem on many pages is one."""
+    found: dict = {}
+
+    def add(problem, ident, detail, path):
+        k = f"{problem}|{ident}"
+        f = found.setdefault(k, {"key": k, "problem": problem, "detail": detail, "pages": []})
+        if path not in f["pages"]:
+            f["pages"].append(path)
+
+    restricted = set(restricted or ())
+    for p in (crawl or {}).get("pages") or []:
+        path, st = p["path"], p.get("status") or 0
+        how = p.get("how") or ""
+        if st >= 400:
+            if how.startswith("menu"):
+                add("dead_menu_link", path, f"{how} answers {st}", path)
+            else:
+                add("error_status", str(st), f"Answers with status {st}", path)
+        if p.get("result") == "still loading" or (p.get("load_ms") or 0) > LOADING_LIMIT_MS:
+            add("still_loading", "", "Not finished loading after 15 seconds", path)
+        for m in p.get("console_errors") or []:
+            add("console_error", m, f"Console error: {m}", path)
+        if p.get("overflow_390"):
+            add("sideways_scroll", "", "Content is wider than a 390 px phone screen", path)
+        if path in restricted and 0 < st < 400:
+            add("unauthorised_page", path, "Opens for a user who may not open it", path)
+    return list(found.values())
+
+
+def _route_source(route, uat, index):
+    """Likely source file for a route, from the code index, else ''."""
+    import capture
+    for s in (index or {}).get("screens") or []:
+        r = capture._screen_route(s["screen"], (uat or {}).get("pages_root", ""))
+        if route in (r, re.sub(r"(/index)?\.\w+$", "", r) or "/"):
+            return s["screen"]
+    return ""
+
+
+def _shot_for(vault, project, route):
+    try:
+        import screens_page
+        cap = screens_page.latest_capture(vault, project)
+    except Exception:
+        return ""
+    if not cap:
+        return ""
+    _, cdir, entries = cap
+    for e in entries:
+        if e.get("route") == route and e.get("viewport") == "desktop" and e.get("screen"):
+            return (cdir / e["screen"]).relative_to(Path(vault)).as_posix()
+    return ""
+
+
+def load_page_findings(vault, project) -> dict:
+    try:
+        d = json.loads(page_findings_path(vault, project).read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def record_page_problems(vault, project, crawl, today=None, restricted=(), uat=None, index=None) -> dict:
+    """Apply one crawl run to the stored page findings (create, refresh, count clean runs,
+    close, reopen). Returns the stored dict."""
+    today = today or datetime.date.today().isoformat()
+    store = load_page_findings(vault, project)
+    seen = {d["key"]: d for d in detect_page_problems(crawl, restricted)}
+    for k, d in seen.items():
+        fid = make_id(PAGE_KIND, "", k)
+        rec = store.get(fid)
+        first = d["pages"][0]
+        src = next((x for x in (_route_source(pg, uat, index) for pg in d["pages"]) if x), "")
+        shot = next((x for x in (_shot_for(vault, project, pg) for pg in d["pages"]) if x), "")
+        if rec is None:
+            rec = store[fid] = {"id": fid, "first_seen": today, "reopened": 0, "status": "open"}
+        elif rec["status"] == "closed":
+            rec["status"] = "open"
+            rec["reopened"] = rec.get("reopened", 0) + 1
+        rec.update(key=k, problem=d["problem"], detail=d["detail"], pages=d["pages"], page=first,
+                   screenshot=shot or rec.get("screenshot", ""), source_file=src or rec.get("source_file", ""),
+                   last_seen=today, clean_runs=0)
+    for fid, rec in store.items():
+        if rec["key"] not in seen and rec["status"] == "open":
+            rec["clean_runs"] = rec.get("clean_runs", 0) + 1
+            if rec["clean_runs"] >= CLEAN_RUNS_TO_CLOSE:
+                rec["status"] = "closed"
+    p = page_findings_path(vault, project)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(store, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    return store
+
+
+def _page_finding(rec) -> dict:
+    n = len(rec["pages"])
+    title = _PROBLEM_TITLE.get(rec["problem"], "Page problem")
+    where = rec["page"] + (f" and {n - 1} more page{'s' * (n > 2)}" if n > 1 else "")
+    return {
+        "id": rec["id"], "kind": PAGE_KIND, "title": f"{title}: {where}", "detail": rec["detail"],
+        "feature": "pages", "since": rec["first_seen"], "commits": [], "more_commits": 0,
+        "links": [{"file": rec["source_file"], "line": 1}] if rec.get("source_file") else [],
+        "verify": None, "page": rec["page"], "pages": rec["pages"], "screenshot": rec.get("screenshot", ""),
+        "first_seen": rec["first_seen"], "last_seen": rec["last_seen"],
+        "source_file": rec.get("source_file", ""), "problem": rec["problem"],
+        "reopened": rec.get("reopened", 0),
+    }
+
+
+def open_page_findings(vault, project) -> list[dict]:
+    """Open page problems, most pages affected first, then most recently seen."""
+    recs = [r for r in load_page_findings(vault, project).values() if r.get("status") == "open"]
+    recs.sort(key=lambda r: (-len(r["pages"]), r["last_seen"], r["id"]), reverse=False)
+    recs.sort(key=lambda r: r["last_seen"], reverse=True)
+    recs.sort(key=lambda r: -len(r["pages"]))
+    return [_page_finding(r) for r in recs]
+
+
 def build(vault, project, repo=None) -> list[dict]:
     """All findings for a project (no review state), deterministic order."""
     pdir = Path(vault) / "projects" / project
@@ -235,6 +375,8 @@ def build(vault, project, repo=None) -> list[dict]:
         since = datetime.date.fromtimestamp(drift.stat().st_mtime).isoformat()
         for f in parse_drift(drift.read_text(encoding="utf-8", errors="replace")):
             add(_drift_finding(f, since))
+    for f in open_page_findings(vault, project):
+        add(f)
     return out
 
 
@@ -331,7 +473,7 @@ def export_confirmed(vault, project, repo=None, today=None) -> tuple[Path, str]:
 # ---- page -----------------------------------------------------------------------------
 
 _KIND_CLASS = {"Possible bug": "kind-bug", "Doc out of date": "kind-doc",
-               "Code contradicts doc": "kind-contradiction"}
+               "Code contradicts doc": "kind-contradiction", "Page problem": "kind-bug"}
 
 
 def _gh(github, file, line=None):
