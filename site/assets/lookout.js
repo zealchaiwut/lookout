@@ -1104,3 +1104,70 @@ document.querySelectorAll("button[data-draft-action]").forEach(function (b) {
   }
   document.querySelectorAll("[data-dg]").forEach(init);
 })();
+
+// Glossary (#294): first use of each project term on a page gets a dotted underline; the
+// definition shows on hover, keyboard focus and tap. Terms come from <project>/glossary.json.
+(function () {
+  var form = document.querySelector("form.shell-search[data-glossary]");
+  var root = document.querySelector("main.content .inner");
+  if (!form || !root || document.querySelector(".gl-list")) return;
+  fetch(form.getAttribute("data-glossary")).then(function (r) { return r.json(); }).then(function (terms) {
+    var prefix = form.getAttribute("data-prefix") || "";
+    var SKIP = /^(A|CODE|PRE|H1|H2|H3|H4|H5|H6|FORM|BUTTON|INPUT|TEXTAREA|SCRIPT|STYLE|SVG|SELECT|ABBR)$/;
+    var tip = document.createElement("div");
+    tip.className = "gl-tip"; tip.setAttribute("role", "tooltip"); tip.id = "gl-tip"; tip.hidden = true;
+    document.body.appendChild(tip);
+    function esc(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+    function show(el) {
+      tip.textContent = el.getAttribute("data-def") + (el.getAttribute("data-status") === "suggested" ? " (not confirmed)" : "");
+      var src = el.getAttribute("data-src");
+      if (src) {
+        tip.appendChild(document.createTextNode(" "));
+        var h = el.getAttribute("data-href");
+        var n = document.createElement(h ? "a" : "span");
+        if (h) n.href = prefix + h;
+        n.textContent = src; tip.appendChild(n);
+      }
+      tip.hidden = false;
+      var r = el.getBoundingClientRect();
+      tip.style.top = (window.scrollY + r.bottom + 4) + "px";
+      tip.style.left = Math.max(8, Math.min(window.scrollX + r.left, window.scrollX + document.documentElement.clientWidth - 320)) + "px";
+      el.setAttribute("aria-describedby", "gl-tip");
+    }
+    function hide(el) { tip.hidden = true; if (el) el.removeAttribute("aria-describedby"); }
+    terms.sort(function (a, b) { return b.t.length - a.t.length; });
+    var done = {};
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode: function (n) {
+        for (var p = n.parentNode; p && p !== root; p = p.parentNode) if (SKIP.test(p.nodeName) || (p.classList && p.classList.contains("gl-term"))) return NodeFilter.FILTER_REJECT;
+        return n.nodeValue.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      }
+    });
+    var nodes = [], n;
+    while ((n = walker.nextNode())) nodes.push(n);
+    nodes.forEach(function (node) {
+      terms.forEach(function (t) {
+        if (done[t.t] || !node.parentNode) return;
+        var abbr = /^[A-Z][A-Z0-9]+$/.test(t.t);
+        var m = new RegExp("(^|[^\\w-])(" + esc(t.t) + ")(?![\\w-])", abbr ? "" : "i").exec(node.nodeValue);
+        if (!m) return;
+        done[t.t] = true;
+        var at = m.index + m[1].length;
+        var rest = node.splitText(at);
+        var after = rest.splitText(m[2].length);
+        var span = document.createElement("span");
+        span.className = "gl-term"; span.tabIndex = 0;
+        span.setAttribute("data-def", t.d); span.setAttribute("data-status", t.s);
+        span.setAttribute("data-src", t.src || ""); span.setAttribute("data-href", t.h || "");
+        rest.parentNode.replaceChild(span, rest); span.appendChild(rest);
+        span.addEventListener("mouseenter", function () { show(span); });
+        span.addEventListener("mouseleave", function () { hide(span); });
+        span.addEventListener("focus", function () { show(span); });
+        span.addEventListener("blur", function () { hide(span); });
+        span.addEventListener("click", function () { tip.hidden ? show(span) : hide(span); });
+        node = after;
+      });
+    });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") hide(); });
+  }).catch(function () {});
+})();

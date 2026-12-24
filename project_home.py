@@ -607,6 +607,7 @@ def render_body(vault_dir: Path, project: str, situation_href: str | None = None
         f'<p class="ph-desc">{esc(text)}</p>'
         f'<div class="ph-source">{esc(origin)}</div>'
         f'<div class="ph-chips">{"".join(chips)}</div></section>'
+        + f'<p class="ph-glossary"><a href="glossary.html">Glossary: what the project\'s own words mean</a></p>'
         + _brief_block(vault_dir, project, targets_yaml)
         + render_start_here(vault_dir, project)
         + _state_block(vault_dir, project)

@@ -1,0 +1,5 @@
+{
+  "spec/PRODUCT.md": "# Product\n\nGuide for riders.\n\n## Gold\n\nGold is a post in the top 5 percent of its account for engagement.\n\n- **Bronze**: a post above the account median but under the top tier.\n\nWe score each TSS (training stress score) per ride. The TSS drives the plan.\n",
+  "wiki/scoring.md": "# Scoring\n\nThe BA value is computed nightly for every account. The ICA step follows the BA step.\n\nA ride adds to the TSS total.\n",
+  "wiki/plan.md": "# Plan\n\nThe plan reads the BA value and the TSS total every morning.\n"
+}

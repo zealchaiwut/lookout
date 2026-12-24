@@ -391,6 +391,29 @@ class Handler(SimpleHTTPRequestHandler):
         except Exception as exc:
             sys.stderr.write(f"re-render failed: {exc}\n")
 
+    def _glossary(self, path: str) -> None:
+        """POST /glossary/<project>/<confirm|edit|hide|show> term= [definition=] (localhost only)."""
+        import glossary  # noqa: PLC0415
+        parts = path.split("/")
+        if len(parts) != 4 or parts[3] not in glossary.ACTIONS or parts[2] not in self.valid_targets:
+            self._send(404, b"not found")
+            return
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            n = 0
+        form = parse_qs(self.rfile.read(min(n, 65536)).decode("utf-8", "replace")) if n else {}
+        one = lambda k: (form.get(k) or [""])[0]  # noqa: E731
+        try:
+            st = glossary.review(self.vault_dir, parts[2], one("term"), parts[3], one("definition"))
+        except ValueError as exc:
+            self._send(400, str(exc).encode("utf-8"), "text/plain; charset=utf-8")
+            return
+        self._regen_features()
+        self.send_response(303)
+        self.send_header("Location", f"/{parts[2]}/glossary.html#{glossary._slug(one('term'))}")
+        self.end_headers()
+
     def do_POST(self):
         if not is_local_client(self.client_address[0]) or not _host_ok(self.headers.get("Host")):
             self._send(403, b"localhost only")
@@ -411,6 +434,9 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if path.startswith("/wiki/"):
             self._wiki_write(path)
+            return
+        if path.startswith("/glossary/"):
+            self._glossary(path)
             return
         if path.startswith("/findings/"):
             self._finding(path)

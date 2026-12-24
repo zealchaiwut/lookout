@@ -10,7 +10,7 @@ from pathlib import Path
 from project_urls import project_url
 
 KINDS = [("features", "Features"), ("apis", "APIs"), ("files", "Files"),
-         ("wiki", "Wiki"), ("findings", "Findings")]
+         ("wiki", "Wiki"), ("findings", "Findings"), ("glossary", "Glossary")]
 ESC = html.escape
 
 
@@ -54,6 +54,13 @@ def build_index(vault: Path, project: str) -> list:
         for f in trace_view.collect_findings(vault, project, graphs):
             out.append({"k": "findings", "t": f"{f['id']} {f['title']}", "s": f.get("kind", ""),
                         "h": project_url(project, "findings", frag=f["id"])})
+    except Exception:
+        pass
+    try:
+        import glossary
+        for t in glossary.visible(glossary.build(vault, project)):
+            out.append({"k": "glossary", "t": t["term"], "s": t["definition"] + glossary.label(t),
+                        "h": f"{project}/glossary.html#{t['slug']}"})
     except Exception:
         pass
     return out
