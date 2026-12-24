@@ -2331,7 +2331,7 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
             gl.write_json(vault_dir, out_dir, proj)
             (out_dir / proj / "glossary.html").write_text(_page(
                 f"Glossary — {proj} — lookout", "", gl.render_page(vault_dir, proj), "", "../style.css", "../index.html",
-                *_shell("overview", "../", config, vault_dir, proj, sections)), encoding="utf-8")
+                *_shell("overview", "../", config, vault_dir, proj, sections)).replace("<body>", "<body data-shell-fallback>", 1), encoding="utf-8")
     except Exception as exc:  # a broken glossary must not cost the site
         print(f"render_site: glossary skipped: {exc}", file=sys.stderr)
 

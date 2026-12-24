@@ -232,6 +232,9 @@
     show(ids.indexOf(saved) >= 0 ? saved : ids[0]);
   });
 
+  // One JSON loader shared by search and the glossary.
+  window.lookoutJSON = function (url) { return fetch(url).then(function (r) { return r.json(); }); };
+
   // Search: header field queries <project>/search-index.json, grouped by kind. Without JS the
   // form submits to search.html. Cmd/Ctrl+K or "/" focuses the field on every page.
   (function () {
@@ -247,7 +250,7 @@
       if (data) return cb();
       if (loading || !url) return;
       loading = true;
-      fetch(url).then(function (r) { return r.json(); })
+      window.lookoutJSON(url)
         .then(function (d) { data = d; cb(); }).catch(function () { loading = false; });
     }
     function setActive(i) {
@@ -1111,7 +1114,7 @@ document.querySelectorAll("button[data-draft-action]").forEach(function (b) {
   var form = document.querySelector("form.shell-search[data-glossary]");
   var root = document.querySelector("main.content .inner");
   if (!form || !root || document.querySelector(".gl-list")) return;
-  fetch(form.getAttribute("data-glossary")).then(function (r) { return r.json(); }).then(function (terms) {
+  window.lookoutJSON(form.getAttribute("data-glossary")).then(function (terms) {
     var prefix = form.getAttribute("data-prefix") || "";
     var SKIP = /^(A|CODE|PRE|H1|H2|H3|H4|H5|H6|FORM|BUTTON|INPUT|TEXTAREA|SCRIPT|STYLE|SVG|SELECT|ABBR)$/;
     var tip = document.createElement("div");

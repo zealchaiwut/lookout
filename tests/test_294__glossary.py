@@ -87,7 +87,7 @@ def test_294__search_and_mcp_return_terms(tmp_path):
     import os
     os.environ["LOOKOUT_VAULT"] = str(v)
     try:
-        assert "glossary" in lookout_mcp.TOOLS
+        assert "TSS" in lookout_mcp.find_feature("vr", "stress score")
     finally:
         os.environ.pop("LOOKOUT_VAULT")
 

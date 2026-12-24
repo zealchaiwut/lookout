@@ -11,6 +11,7 @@ Pure and offline: reads vault files only. No model, GitHub or HTTP call.
 from __future__ import annotations
 
 import json
+import posixpath
 import re
 from pathlib import Path
 
@@ -246,8 +247,8 @@ def render_page(vault: Path, project: str, repo_url: str = "") -> str:
     rows = []
     for t in build(vault, project, repo_url):
         src = esc(t["source"])
-        if t["href"] and t["source"]:
-            src = f'<a href="{esc(t["href"])}">{src}</a>'
+        if t["href"] and t["source"]:  # the page sits in <project>/, so link relative to that folder
+            src = f'<a href="{esc(posixpath.relpath(t["href"], project))}">{src}</a>'
         flag = "" if t["status"] != "suggested" else ' <span class="muted gl-flag">not confirmed</span>'
         forms = "".join(
             f'<form method="post" action="/glossary/{esc(project)}/{a}" class="gl-form">'

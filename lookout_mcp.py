@@ -34,7 +34,11 @@ def list_projects() -> str:
 
 
 def find_feature(project: str, text: str, limit: int = 5) -> str:
-    return _safe(q.find_feature, project, text, limit)
+    out = _safe(q.find_feature, project, text, limit)
+    terms = _safe(q.glossary_terms, project, text, 3)  # project words the question uses (#294)
+    if terms.startswith("Error") or terms == "no glossary terms":
+        return out
+    return f"{out}\n\nGlossary:\n{terms}"
 
 
 def feature_context(project: str, feature: str, budget: int = 3000) -> str:
@@ -53,10 +57,6 @@ def decisions(project: str, topic: str, limit: int = 5, budget: int = 2000) -> s
     return _safe(q.decisions, project, topic, limit, budget)
 
 
-def glossary(project: str, text: str = "", limit: int = 10) -> str:
-    return _safe(q.glossary_terms, project, text, limit)
-
-
 def refresh(project: str) -> str:
     return _safe(q.refresh, project)
 
@@ -73,7 +73,6 @@ TOOLS = {
     "impact": (impact, "What features a file, symbol, route or table touches. Call before changing it."),
     "trace": (trace, "Trace a bug symptom to the likely files and features. Use when debugging."),
     "decisions": (decisions, "Past decisions on a topic and why. Check before changing a design."),
-    "glossary": (glossary, "What a project's own words mean (TSS, gold, BA...). Definitions link to docs; 'not confirmed' marks suggestions."),
     "refresh": (refresh, "Re-index one project (resync --fast) when answers say stale. Slow; the only tool that writes."),
 }
 
