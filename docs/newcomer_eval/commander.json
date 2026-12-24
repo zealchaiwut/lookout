@@ -1,0 +1,169 @@
+{
+ "project": "commander",
+ "checked": "2026-12-24",
+ "checked_against": "commander develop 4c74a759",
+ "questions": [
+  {
+   "id": 1,
+   "question": "What is commander for, and what does it use as its sprint board?",
+   "expect": [
+    [
+     "agent"
+    ],
+    [
+     "github issue"
+    ]
+   ],
+   "match": "all",
+   "source": "README.md"
+  },
+  {
+   "id": 2,
+   "question": "Which steps does a ticket go through, from writing it to approval?",
+   "expect": [
+    [
+     "coder"
+    ],
+    [
+     "tester"
+    ],
+    [
+     "uat",
+     "sign-off",
+     "sign off"
+    ]
+   ],
+   "match": "all",
+   "source": "README.md"
+  },
+  {
+   "id": 3,
+   "question": "What are the main pages of commander's own dashboard?",
+   "expect": [
+    [
+     "overview"
+    ],
+    [
+     "plan",
+     "board"
+    ],
+    [
+     "run"
+    ],
+    [
+     "history"
+    ]
+   ],
+   "match": "all",
+   "source": "README.md, Sprint Workspace; apps/dashboard/static"
+  },
+  {
+   "id": 4,
+   "question": "Which file starts the agents of a sprint?",
+   "expect": [
+    [
+     "dispatch_runner"
+    ]
+   ],
+   "match": "all",
+   "source": "services/sprint_manager/dispatch_runner.py"
+  },
+  {
+   "id": 5,
+   "question": "Which port and which branch do PRD and UAT use?",
+   "expect": [
+    [
+     "8000"
+    ],
+    [
+     "8001"
+    ],
+    [
+     "master"
+    ],
+    [
+     "develop"
+    ]
+   ],
+   "match": "all",
+   "source": "README.md, PRD / UAT Environments"
+  },
+  {
+   "id": 6,
+   "question": "Where is live data stored, and what is Neon used for?",
+   "expect": [
+    [
+     "sqlite"
+    ],
+    [
+     "export",
+     "optional"
+    ]
+   ],
+   "match": "all",
+   "source": "CLAUDE.md, Neon/Postgres (export-only)"
+  },
+  {
+   "id": 7,
+   "question": "What is known to go wrong with stored sprint state, and how is it corrected?",
+   "expect": [
+    [
+     "github"
+    ],
+    [
+     "drift",
+     "differ",
+     "out of sync",
+     "stale"
+    ],
+    [
+     "reconcil"
+    ]
+   ],
+   "match": "all",
+   "source": "CLAUDE.md, Sprint reconcile"
+  },
+  {
+   "id": 8,
+   "question": "Which setting is needed for phone notifications, and which service sends them?",
+   "expect": [
+    [
+     "ntfy_topic_url"
+    ],
+    [
+     "ntfy"
+    ]
+   ],
+   "match": "all",
+   "source": "README.md, ntfy push notifications"
+  },
+  {
+   "id": 9,
+   "question": "After a code change, what needs a server restart and what only needs a page refresh?",
+   "expect": [
+    [
+     "python",
+     "backend",
+     "server.py"
+    ],
+    [
+     "html",
+     "markup"
+    ]
+   ],
+   "match": "all",
+   "source": "CLAUDE.md, Dashboard deploy model"
+  },
+  {
+   "id": 10,
+   "question": "How do you reach the dashboard from a phone?",
+   "expect": [
+    [
+     "tailscale"
+    ]
+   ],
+   "match": "all",
+   "source": "CLAUDE.md, Project Overview"
+  }
+ ]
+}

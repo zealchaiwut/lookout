@@ -123,10 +123,16 @@ from writing to a target project, GitHub, Notion, or the journal repo. Lookout
 commits only to its own repository. `_collect_endpoints` parses documentation
 tables rather than calling a target's API for exactly this reason.
 
-**Snapshots are committed.** `.gitignore` lists `vault/projects/*/raw/`, but both
-runners force-add it (`git add -f`). This is intentional — the README calls it a
-deterministic audit trail — but it means the repository grows with every run of
-every target. There is no retention policy yet.
+**Snapshots stay on disk, not in git.** `.gitignore` lists `vault/projects/*/raw/`
+and nothing force-adds it. A refresh commits only the paths its own target wrote
+under `vault/projects/<target>/` plus the shared `vault/map.md`, index files and
+`vault/ideas/index.md` it regenerated (`commit_scope.py`); unrelated files under
+`vault/` are never swept in. `situation.md` frontmatter records `snapshot` (the
+snapshot time) and `source_commit` so notes point at the data they came from.
+Existing history is not rewritten. The newest 5 snapshots per project are kept;
+`bin/lookout prune [target] [--keep N]` lists older ones and only
+`bin/lookout prune --apply` deletes them. Notes are written atomically
+(temp file + rename), so a killed run never leaves a half-written note.
 
 **Machine vs human ownership** is defined in `vault/agents.md` and enforced by
 `lint.py`. Machine-owned: situation, capability body, drift, todo-view, flow,
@@ -154,7 +160,7 @@ than collapsing to `lint failed (exit 1)`.
 
 ```bash
 # 1. register it
-$EDITOR targets.yaml            # commander_slug, github, local
+$EDITOR targets.yaml            # commander_slug, github (local is optional)
 
 # 2. create the vault directory
 mkdir -p vault/projects/<target>
@@ -191,10 +197,15 @@ correct, not a failure. Add them by hand in the human section of
 `vault/projects/<target>/atlas/index.md` and re-run; `atlas_seed` picks up human
 additions and writes a stub for each. `crux` and `viral-radar` are in this state.
 
-`local:` must point at the actual working clone. Nested-layout projects use
-`~/dev/<name>/uat`; flat-layout projects (viral-radar) use `~/dev/<name>`. A
-wrong path is not fatal — git, docs, and endpoints all record `absent` — so it
-fails quietly. Check the gather summary on a first run.
+`local:` is optional. Lookout keeps its own read-only clone of each target's
+`develop` branch under `~/.cache/lookout/repos/<target>` (override with
+`LOOKOUT_REPO_CACHE`), fetches it before each run, and every stage reads that
+copy. The commit read is stored in the snapshot manifest (`read_commit`) and
+printed by gather. Nothing is written to a project's own clones, so the
+nested (`uat/`) vs flat layout no longer matters. `local:` is only a fallback
+when no cache exists (e.g. `LOOKOUT_NO_FETCH=1`). Run `bin/lookout doctor` to
+check every target: repo reachable, branch exists, spec files found, UAT URL
+answers — each problem prints one fix.
 
 Step 6 is worth doing once per target. The description is preserved across later
 deterministic runs, so you pay for it once.
@@ -208,7 +219,7 @@ deterministic runs, so you pay for it once.
 | `Read surfaces: _No read surfaces discovered_` | The target's README has no method/path table. `endpoints.json` will have `get_endpoints: []`. |
 | `vault/map.md` Edges section empty | No capability card lists a GET path, or no card references another project's path. Edges need both a producer and a consumer. |
 | Atlas seeded 0 features | The README has no `## Features` section, or uses a fourth format. Add features by hand to the atlas index human section. |
-| Gather summary shows every local source `absent` | `local:` in `targets.yaml` points at a path that does not exist. Check nested (`~/dev/<t>/uat`) vs flat (`~/dev/<t>`) layout. |
+| Gather summary shows every local source `absent` | The clone could not be fetched (see the gather warning) or an explicit `local:` points at a missing path. Run `bin/lookout doctor`. |
 | `situation.md` "What to do next" contains `{'text': …}` | A brief item shape with no recognised label key. Add it to `synthesize._ITEM_TITLE_KEYS`. |
 | `Another run is in progress (lock: /tmp/lookout-all.lock)` | A previous `--all` died holding the lock. `rmdir /tmp/lookout-all.lock`. |
 | Lint fails on an unresolved wikilink | A machine stage emitted `[[X]]` where `X` has no file under `vault/`. Machine notes must only link to real vault pages. |

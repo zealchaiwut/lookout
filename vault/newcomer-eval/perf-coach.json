@@ -1,0 +1,15 @@
+[
+ {
+  "date": "2026-12-24",
+  "score": 4,
+  "out_of": 10,
+  "pages_opened": [
+   "index.html",
+   "wiki/plan-matching.html"
+  ],
+  "unanswered": [
+   5,
+   9
+  ]
+ }
+]

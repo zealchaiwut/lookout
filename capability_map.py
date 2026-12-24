@@ -19,6 +19,8 @@ Exit codes:
 """
 import argparse
 import re
+
+import stage_progress
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).parent
@@ -162,7 +164,7 @@ def generate_map(vault_dir: Path | None = None) -> Path:
     pipelines_block = _extract_pipelines_block(existing)
 
     content = _build_map_content(edge_lines, pipelines_block)
-    map_path.write_text(content)
+    stage_progress.atomic_write_text(map_path, content)
     return map_path
 
 

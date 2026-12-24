@@ -1,0 +1,102 @@
+{
+ "project": "viral-radar",
+ "questions": [
+  {
+   "id": 1,
+   "question": "What is viral-radar for?",
+   "expect": [
+    "viral",
+    "radar"
+   ],
+   "match": "any"
+  },
+  {
+   "id": 2,
+   "question": "What are the main pages Lookout shows for viral-radar?",
+   "expect": [
+    "features",
+    "screens",
+    "wiki",
+    "findings"
+   ],
+   "match": "all"
+  },
+  {
+   "id": 3,
+   "question": "Name three components in viral-radar's atlas.",
+   "expect": [
+    "apify",
+    "watchlist",
+    "niche recipe",
+    "candidate",
+    "engine"
+   ],
+   "match": "any"
+  },
+  {
+   "id": 4,
+   "question": "Where does a run get matched to a plan (or say Lookout does not say)?",
+   "expect": [
+    "plan"
+   ],
+   "match": "any"
+  },
+  {
+   "id": 5,
+   "question": "Which decisions are recorded, and when?",
+   "expect": [
+    "beta opt in",
+    "fb public groups"
+   ],
+   "match": "any"
+  },
+  {
+   "id": 6,
+   "question": "What was deferred?",
+   "expect": [
+    "fb public groups",
+    "facebook"
+   ],
+   "match": "any"
+  },
+  {
+   "id": 7,
+   "question": "Are there confirmed features?",
+   "expect": [
+    "no confirmed",
+    "not yet",
+    "none"
+   ],
+   "match": "any"
+  },
+  {
+   "id": 8,
+   "question": "What is broken now: list open findings, or say there are none recorded.",
+   "expect": [
+    "no findings",
+    "none",
+    "0"
+   ],
+   "match": "any"
+  },
+  {
+   "id": 9,
+   "question": "Which settings are missing (screens, wiki, features)?",
+   "expect": [
+    "no screens",
+    "no confirmed",
+    "nothing to document"
+   ],
+   "match": "any"
+  },
+  {
+   "id": 10,
+   "question": "Which AI-related component exists?",
+   "expect": [
+    "ai why layer",
+    "why layer"
+   ],
+   "match": "any"
+  }
+ ]
+}

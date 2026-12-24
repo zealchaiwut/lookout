@@ -11,6 +11,7 @@ linked when it has content; otherwise the note says so.
 Usage:
     python project_changelog.py <target> [--vault <dir>]
 """
+import stage_progress
 import argparse
 import json
 import re
@@ -225,7 +226,7 @@ def generate_changelog(target: str, vault_dir: Path | None = None) -> Path:
         )
 
     out = project_dir / "changelog.md"
-    out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    stage_progress.atomic_write_text(out, "\n".join(lines) + "\n")
     return out
 
 

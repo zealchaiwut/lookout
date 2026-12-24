@@ -11,3 +11,4 @@ codedb.snapshot
 logs/
 site/
 vault/.auth/
+vault/.refresh-state.json

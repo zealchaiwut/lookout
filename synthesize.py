@@ -26,6 +26,7 @@ Exit codes
 0 — success
 1 — configuration or usage error
 """
+import stage_progress
 import json
 import re
 import sys
@@ -80,6 +81,10 @@ def _load_json(path: Path, default=None):
 # ---------------------------------------------------------------------------
 # sources_ok logic
 # ---------------------------------------------------------------------------
+
+# Filled per run by synthesize(): source name -> "reason (last good data: date)".
+_SOURCE_NOTES: dict = {}
+
 
 def _compute_sources_ok(manifest: dict, extra_missing: list) -> bool:
     """True only when all manifest sources resolved and no extra files missing."""
@@ -519,11 +524,14 @@ def _render_situation(
     registry_open: list | None = None,
     registry_resolved: list | None = None,
     spec_badge: str = "",
+    source_commit: str = "",
 ) -> str:
     lines = [
         "---",
         f"target: {target}",
         f'run: "{run}"',
+        f'snapshot: "{snapshot_name}"',
+        f'source_commit: "{source_commit}"',
         f"sources_ok: {'true' if sources_ok else 'false'}",
         "---",
         "",
@@ -617,7 +625,8 @@ def _render_situation(
         lines.append("**Note:** The following expected sources were absent during this run:")
         lines.append("")
         for src in missing_sources:
-            lines.append(f"- `{src}`")
+            note = (_SOURCE_NOTES.get(src) or "")
+            lines.append(f"- `{src}`" + (f" — {note}" if note else ""))
         lines.append("")
 
     return "\n".join(lines)
@@ -693,6 +702,14 @@ def synthesize(target_name: str, vault_dir: Path | None = None) -> Path:
 
     sources_ok = _compute_sources_ok(manifest, missing_sources)
 
+    import source_status
+    _SOURCE_NOTES.clear()
+    for src_name, src_entry in manifest.get("sources", {}).items():
+        if src_entry.get("status") != "ok":
+            reason, _step = source_status.reason_and_next(src_name, src_entry)
+            _SOURCE_NOTES[src_name] = (
+                f"{reason} {source_status.last_good_text(project_dir, src_name)}")
+
     # Previous snapshot for diff
     prev_manifest: dict | None = None
     if snapshot_dir:
@@ -701,7 +718,7 @@ def synthesize(target_name: str, vault_dir: Path | None = None) -> Path:
             prev_manifest = _load_json(prev_snap / "manifest.json")
 
     # Build content
-    brief_data = brief_json.get("brief", {})
+    brief_data = brief_json.get("brief") or {}
 
     one_liner = _build_one_liner(target_name, manifest, brief_data, project_dir)
     capacity = _capacity_verdict(manifest, brief_json, issues_data)
@@ -756,10 +773,11 @@ def synthesize(target_name: str, vault_dir: Path | None = None) -> Path:
         registry_open=registry_open,
         registry_resolved=registry_resolved,
         spec_badge=spec_badge,
+        source_commit=str((manifest or {}).get("read_commit") or (manifest or {}).get("sha") or ""),
     )
 
     project_dir.mkdir(parents=True, exist_ok=True)
-    situation_path.write_text(content)
+    stage_progress.atomic_write_text(situation_path, content)
 
     # Verify notes.md was never touched
     if notes_bytes_before is not None:

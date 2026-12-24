@@ -60,20 +60,14 @@ def commit_run(target, timestamp, snapshot_branch=None):
         all_runner_module._update_manifest_committed(target, REPO_ROOT, committed=False)
         return 0
 
-    # vault/projects/*/raw/ is in .gitignore; -f force-adds snapshot files
-    vault_path = f"vault/projects/{target}/raw"
-    subprocess.run(["git", "add", "-f", vault_path], cwd=REPO_ROOT, check=True)
-    # Derived notes (situation/capability/drift/todo-view, map.md, ideas index)
-    # are not ignored, but they still have to be staged to land in the commit.
-    subprocess.run(["git", "add", "vault"], cwd=REPO_ROOT, check=False)
-    result = subprocess.run(
-        ["git", "commit", "-m", f"lookout({target}): snapshot {timestamp}"],
-        cwd=REPO_ROOT,
-    )
+    # Raw snapshots are gitignored and stay on disk (#284); commit only this
+    # target's notes plus the shared map/index files it regenerated.
+    import commit_scope
+    rc = commit_scope.commit_scoped(REPO_ROOT, target, f"lookout({target}): snapshot {timestamp}")
     all_runner_module._update_manifest_committed(
-        target, REPO_ROOT, committed=(result.returncode == 0)
+        target, REPO_ROOT, committed=(rc == 0)
     )
-    return result.returncode
+    return rc
 
 
 def _extract_llm_backend(argv):
@@ -93,6 +87,11 @@ def _extract_llm_backend(argv):
 
 
 def main():
+    for _s in (sys.stdout, sys.stderr):  # #283: stage progress must never sit in a buffer
+        try:
+            _s.reconfigure(line_buffering=True)
+        except Exception:
+            pass
     backend = _extract_llm_backend(sys.argv)
     if backend:
         import llm as llm_module
@@ -131,6 +130,23 @@ def main():
             repo_root=REPO_ROOT,
         )
         sys.exit(1 if any_failed else 0)
+
+    if len(sys.argv) >= 2 and sys.argv[1] == "prune":
+        import commit_scope
+        rest = sys.argv[2:]
+        keep = commit_scope.KEEP_SNAPSHOTS
+        if "--keep" in rest:
+            i = rest.index("--keep")
+            keep = int(rest[i + 1])
+            del rest[i:i + 2]
+        apply = "--apply" in rest
+        rest = [a for a in rest if a != "--apply"]
+        commit_scope.prune(REPO_ROOT / "vault", rest[0] if rest else None, keep, apply)
+        sys.exit(0)
+
+    if len(sys.argv) >= 2 and sys.argv[1] == "doctor":
+        import doctor as doctor_module
+        sys.exit(doctor_module.run(TARGETS_YAML))
 
     # Dispatch login subcommand: lookout login <project>
     if len(sys.argv) >= 2 and sys.argv[1] == "login":
@@ -265,6 +281,16 @@ def main():
         print(f"lookout: lint failed (exit {lint_exit})", file=sys.stderr)
 
     commit_run(target, timestamp)
+
+    # A stage error means the notes are partial: say so and exit non-zero.
+    if derive_module.any_error(derive_results) or derive_module.any_error(vault_results):
+        failed = [r["stage"] for r in derive_results + vault_results
+                  if r["status"] == derive_module.ERROR]
+        print(f"lookout: PARTIAL run — stage error: {', '.join(failed)}", file=sys.stderr)
+        sys.exit(1)
+    unread = derive_module.snapshot_partial(target, vault_dir)
+    if unread:
+        print(f"lookout: partial data — sources not read: {', '.join(unread)}")
 
     sys.exit(0)
 

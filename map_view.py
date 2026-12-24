@@ -16,6 +16,7 @@ import sys
 from html import escape
 from pathlib import Path
 from project_urls import project_url
+import stage_progress
 
 TAGS = {"ui": "FEATURE", "job": "FEATURE", "api": "API", "python": "PY",
         "llm": "EXT", "external": "EXT", "db": "DB"}
@@ -269,7 +270,7 @@ def generate(vault, project, out) -> Path | None:
         return None
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(render_map_page(project, graphs, vault))
+    stage_progress.atomic_write_text(out, render_map_page(project, graphs, vault))
     return out
 
 

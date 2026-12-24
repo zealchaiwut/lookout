@@ -1,0 +1,197 @@
+{
+ "project": "perf-coach",
+ "checked": "2026-12-24",
+ "checked_against": "perf-coach develop d2f0c8f7",
+ "questions": [
+  {
+   "id": 1,
+   "question": "What does perf-coach track, and for what purpose?",
+   "expect": [
+    [
+     "weight"
+    ],
+    [
+     "training"
+    ],
+    [
+     "readiness",
+     "habit"
+    ]
+   ],
+   "match": "all",
+   "source": "README.md"
+  },
+  {
+   "id": 2,
+   "question": "What are the main pages of the perf-coach app itself?",
+   "expect": [
+    [
+     "home"
+    ],
+    [
+     "training"
+    ],
+    [
+     "habits"
+    ],
+    [
+     "weight"
+    ]
+   ],
+   "match": "all",
+   "source": "frontend/js/nav.js"
+  },
+  {
+   "id": 3,
+   "question": "Which file matches a finished run to a planned session?",
+   "expect": [
+    [
+     "plan_matching.py",
+     "services/plan_matching",
+     "services.plan_matching"
+    ]
+   ],
+   "match": "all",
+   "source": "backend/services/plan_matching.py"
+  },
+  {
+   "id": 4,
+   "question": "How close in date and in duration must a run be to match a planned session automatically?",
+   "expect": [
+    [
+     "1 day",
+     "one day",
+     "±1",
+     "+/-1",
+     "+/- 1"
+    ],
+    [
+     "20%",
+     "20 %",
+     "0.20",
+     "20 percent"
+    ]
+   ],
+   "match": "all",
+   "source": "backend/services/plan_matching.py, DAY_WINDOW and DURATION_AUTO"
+  },
+  {
+   "id": 5,
+   "question": "When a workout is matched to the plan, what may be filled in from the plan, and what is never overwritten?",
+   "expect": [
+    [
+     "tss"
+    ],
+    [
+     "exercise"
+    ],
+    [
+     "existing",
+     "already",
+     "never overwrit",
+     "not overwrit"
+    ]
+   ],
+   "match": "all",
+   "source": "backend/services/plan_match_apply.py"
+  },
+  {
+   "id": 6,
+   "question": "Where does the race finish estimate come from first, and what is the fallback?",
+   "expect": [
+    [
+     "raceprediction",
+     "race prediction",
+     "latest prediction",
+     "stored prediction",
+     "saved prediction"
+    ],
+    [
+     "recomput",
+     "recalculat",
+     "live comput",
+     "live calculat"
+    ]
+   ],
+   "match": "all",
+   "source": "backend/services/race_finish_estimate.py"
+  },
+  {
+   "id": 7,
+   "question": "How is the acute to chronic workload ratio calculated?",
+   "expect": [
+    [
+     "7 day",
+     "7-day",
+     "seven"
+    ],
+    [
+     "28",
+     "four week",
+     "four-week",
+     "4 week",
+     "4-week",
+     "four consecutive"
+    ]
+   ],
+   "match": "all",
+   "source": "backend/services/acwr.py"
+  },
+  {
+   "id": 8,
+   "question": "Which services do activities come from, and which one is a known weak spot because it has no official API?",
+   "expect": [
+    [
+     "strava"
+    ],
+    [
+     "stryd"
+    ],
+    [
+     "no official",
+     "unofficial",
+     "no public",
+     "not official",
+     "community-known",
+     "undocumented"
+    ]
+   ],
+   "match": "all",
+   "source": "backend/services/stryd_sync.py"
+  },
+  {
+   "id": 9,
+   "question": "Which settings must be present for the Strava connection to work?",
+   "expect": [
+    [
+     "strava_client_id"
+    ],
+    [
+     "strava_client_secret"
+    ]
+   ],
+   "match": "all",
+   "source": "backend/services/strava.py"
+  },
+  {
+   "id": 10,
+   "question": "Where do UAT and PRD run, which database do they use, and which branch does each follow?",
+   "expect": [
+    [
+     "render"
+    ],
+    [
+     "neon"
+    ],
+    [
+     "develop"
+    ],
+    [
+     "master"
+    ]
+   ],
+   "match": "all",
+   "source": "render.yaml"
+  }
+ ]
+}

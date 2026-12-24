@@ -24,6 +24,8 @@ Exit codes:
 """
 import argparse
 import re
+
+import stage_progress
 import sys
 from datetime import date
 from pathlib import Path
@@ -176,7 +178,7 @@ def regenerate_ledger(ideas_dir: Path, today: date | None = None) -> Path:
         )
 
     index_path = ideas_dir / "index.md"
-    index_path.write_text("".join(lines), encoding="utf-8")
+    stage_progress.atomic_write_text(index_path, "".join(lines))
     return index_path
 
 

@@ -1,0 +1,169 @@
+{
+ "project": "viral-radar",
+ "checked": "2026-12-24",
+ "checked_against": "viral-radar develop e3364846",
+ "questions": [
+  {
+   "id": 1,
+   "question": "What is viral-radar for, and which page is it built for?",
+   "expect": [
+    [
+     "facebook"
+    ],
+    [
+     "nerdysteps"
+    ]
+   ],
+   "match": "all",
+   "source": "README.md"
+  },
+  {
+   "id": 2,
+   "question": "What are the main screens of the viral-radar app itself?",
+   "expect": [
+    [
+     "home"
+    ],
+    [
+     "now"
+    ],
+    [
+     "drafts"
+    ],
+    [
+     "sources"
+    ],
+    [
+     "analysis"
+    ]
+   ],
+   "match": "all",
+   "source": "README.md, Screens"
+  },
+  {
+   "id": 3,
+   "question": "How does it decide that a post did well?",
+   "expect": [
+    [
+     "median"
+    ],
+    [
+     "own account",
+     "account's own",
+     "its own",
+     "same account",
+     "per-account",
+     "per account",
+     "account median",
+     "account's median"
+    ]
+   ],
+   "match": "all",
+   "source": "README.md; services/candidate_miner.py"
+  },
+  {
+   "id": 4,
+   "question": "How do posts get into the system, and what is the fallback when the automatic way fails?",
+   "expect": [
+    [
+     "apify"
+    ],
+    [
+     "paste",
+     "pasting"
+    ]
+   ],
+   "match": "all",
+   "source": "README.md"
+  },
+  {
+   "id": 5,
+   "question": "Which file collects the Facebook posts?",
+   "expect": [
+    [
+     "apify_facebook"
+    ]
+   ],
+   "match": "all",
+   "source": "services/apify_facebook.py"
+  },
+  {
+   "id": 6,
+   "question": "What must you never do on the running production checkout, and why?",
+   "expect": [
+    [
+     "branch"
+    ],
+    [
+     "database",
+     "viral-radar.db"
+    ]
+   ],
+   "match": "all",
+   "source": "README.md, Environment variables"
+  },
+  {
+   "id": 7,
+   "question": "How many results are needed before calibration shows a percentage?",
+   "expect": [
+    [
+     "n >= 5",
+     "n>=5",
+     "n ≥ 5",
+     "n≥5",
+     "at least 5",
+     "at least five",
+     "5 or more",
+     "five or more",
+     "minimum of 5",
+     "minimum of five",
+     "5+"
+    ]
+   ],
+   "match": "all",
+   "source": "services/calibration_v2.py"
+  },
+  {
+   "id": 8,
+   "question": "Which database does it use, and which setting changes where the file is?",
+   "expect": [
+    [
+     "sqlite"
+    ],
+    [
+     "vr_sqlite_path"
+    ]
+   ],
+   "match": "all",
+   "source": "README.md, Environment variables"
+  },
+  {
+   "id": 9,
+   "question": "Which setting chooses the AI model provider, and what are the choices?",
+   "expect": [
+    [
+     "llm_provider"
+    ],
+    [
+     "claude"
+    ],
+    [
+     "openai"
+    ]
+   ],
+   "match": "all",
+   "source": "README.md, Prerequisites"
+  },
+  {
+   "id": 10,
+   "question": "What is a frozen feature, and how do you turn one back on?",
+   "expect": [
+    [
+     "vr_unfreeze"
+    ]
+   ],
+   "match": "all",
+   "source": "docs/FROZEN.md"
+  }
+ ]
+}

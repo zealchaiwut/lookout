@@ -130,6 +130,9 @@ def test_ac3_commit_is_attempted_on_expected_branch(tmp_path, monkeypatch):
     vault_raw = tmp_path / "vault" / "projects" / "testpkg" / "raw"
     vault_raw.mkdir(parents=True, exist_ok=True)
     (vault_raw / "2026-08-12T00:00:00Z" / "data.txt").write_text("snapshot")
+    # #284: raw snapshots are no longer committed; the commit carries this
+    # target's derived notes instead.
+    (tmp_path / "vault" / "projects" / "testpkg" / "situation.md").write_text("note")
 
     result = subprocess.run(["git", "add", "-A"], cwd=tmp_path, capture_output=True)
     # Let _commit_target do its own git operations; verify commit appears in log
@@ -141,6 +144,8 @@ def test_ac3_commit_is_attempted_on_expected_branch(tmp_path, monkeypatch):
     assert "lookout(testpkg)" in log.stdout, (
         "Expected a lookout snapshot commit in git log when on expected branch"
     )
+    tracked = subprocess.run(["git", "ls-tree", "-r", "--name-only", "HEAD"], cwd=tmp_path, capture_output=True, text=True).stdout
+    assert "data.txt" not in tracked, "raw snapshot files must not be committed (#284)"
 
 
 # ---------------------------------------------------------------------------
