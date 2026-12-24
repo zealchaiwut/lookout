@@ -520,11 +520,14 @@ def _render_situation(
     registry_open: list | None = None,
     registry_resolved: list | None = None,
     spec_badge: str = "",
+    source_commit: str = "",
 ) -> str:
     lines = [
         "---",
         f"target: {target}",
         f'run: "{run}"',
+        f'snapshot: "{snapshot_name}"',
+        f'source_commit: "{source_commit}"',
         f"sources_ok: {'true' if sources_ok else 'false'}",
         "---",
         "",
@@ -757,6 +760,7 @@ def synthesize(target_name: str, vault_dir: Path | None = None) -> Path:
         registry_open=registry_open,
         registry_resolved=registry_resolved,
         spec_badge=spec_badge,
+        source_commit=str((manifest or {}).get("read_commit") or (manifest or {}).get("sha") or ""),
     )
 
     project_dir.mkdir(parents=True, exist_ok=True)
