@@ -79,21 +79,27 @@ STAGE_NOTES = {
 }
 
 
-def _run_stage(name: str, fn, note_path: Path | None = None) -> dict:
+def _run_stage(name: str, fn) -> dict:
     """Run one derive stage with start/end/seconds logging and a time limit (#283).
-    Any failure or timeout becomes a result record; the rest still run. On
-    failure the stage's previous note is marked stale with its date (#280)."""
+    Any failure or timeout becomes a result record; the rest still run."""
     import stage_progress
-    import source_status
     status, val, secs = stage_progress.run_stage(name, fn, targets_yaml=TARGETS_YAML)
     if status == "ok":
-        if note_path is not None:
-            source_status.clear_stale(note_path)
         return {"stage": name, "status": OK, "detail": val or "", "seconds": round(secs, 1)}
-    if note_path is not None:
-        source_status.mark_stale(note_path, f"{name} {status} ({val}).")
     return {"stage": name, "status": TIMEOUT if status == "timeout" else ERROR,
             "detail": val, "seconds": round(secs, 1)}
+
+
+def _run_stage_noted(name: str, fn, note_path: Path) -> dict:
+    """_run_stage, plus: a failed stage marks its old note stale with its date,
+    a good run clears the mark (#280)."""
+    import source_status
+    res = _run_stage(name, fn)
+    if res["status"] == OK:
+        source_status.clear_stale(note_path)
+    else:
+        source_status.mark_stale(note_path, f"{name} {res['status']} ({res['detail']}).")
+    return res
 
 
 def derive_target(target: str, vault_dir: Path | None = None) -> list[dict]:
@@ -124,7 +130,7 @@ def derive_target(target: str, vault_dir: Path | None = None) -> list[dict]:
         note = STAGE_NOTES.get(name)
         if note is None:
             return _run_stage(name, fn)
-        return _run_stage(name, fn, project_dir / note)
+        return _run_stage_noted(name, fn, project_dir / note)
 
     results.append(stage(
         "capability_card",
