@@ -56,6 +56,7 @@ import yaml
 from dotenv import load_dotenv
 
 import repo_cache
+import stage_progress
 from collectors.notion import collect_notion_todos as _collect_notion_todos
 from collectors.spec import collect_spec as _collect_spec
 from collectors.api import collect_endpoints as _collect_endpoints_impl
@@ -883,7 +884,7 @@ def _update_atlas_index_stale(atlas_dir: Path, stale_slugs: list) -> None:
             r"\1 true \2",
             index_text,
         )
-    index_path.write_text(index_text)
+    stage_progress.atomic_write_text(index_path, index_text)
 
 
 def mark_stale_atlas_notes(local_path: Path, atlas_dir: Path) -> list:
@@ -942,9 +943,9 @@ def _write_atlas_pending_queue(atlas_dir: Path, pending_slugs: list) -> None:
             index_text,
             flags=re.DOTALL,
         )
-        index_path.write_text(index_text.rstrip() + "\n" + pending_block)
+        stage_progress.atomic_write_text(index_path, index_text.rstrip() + "\n" + pending_block)
     else:
-        index_path.write_text("# Atlas Index\n" + pending_block)
+        stage_progress.atomic_write_text(index_path, "# Atlas Index\n" + pending_block)
 
 
 def select_trace_batch(atlas_dir: Path, max_batch: int = 3) -> list:

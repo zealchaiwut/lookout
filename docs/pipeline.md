@@ -123,10 +123,16 @@ from writing to a target project, GitHub, Notion, or the journal repo. Lookout
 commits only to its own repository. `_collect_endpoints` parses documentation
 tables rather than calling a target's API for exactly this reason.
 
-**Snapshots are committed.** `.gitignore` lists `vault/projects/*/raw/`, but both
-runners force-add it (`git add -f`). This is intentional — the README calls it a
-deterministic audit trail — but it means the repository grows with every run of
-every target. There is no retention policy yet.
+**Snapshots stay on disk, not in git.** `.gitignore` lists `vault/projects/*/raw/`
+and nothing force-adds it. A refresh commits only the paths its own target wrote
+under `vault/projects/<target>/` plus the shared `vault/map.md`, index files and
+`vault/ideas/index.md` it regenerated (`commit_scope.py`); unrelated files under
+`vault/` are never swept in. `situation.md` frontmatter records `snapshot` (the
+snapshot time) and `source_commit` so notes point at the data they came from.
+Existing history is not rewritten. The newest 5 snapshots per project are kept;
+`bin/lookout prune [target] [--keep N]` lists older ones and only
+`bin/lookout prune --apply` deletes them. Notes are written atomically
+(temp file + rename), so a killed run never leaves a half-written note.
 
 **Machine vs human ownership** is defined in `vault/agents.md` and enforced by
 `lint.py`. Machine-owned: situation, capability body, drift, todo-view, flow,

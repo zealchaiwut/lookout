@@ -81,7 +81,7 @@ def _update_manifest_committed(target, repo_root, committed):
 
 
 def _commit_target(target, timestamp, repo_root, snapshot_branch=None):
-    """Add vault snapshot files and commit. Separated for test patching.
+    """Commit only this target's notes + shared map/index files (#284). Separated for test patching.
 
     Skips the commit (with a printed message) when the working tree is not on
     the expected snapshot branch. The working tree is never switched — the run
@@ -98,15 +98,9 @@ def _commit_target(target, timestamp, repo_root, snapshot_branch=None):
         _update_manifest_committed(target, repo_root, committed=False)
         return
 
-    vault_path = f"vault/projects/{target}/raw"
-    subprocess.run(["git", "add", "-f", vault_path], cwd=repo_root, check=False)
-    # Derived notes are not ignored, but still need staging to be committed.
-    subprocess.run(["git", "add", "vault"], cwd=repo_root, check=False)
-    result = subprocess.run(
-        ["git", "commit", "-m", f"lookout({target}): snapshot {timestamp}"],
-        cwd=repo_root,
-    )
-    _update_manifest_committed(target, repo_root, committed=(result.returncode == 0))
+    import commit_scope
+    rc = commit_scope.commit_scoped(repo_root, target, f"lookout({target}): snapshot {timestamp}")
+    _update_manifest_committed(target, repo_root, committed=(rc == 0))
 
 
 def _load_sweep_status(vault_dir: Path) -> dict:
