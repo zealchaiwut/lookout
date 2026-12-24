@@ -54,6 +54,7 @@ import requests
 import yaml
 from dotenv import load_dotenv
 
+import repo_cache
 from collectors.notion import collect_notion_todos as _collect_notion_todos
 from collectors.spec import collect_spec as _collect_spec
 from collectors.api import collect_endpoints as _collect_endpoints_impl
@@ -919,9 +920,11 @@ def gather(target_name):
     slug = target.get("commander_slug", target_name)
     github_slug = target.get("github", "")
 
-    # Resolve local path and abort early if it doesn't exist
-    local_str = target.get("local", "")
-    local_path = Path(local_str).expanduser() if local_str else None
+    # Lookout's own read-only clone of the snapshot branch (#281); `local:` is optional.
+    cache = repo_cache.sync(target_name, target, data.get("snapshot_branch", "develop"))
+    if cache["status"] == "error":
+        print(f"warning: could not fetch {target_name}: {cache['error']}", file=sys.stderr)
+    local_path = repo_cache.read_path(target_name, target)
     if local_path is not None and not local_path.exists():
         print(
             f"Error: target local path does not exist: {local_path}\n"
@@ -1035,6 +1038,12 @@ def gather(target_name):
         sha = _git_short_sha(local_path)
         if sha:
             manifest["sha"] = sha
+        full = repo_cache.head_sha(local_path)
+        if full:
+            manifest["read_commit"] = full
+            manifest["read_branch"] = cache["branch"]
+            manifest["read_from"] = "cache" if local_path == repo_cache.cache_path(target_name) else "local"
+            print(f"gather: read {target_name} at {cache['branch']} {full[:12]}")
     with open(out_dir / "manifest.json", "w") as fh:
         json.dump(manifest, fh, indent=2)
 
