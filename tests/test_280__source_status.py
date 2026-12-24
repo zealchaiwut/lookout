@@ -126,14 +126,14 @@ def test_280__stage_failure_marks_note_stale_with_date(tmp_path):
 
     def boom():
         raise RuntimeError("kaboom")
-    r = derive._run_stage("drift", boom, note)
+    r = derive._run_stage_noted("drift", boom, note)
     assert r["status"] == derive.ERROR
     t = note.read_text()
     assert "Stale" in t and "kaboom" in t and "Last good data: 20" in t and "old" in t
     # a second failure does not stack banners; success clears it
-    derive._run_stage("drift", boom, note)
+    derive._run_stage_noted("drift", boom, note)
     assert note.read_text().count("Stale:") == 1
-    derive._run_stage("drift", lambda: "ok", note)
+    derive._run_stage_noted("drift", lambda: "ok", note)
     assert "Stale" not in note.read_text()
 
 
