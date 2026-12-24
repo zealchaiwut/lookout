@@ -1,6 +1,7 @@
 """Python adapter: static ``ast`` analysis only; target code is never imported."""
 import ast
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -67,6 +68,65 @@ def _literal(node):
         return None
 
 
+# A statement, not a sentence: each verb must be followed by the word that real SQL puts next.
+_SQL_START = re.compile(
+    r"^\s*\(?\s*(?:select\s+(?:distinct\s+)?(?:[\w.*\"`(]|\{\})[^;]*?\bfrom\s+[\w\"`\[{]"
+    r"|insert\s+(?:or\s+\w+\s+)?into\s+[\w\"`\[{]"
+    r"|update\s+[\w\"`\[{][^;]*?\bset\b"
+    r"|delete\s+from\s+[\w\"`\[{]"
+    r"|replace\s+into\s+[\w\"`\[{]"
+    r"|with\s+\w+(?:\s*\([^)]*\))?\s+as\s*\("
+    r"|merge\s+into\s+[\w\"`\[{])", re.I | re.S)
+_SQL_TABLE = re.compile(
+    r"(?<![\w.])(delete\s+from|insert\s+(?:or\s+\w+\s+)?into|replace\s+into|merge\s+into"
+    r"|(?<!for\s)update|from|join)\s+(\{\}|[\"`\[]?[A-Za-z_][\w.]*[\"`\]]?)", re.I)
+_SQL_NOT_TABLE = {"set", "select", "values", "where", "lateral", "only", "unnest", "generate_series",
+                  "json_each", "json_each_text", "jsonb_array_elements", "dual", "excluded",
+                  "the", "a", "an", "this", "that", "it", "each", "every", "any", "all", "your", "our"}
+_WRITE_VERBS = ("insert", "replace", "merge", "update", "delete")
+_ORM_WRITE_CALLS = {"add", "add_all", "merge", "insert", "update", "delete", "bulk_save_objects",
+                    "bulk_insert_mappings", "bulk_update_mappings"}
+_ORM_WRITE_CHAIN = {"delete", "update"}
+_ORM_READ_CALLS = {"query", "select", "get", "scalar", "scalars", "execute", "filter", "filter_by",
+                   "join", "outerjoin", "count", "first", "all"}
+
+
+def _sql_text(node):
+    """The text of a string constant or f-string; every `{...}` becomes `{}`."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.JoinedStr):
+        return "".join(v.value if isinstance(v, ast.Constant) and isinstance(v.value, str) else "{}"
+                       for v in node.values)
+    return None
+
+
+def sql_tables(text: str):
+    """[(table or None, access)] named in one SQL text; None = built at run time."""
+    if not _SQL_START.match(text):
+        return []
+    out = []
+    for m in _SQL_TABLE.finditer(text):
+        verb, name = m.group(1).lower(), m.group(2)
+        if name == "{}":
+            tbl = None
+        else:
+            tbl = name.strip("\"`[]").split(".")[-1]
+            if tbl.lower() in _SQL_NOT_TABLE:
+                continue
+        access = "write" if verb.split()[0] in _WRITE_VERBS else "read"
+        out.append((tbl, access))
+    return out
+
+
+def _sql_link(put, unsure, rel, fn, line, tbl, access):
+    if tbl is None:
+        unsure.append({"function": f"{rel}::{fn}", "file": rel, "line": line, "access": access,
+                       "reason": "table name is built at run time"})
+    else:
+        put(rel, fn, line, tbl, access, "sql")
+
+
 def _strings(node):
     for n in ast.walk(node):
         if isinstance(n, ast.Constant) and isinstance(n.value, str):
@@ -104,6 +164,7 @@ class PythonAdapter(Adapter):
             if parts:
                 modmap[".".join(parts)] = rel
         self._modmap = modmap
+        self._resolve_memo = {}
         self._defs = {rel: self._top_defs(t) for rel, t in trees.items()}
 
         modules, routes, models, consts, llm = {}, [], [], [], []
@@ -121,13 +182,97 @@ class PythonAdapter(Adapter):
                 if tgt != rel and not _is_test(rel):
                     fan.setdefault(sym, set()).add(rel)
         fan_in = {k: len(v) for k, v in sorted(fan.items())}
+        ref_fan = {}
+        for rel, info in modules.items():
+            for r in info.get("refs") or []:
+                tgt = r["resolved"].split("::")[0]
+                if tgt != rel and not _is_test(rel):
+                    ref_fan.setdefault(r["resolved"], set()).add(rel)
         for info in modules.values():
             for fn in info["functions"]:
-                fn["fan_in"] = fan_in.get(f'{info["path"]}::{fn["name"]}', 0)
+                ref = f'{info["path"]}::{fn["name"]}'
+                fn["fan_in"] = fan_in.get(ref, 0)
+                if ref in ref_fan:
+                    fn["ref_in"] = len(ref_fan[ref])
+        links, unsure = self._table_links(trees, models)
         return {"python": {
             "modules": modules, "routes": routes, "models": models,
             "constants": consts, "llm_call_sites": llm, "fan_in": fan_in,
+            "ref_fan_in": {k: len(v) for k, v in sorted(ref_fan.items())},
+            "table_links": links, "table_unsure": unsure,
         }}
+
+    @staticmethod
+    def _table_links(trees, models):
+        """Function -> table links from SQL strings and ORM models.
+
+        Every link has file and line and says read or write. A table name that
+        is built at run time is returned in `unsure` with the reason; it is
+        never guessed and never dropped.
+        """
+        by_class = {}
+        for m in models:
+            by_class.setdefault(m["class"], set()).add(m["table"])
+        links, unsure, seen = [], [], set()
+
+        def put(rel, fn, line, table, access, via):
+            key = (rel, fn, table, access, via)
+            if key in seen:
+                return
+            seen.add(key)
+            links.append({"function": f"{rel}::{fn}", "table": table, "access": access,
+                          "via": via, "file": rel, "line": line})
+
+        for rel, tree in trees.items():
+            sql_consts = {}
+            for n in tree.body:
+                if isinstance(n, ast.Assign) and len(n.targets) == 1 \
+                        and isinstance(n.targets[0], ast.Name):
+                    t = _sql_text(n.value)
+                    if t is not None and _SQL_START.match(t):
+                        sql_consts[n.targets[0].id] = t
+            for fnode in tree.body:
+                if not isinstance(fnode, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    continue
+                fn = fnode.name
+                first, writes, queried = {}, set(), set()
+                for n in ast.walk(fnode):  # one pass per function
+                    if isinstance(n, ast.Name):
+                        first.setdefault(n.id, n.lineno)
+                        if n.id in sql_consts:
+                            for tbl, access in sql_tables(sql_consts[n.id]):
+                                _sql_link(put, unsure, rel, fn, n.lineno, tbl, access)
+                    elif isinstance(n, (ast.Constant, ast.JoinedStr)):
+                        text = _sql_text(n)
+                        if text:
+                            for tbl, access in sql_tables(text):
+                                _sql_link(put, unsure, rel, fn, n.lineno, tbl, access)
+                    elif isinstance(n, ast.Call):
+                        tail = (_dotted(n.func) or "").split(".")[-1].lstrip("_")
+                        names = {x.id for a in n.args for x in ast.walk(a) if isinstance(x, ast.Name)}
+                        if tail in _ORM_WRITE_CALLS or tail.endswith("_insert"):
+                            writes |= names
+                        elif tail in _ORM_READ_CALLS:
+                            queried |= names
+                        if isinstance(n.func, ast.Attribute) and n.func.attr in _ORM_WRITE_CHAIN:
+                            writes |= {x.id for x in ast.walk(n.func.value) if isinstance(x, ast.Name)}
+                        if isinstance(n.func, ast.Name) and n.func.id in by_class:
+                            writes.add(n.func.id)  # Model(...) builds a row
+                    elif isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) \
+                            and n.attr not in ("__table__", "__tablename__"):
+                        queried.add(n.value.id)  # Model.column in a filter or select
+                for cls in sorted(set(first) & set(by_class)):
+                    tbls = sorted(by_class[cls])
+                    for acc in (("write",) if cls in writes else ()) + (("read",) if cls in queried else ()):
+                        if len(tbls) == 1:
+                            put(rel, fn, first[cls], tbls[0], acc, "orm")
+                        else:
+                            unsure.append({"function": f"{rel}::{fn}", "file": rel, "line": first[cls],
+                                           "access": acc,
+                                           "reason": f"model {cls} is defined for more than one table: "
+                                                     + ", ".join(tbls)})
+        links.sort(key=lambda l: (l["function"], l["table"], l["access"], l["line"]))
+        return links, unsure
 
     @staticmethod
     def _top_defs(tree):
@@ -136,7 +281,14 @@ class PythonAdapter(Adapter):
                                   ast.ClassDef))}
 
     def _resolve_module(self, name):
-        """Map an imported dotted name to an in-repo module path (suffix match)."""
+        """Map an imported dotted name to an in-repo module path (suffix match).
+        Memoised per extract() run: the module map does not change within it."""
+        memo = self._resolve_memo
+        if name not in memo:
+            memo[name] = self._resolve_module_uncached(name)
+        return memo[name]
+
+    def _resolve_module_uncached(self, name):
         if name in self._modmap:
             return self._modmap[name]
         best = None
@@ -202,6 +354,7 @@ class PythonAdapter(Adapter):
                             consts.append({"name": t.id, "value": v,
                                            "file": rel, "line": node.lineno})
 
+        refs = self._refs(tree, names, local_defs, rel)
         seen = set()
         for n in ast.walk(tree):
             if not isinstance(n, ast.Call):
@@ -230,9 +383,46 @@ class PythonAdapter(Adapter):
             if site:
                 llm.append(site)
         return {"module": {"path": rel, "functions": functions,
-                           "classes": classes, "calls": calls},
+                           "classes": classes, "calls": calls, "refs": refs},
                 "routes": routes, "models": models, "constants": consts,
                 "llm": llm}
+
+    def _refs(self, tree, names, local_defs, rel):
+        """Functions passed as a value (``_call(ib.list_items, ...)``): recorded as
+        references, apart from direct calls. Only a function defined in the
+        repo counts; a bare name that is rebound locally is skipped."""
+        called, decorators, calls = set(), set(), []
+        for n in ast.walk(tree):
+            if isinstance(n, ast.Call):
+                called.add(id(n.func))
+                calls.append(n)
+            elif isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                decorators.update(id(d) for d in n.decorator_list)
+        refs, seen = [], set()
+        for n in calls:
+            for a in list(n.args) + [k.value for k in n.keywords]:
+                if isinstance(a, ast.Starred):
+                    a = a.value
+                if id(a) in called or id(a) in decorators:
+                    continue
+                d = _dotted(a) if isinstance(a, (ast.Name, ast.Attribute)) else None
+                if not d:
+                    continue
+                head, _, rest = d.partition(".")
+                ent = names.get(head)
+                resolved = None
+                if ent and ent[0] == "sym" and not rest:
+                    resolved = f"{ent[1]}::{ent[2]}"
+                elif ent and ent[0] == "mod" and rest and "." not in rest \
+                        and rest in self._defs.get(ent[1], ()):
+                    resolved = f"{ent[1]}::{rest}"
+                elif not ent and not rest and head in local_defs:
+                    resolved = f"{rel}::{head}"
+                if resolved and (d, a.lineno) not in seen:
+                    seen.add((d, a.lineno))
+                    refs.append({"name": d, "line": a.lineno, "resolved": resolved,
+                                 "kind": "reference"})
+        return refs
 
     @staticmethod
     def _routes(rel, fn):
