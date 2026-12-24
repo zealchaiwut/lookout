@@ -1,99 +1,169 @@
 {
  "project": "commander",
+ "checked": "2026-12-24",
+ "checked_against": "commander develop 4c74a759",
  "questions": [
   {
    "id": 1,
-   "question": "What is commander for?",
+   "question": "What is commander for, and what does it use as its sprint board?",
    "expect": [
-    "ticket",
-    "sprint",
-    "agent"
+    [
+     "agent"
+    ],
+    [
+     "github issue"
+    ]
    ],
-   "match": "any"
+   "match": "all",
+   "source": "README.md"
   },
   {
    "id": 2,
-   "question": "What are the main pages Lookout shows for commander?",
+   "question": "Which steps does a ticket go through, from writing it to approval?",
    "expect": [
-    "features",
-    "screens",
-    "wiki",
-    "findings"
+    [
+     "coder"
+    ],
+    [
+     "tester"
+    ],
+    [
+     "uat",
+     "sign-off",
+     "sign off"
+    ]
    ],
-   "match": "all"
+   "match": "all",
+   "source": "README.md"
   },
   {
    "id": 3,
-   "question": "Name three features or capabilities of commander.",
+   "question": "What are the main pages of commander's own dashboard?",
    "expect": [
-    "dispatch",
-    "cost",
-    "dashboard",
-    "daily brief",
-    "logs"
+    [
+     "overview"
+    ],
+    [
+     "plan",
+     "board"
+    ],
+    [
+     "run"
+    ],
+    [
+     "history"
+    ]
    ],
-   "match": "any"
+   "match": "all",
+   "source": "README.md, Sprint Workspace; apps/dashboard/static"
   },
   {
    "id": 4,
-   "question": "Where does a run get matched to a plan in commander?",
+   "question": "Which file starts the agents of a sprint?",
    "expect": [
-    "dispatch",
-    "sprint",
-    "plan"
+    [
+     "dispatch_runner"
+    ]
    ],
-   "match": "any"
+   "match": "all",
+   "source": "services/sprint_manager/dispatch_runner.py"
   },
   {
    "id": 5,
-   "question": "Which atlas topic covers cost tracking?",
+   "question": "Which port and which branch do PRD and UAT use?",
    "expect": [
-    "cost"
+    [
+     "8000"
+    ],
+    [
+     "8001"
+    ],
+    [
+     "master"
+    ],
+    [
+     "develop"
+    ]
    ],
-   "match": "all"
+   "match": "all",
+   "source": "README.md, PRD / UAT Environments"
   },
   {
    "id": 6,
-   "question": "Is there a ticket strip or ticket view, and what is it called?",
+   "question": "Where is live data stored, and what is Neon used for?",
    "expect": [
-    "ticket strip"
+    [
+     "sqlite"
+    ],
+    [
+     "export",
+     "optional"
+    ]
    ],
-   "match": "all"
+   "match": "all",
+   "source": "CLAUDE.md, Neon/Postgres (export-only)"
   },
   {
    "id": 7,
-   "question": "How many features are confirmed, and how many are only suggested?",
+   "question": "What is known to go wrong with stored sprint state, and how is it corrected?",
    "expect": [
-    "suggest"
+    [
+     "github"
+    ],
+    [
+     "drift",
+     "differ",
+     "out of sync",
+     "stale"
+    ],
+    [
+     "reconcil"
+    ]
    ],
-   "match": "any"
+   "match": "all",
+   "source": "CLAUDE.md, Sprint reconcile"
   },
   {
    "id": 8,
-   "question": "What is broken now: list open findings, or say there are none recorded.",
+   "question": "Which setting is needed for phone notifications, and which service sends them?",
    "expect": [
-    "finding"
+    [
+     "ntfy_topic_url"
+    ],
+    [
+     "ntfy"
+    ]
    ],
-   "match": "any"
+   "match": "all",
+   "source": "README.md, ntfy push notifications"
   },
   {
    "id": 9,
-   "question": "Which settings are missing or editable (env vars, paths, provider)?",
+   "question": "After a code change, what needs a server restart and what only needs a page refresh?",
    "expect": [
-    "env",
-    "settings",
-    "provider"
+    [
+     "python",
+     "backend",
+     "server.py"
+    ],
+    [
+     "html",
+     "markup"
+    ]
    ],
-   "match": "any"
+   "match": "all",
+   "source": "CLAUDE.md, Dashboard deploy model"
   },
   {
    "id": 10,
-   "question": "What is the latest changelog or drift note for commander?",
+   "question": "How do you reach the dashboard from a phone?",
    "expect": [
-    "changelog",
-    "drift"
+    [
+     "tailscale"
+    ]
    ],
-   "match": "any"
+   "match": "all",
+   "source": "CLAUDE.md, Project Overview"
   }
  ]
 }

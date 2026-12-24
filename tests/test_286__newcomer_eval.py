@@ -8,6 +8,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import newcomer_eval as ne  # noqa: E402
 
 REC = Path(__file__).parent / "fixtures" / "newcomer_eval" / "recorded_run.json"
+REC_QUESTIONS = json.loads((REC.parent / "recorded_questions.json").read_text())["questions"]  # the set the run answered
 
 
 def test_each_project_has_ten_checked_questions():
@@ -19,7 +20,8 @@ def test_each_project_has_ten_checked_questions():
 
 
 def test_scores_recorded_run_and_lists_unanswered(tmp_path, capsys):
-    with mock.patch("subprocess.run", side_effect=AssertionError("no model call")):
+    with mock.patch("subprocess.run", side_effect=AssertionError("no model call")), \
+         mock.patch.object(ne, "load_questions", return_value=REC_QUESTIONS):
         rc = ne.main(["viral-radar", "--from-recorded", str(REC), "--vault", str(tmp_path), "--date", "2026-12-24"])
     assert rc == 0
     run = json.loads((tmp_path / "newcomer-eval" / "viral-radar.json").read_text())[0]
@@ -60,3 +62,20 @@ def test_declining_makes_no_call(tmp_path):
     with mock.patch.object(ne.subprocess, "run", side_effect=AssertionError), \
          mock.patch("builtins.input", return_value="n"):
         assert ne.main(["viral-radar", "--vault", str(tmp_path)]) == 1
+
+
+def test_repeating_the_question_scores_nothing():
+    for p in ne.PROJECTS:
+        qs = ne.load_questions(p)
+        assert ne.score(qs, {str(q["id"]): q["question"] for q in qs})[0] == 0, p
+
+
+def test_every_fact_is_needed_but_any_wording_of_it_counts():
+    qs = [{"id": 1, "expect": [["20%", "0.20"], ["1 day", "one day"]], "match": "all"}]
+    assert ne.score(qs, {"1": "within one day and 0.20 of the duration"}) == (1, [])
+    assert ne.score(qs, {"1": "within one day"}) == (0, [])
+
+
+def test_long_unanswered_reply_is_listed():
+    qs = [{"id": 1, "expect": ["x"], "match": "all"}]
+    assert ne.score(qs, {"1": "UNANSWERED. None of the pages in this directory say x or anything like it."}) == (0, [1])

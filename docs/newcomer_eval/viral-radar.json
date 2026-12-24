@@ -1,102 +1,169 @@
 {
  "project": "viral-radar",
+ "checked": "2026-12-24",
+ "checked_against": "viral-radar develop e3364846",
  "questions": [
   {
    "id": 1,
-   "question": "What is viral-radar for?",
+   "question": "What is viral-radar for, and which page is it built for?",
    "expect": [
-    "viral",
-    "radar"
+    [
+     "facebook"
+    ],
+    [
+     "nerdysteps"
+    ]
    ],
-   "match": "any"
+   "match": "all",
+   "source": "README.md"
   },
   {
    "id": 2,
-   "question": "What are the main pages Lookout shows for viral-radar?",
+   "question": "What are the main screens of the viral-radar app itself?",
    "expect": [
-    "features",
-    "screens",
-    "wiki",
-    "findings"
+    [
+     "home"
+    ],
+    [
+     "now"
+    ],
+    [
+     "drafts"
+    ],
+    [
+     "sources"
+    ],
+    [
+     "analysis"
+    ]
    ],
-   "match": "all"
+   "match": "all",
+   "source": "README.md, Screens"
   },
   {
    "id": 3,
-   "question": "Name three components in viral-radar's atlas.",
+   "question": "How does it decide that a post did well?",
    "expect": [
-    "apify",
-    "watchlist",
-    "niche recipe",
-    "candidate",
-    "engine"
+    [
+     "median"
+    ],
+    [
+     "own account",
+     "account's own",
+     "its own",
+     "same account",
+     "per-account",
+     "per account",
+     "account median",
+     "account's median"
+    ]
    ],
-   "match": "any"
+   "match": "all",
+   "source": "README.md; services/candidate_miner.py"
   },
   {
    "id": 4,
-   "question": "Where does a run get matched to a plan (or say Lookout does not say)?",
+   "question": "How do posts get into the system, and what is the fallback when the automatic way fails?",
    "expect": [
-    "plan"
+    [
+     "apify"
+    ],
+    [
+     "paste",
+     "pasting"
+    ]
    ],
-   "match": "any"
+   "match": "all",
+   "source": "README.md"
   },
   {
    "id": 5,
-   "question": "Which decisions are recorded, and when?",
+   "question": "Which file collects the Facebook posts?",
    "expect": [
-    "beta opt in",
-    "fb public groups"
+    [
+     "apify_facebook"
+    ]
    ],
-   "match": "any"
+   "match": "all",
+   "source": "services/apify_facebook.py"
   },
   {
    "id": 6,
-   "question": "What was deferred?",
+   "question": "What must you never do on the running production checkout, and why?",
    "expect": [
-    "fb public groups",
-    "facebook"
+    [
+     "branch"
+    ],
+    [
+     "database",
+     "viral-radar.db"
+    ]
    ],
-   "match": "any"
+   "match": "all",
+   "source": "README.md, Environment variables"
   },
   {
    "id": 7,
-   "question": "Are there confirmed features?",
+   "question": "How many results are needed before calibration shows a percentage?",
    "expect": [
-    "no confirmed",
-    "not yet",
-    "none"
+    [
+     "n >= 5",
+     "n>=5",
+     "n ≥ 5",
+     "n≥5",
+     "at least 5",
+     "at least five",
+     "5 or more",
+     "five or more",
+     "minimum of 5",
+     "minimum of five",
+     "5+"
+    ]
    ],
-   "match": "any"
+   "match": "all",
+   "source": "services/calibration_v2.py"
   },
   {
    "id": 8,
-   "question": "What is broken now: list open findings, or say there are none recorded.",
+   "question": "Which database does it use, and which setting changes where the file is?",
    "expect": [
-    "no findings",
-    "none",
-    "0"
+    [
+     "sqlite"
+    ],
+    [
+     "vr_sqlite_path"
+    ]
    ],
-   "match": "any"
+   "match": "all",
+   "source": "README.md, Environment variables"
   },
   {
    "id": 9,
-   "question": "Which settings are missing (screens, wiki, features)?",
+   "question": "Which setting chooses the AI model provider, and what are the choices?",
    "expect": [
-    "no screens",
-    "no confirmed",
-    "nothing to document"
+    [
+     "llm_provider"
+    ],
+    [
+     "claude"
+    ],
+    [
+     "openai"
+    ]
    ],
-   "match": "any"
+   "match": "all",
+   "source": "README.md, Prerequisites"
   },
   {
    "id": 10,
-   "question": "Which AI-related component exists?",
+   "question": "What is a frozen feature, and how do you turn one back on?",
    "expect": [
-    "ai why layer",
-    "why layer"
+    [
+     "vr_unfreeze"
+    ]
    ],
-   "match": "any"
+   "match": "all",
+   "source": "docs/FROZEN.md"
   }
  ]
 }
