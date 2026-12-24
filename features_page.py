@@ -425,7 +425,7 @@ def _stub(project, f):
             + f'<h5>Found by</h5><p>{ESC(found_by(f))}</p></article>')
 
 
-def _row(project, f, dup, selected):
+def _row(project, f, dup, selected, rk=None):
     fid = f["id"]
     status = f.get("status", "candidate")
     label = {"confirmed": "Confirmed", "dismissed": "Dismissed"}.get(status, "To review")
@@ -435,6 +435,7 @@ def _row(project, f, dup, selected):
             f'data-code="{ESC(_code_area(f))}">'
             f'<a href="#d-{ESC(project)}-{ESC(fid)}"><span class="rl"><b>{ESC(f.get("label") or fid)}</b>' +
             (f'<span class="entry">{ESC(_entry(f))}</span>' if _entry(f) else "") + '</span>' +
+            (f'<span class="reason" data-rank="{ESC(rk["group"])}">{ESC(rk["reason"])}</span>' if rk else "") +
             f'<span class="badge {ESC(status)}">{label}</span></a></li>')
 
 
@@ -490,15 +491,31 @@ def _project_section(project, feats, by_rel, amap, vault=None, repo=None, github
         cindex = _fc.latest_code_index(vault, project) if vault is not None else None
     except Exception:
         cindex = None
-    dflt = default_area(live)
-    areas = sorted({_area(f) for f in live})
+    try:
+        import catalog_rank  # noqa: PLC0415
+        ranks = catalog_rank.rank(live, *catalog_rank.context(vault, project, repo)) if vault is not None else {}
+    except Exception:
+        ranks = {}
+    nf = [f for f in live if ranks.get(f["id"], {}).get("group") == "not_feature"]
+    nf_ids = {f["id"] for f in nf}
+    live_main = [f for f in live if f["id"] not in nf_ids]
+    live_main.sort(key=lambda f: -ranks[f["id"]]["score"] if f["id"] in ranks else 1)  # stable
+    dflt = default_area(live_main)
+    areas = sorted({_area(f) for f in live_main})
+    if ranks:
+        best = {a: max([ranks[f["id"]]["score"] for f in live_main if _area(f) == a and f["id"] in ranks] or [-1])
+                for a in areas}
+        areas.sort(key=lambda a: -best[a])
+        top = next((f for f in live_main if f["id"] in ranks), None)
+        if top is not None:
+            dflt = _area(top)
     sel_id = None
-    for f in live:
+    for f in live_main:
         if (_area(f)) == dflt and f.get("status") == "candidate":
             sel_id = f["id"]
             break
     if sel_id is None and dflt:
-        sel_id = next(f["id"] for f in live if (_area(f)) == dflt)
+        sel_id = next(f["id"] for f in live_main if (_area(f)) == dflt)
     src = {"docs": "your docs", "code": "code signals", "llm": "LLM names and groups"}
     cs = counts(allf)
     top = max(src, key=lambda k: cs[k])
@@ -519,14 +536,21 @@ def _project_section(project, feats, by_rel, amap, vault=None, repo=None, github
     # One list of every suggestion, grouped by Source (default), each group collapsible with its count (#247).
     area_html = []
     for a in areas:
-        fs = [f for f in live if (_area(f)) == a]
-        rows = "".join(_row(project, f, dup, f["id"] == sel_id) for f in fs)
+        fs = [f for f in live_main if (_area(f)) == a]
+        rows = "".join(_row(project, f, dup, f["id"] == sel_id, ranks.get(f["id"])) for f in fs)
         noun = "Source" if is_source(a) else "Area"
         area_html.append(
             f'<details class="fp-area" open id="area-{ESC(project)}-{_slug(a)}" data-area="{ESC(a)}">'
             f'<summary class="fp-areahead"><input type="checkbox" class="fp-checkgroup" aria-label="Select all in {ESC(a)}">'
             f'<span>{noun}: <b>{ESC(a)}</b></span>'
             f'<span class="count" data-n="{len(fs)}">{len(fs)}</span></summary><ul class="fp-rows">{rows}</ul></details>')
+    if nf:
+        rows = "".join(_row(project, f, dup, False, ranks.get(f["id"])) for f in nf)
+        area_html.append(
+            f'<details class="fp-area fp-notfeature" id="area-{ESC(project)}-not-a-feature" data-area="Not a feature">'
+            f'<summary class="fp-areahead"><input type="checkbox" class="fp-checkgroup" aria-label="Select all in Not a feature">'
+            f'<span><b>Not a feature</b> <small>headings and terms with no page, route or job</small></span>'
+            f'<span class="count" data-n="{len(nf)}">{len(nf)}</span></summary><ul class="fp-rows">{rows}</ul></details>')
     tools = ('<div class="fp-tools"><input type="search" class="fp-filter" placeholder="Filter suggestions" '
              'aria-label="Filter suggestions" autocomplete="off">'
              '<label class="fp-group">Group by <select class="fp-groupby" aria-label="Group by">'
@@ -552,7 +576,7 @@ def _project_section(project, feats, by_rel, amap, vault=None, repo=None, github
     details = "".join(
         _one(f).replace('class="detail"', 'class="detail sel"' if f["id"] == sel_id else 'class="detail"', 1)
         .replace('class="detail stub"', 'class="detail stub sel"' if f["id"] == sel_id else 'class="detail stub"', 1)
-        for f in live)
+        for f in live_main + nf)
     dl = (f'<datalist id="merge-targets-{ESC(project)}">'
           + "".join(f'<option value="{ESC(i)}">' for i in confirmed_ids) + "</datalist>")
     return (f'<section class="fp" id="p-{ESC(project)}" data-project="{ESC(project)}"><h2>{ESC(project)}</h2>{head}{dl}'
@@ -593,6 +617,8 @@ def render_body(vault: Path, projects: list, notes: list, targets_yaml=None) -> 
 
 
 CSS = """\
+.fp .reason { display: block; font-size: 12px; opacity: .75; }
+.fp .fp-notfeature { opacity: .85; }
 .fp-cols { display: grid; grid-template-columns: minmax(18rem, 30rem) 1fr; gap: 1.5rem; align-items: start; }
 .fp .feature-tree ul { list-style: none; padding-left: .8rem; margin: 0; }
 .fp .ft-leaf { display: flex; gap: .4rem; align-items: center; }
