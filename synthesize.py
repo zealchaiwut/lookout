@@ -493,7 +493,13 @@ def _build_one_liner(
         health_status = "degraded (a source failed)"
 
     description = ""
-    if isinstance(brief_data, dict):
+    if project_dir is not None:
+        try:  # #293: the Overview purpose (PRODUCT.md, else README.md) is the one text on every page
+            import overview_brief
+            description = overview_brief.purpose(project_dir.parent.parent, target)["text"]
+        except Exception:
+            description = ""
+    if not description and isinstance(brief_data, dict):
         description = brief_data.get("description", brief_data.get("name", ""))
     if not description and project_dir is not None:
         description = _capability_what_it_is(project_dir)

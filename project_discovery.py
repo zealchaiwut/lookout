@@ -53,6 +53,13 @@ def _md_cell(text: str) -> str:
 
 
 def _one_liner(project_dir: Path, target: str) -> str:
+    try:  # #293: same purpose text as the Overview
+        import overview_brief
+        text = overview_brief.purpose(project_dir.parent.parent, target)["text"]
+        if text:
+            return text
+    except Exception:
+        pass
     cap = project_dir / "capability.md"
     if cap.exists():
         body = capability_card._extract_what_it_is(cap.read_text(encoding="utf-8"))
