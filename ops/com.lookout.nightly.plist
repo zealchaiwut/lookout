@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Template: replace __REPO_ROOT__, __PYTHON__ and __PATH__ (see ops/README.md). Not installed by the repo. -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.lookout.nightly</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/bash</string>
+        <string>-c</string>
+        <string>set -a; [ -f __REPO_ROOT__/.env ] &amp;&amp; . __REPO_ROOT__/.env; set +a; exec __PYTHON__ __REPO_ROOT__/refresh_check.py --nightly</string>
+    </array>
+    <key>WorkingDirectory</key>
+    <string>__REPO_ROOT__</string>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>__PATH__</string>
+    </dict>
+    <!-- 02:30 daily; if the Mac was asleep, launchd runs it once on wake -->
+    <key>StartCalendarInterval</key>
+    <dict>
+        <key>Hour</key>
+        <integer>2</integer>
+        <key>Minute</key>
+        <integer>30</integer>
+    </dict>
+    <key>RunAtLoad</key>
+    <false/>
+    <key>StandardOutPath</key>
+    <string>__REPO_ROOT__/logs/lookout-nightly.log</string>
+    <key>StandardErrorPath</key>
+    <string>__REPO_ROOT__/logs/lookout-nightly.log</string>
+</dict>
+</plist>

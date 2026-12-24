@@ -1393,7 +1393,8 @@ def latest_manifest(vault_dir: Path, project: str | None = None) -> dict:
                 continue
             data = {"timestamp": _manifest_field(text, "timestamp"),
                     "sha": _manifest_field(text, "sha"),
-                    "branch": _manifest_field(text, "branch")}
+                    "branch": _manifest_field(text, "branch"),
+                    "read_commit": _manifest_field(text, "read_commit")}
             if not data["timestamp"]:
                 continue
             if data["timestamp"] > best.get("timestamp", ""):
@@ -1410,6 +1411,10 @@ def version_stamp_parts(vault_dir: Path, project: str | None, config: dict) -> d
         "sha": str(mf.get("sha") or "")[:12],
         "date": ts[:10],
     }
+
+
+def _freshness():
+    return __import__("freshness")
 
 
 def _diagrams_index():
@@ -1540,20 +1545,37 @@ def render_shell_header(page_type: str, prefix: str, config: dict, stamp: dict |
     )
 
 
-def render_shell_footer(stamp: dict) -> str:
+def render_shell_footer(stamp: dict, fresh: dict | None = None) -> str:
     esc = html.escape
     # Only fields the build actually recorded: an empty sha or date is left out, never filled with a dash.
     parts = [stamp.get(k) for k in ("branch", "sha", "date") if stamp.get(k)]
     if not parts:
         return '<footer class="shell-footer"></footer>'
-    return ('<footer class="shell-footer"><span class="version-stamp" title="branch · sha · snapshot date">'
+    banner = ""
+    fresh = fresh or {}
+    if "age_hours" in fresh:
+        fm = _freshness()
+        warn = []
+        if fresh.get("stale"):
+            warn.append(f"Data is over {fm.STALE_HOURS} hours old")
+        if fresh.get("behind"):
+            warn.append("Behind develop: the project has newer commits than these pages")
+        text = f"Data {fm.age_text(fresh['age_hours'])}" + (f" · commit {stamp['sha']}" if stamp.get("sha") else "")
+        if warn:
+            banner = (f'<p class="freshness freshness--warn" role="alert"><strong>Out of date.</strong> '
+                      f'{esc(" · ".join(warn))}. {esc(text)}</p>')
+        else:
+            banner = f'<p class="freshness">{esc(text)}</p>'
+    return ('<footer class="shell-footer">' + banner + '<span class="version-stamp" title="branch · sha · snapshot date">'
             + " · ".join(esc(x) for x in parts) + '</span></footer>')
 
 
 def _shell(page_type, prefix, config, vault_dir, project, sections):
     stamp = version_stamp_parts(vault_dir, project, config)
+    mf = latest_manifest(vault_dir, project) or (latest_manifest(vault_dir) if project else {})
+    fresh = _freshness().compute(vault_dir, project, mf)
     return (render_shell_header(page_type, prefix, config, stamp, project, sections),
-            render_shell_footer(stamp))
+            render_shell_footer(stamp, fresh))
 
 
 def render_resync_page_body(project: str | None, n_projects: int = 1) -> str:
@@ -1633,6 +1655,8 @@ html, body { max-width: 100%; overflow-x: hidden; }
 }
 .shell-resync-label { display: inline; }
 .shell-footer { display: flex; justify-content: flex-end; padding: 12px 16px; border-top: 1px solid var(--rule); }
+.freshness { margin: 0 auto 0 0; font-size: 13px; color: var(--muted); }
+.freshness--warn { color: var(--ink); font-weight: 600; border-left: 4px solid currentColor; padding-left: 8px; }
 .version-stamp { font-family: var(--font-label); font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 @media (min-width: 1100px) {
   .shell { flex-wrap: nowrap; gap: 10px 12px; }

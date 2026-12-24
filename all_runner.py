@@ -396,7 +396,7 @@ def run_one(target, targets_yaml, lint_script, repo_root, snapshot_branch=None,
 
 
 def run_all(targets_yaml=None, lint_script=None, lock_path=None, repo_root=None,
-            llm_budget=0):
+            llm_budget=0, only=None):
     """Run the full pipeline for every registered target.
 
     Acquires a mkdir-based lock to prevent concurrent invocations. Processes
@@ -423,6 +423,8 @@ def run_all(targets_yaml=None, lint_script=None, lock_path=None, repo_root=None,
         sys.exit(1)
 
     targets = load_targets_from_yaml(_targets_yaml)
+    if only is not None:  # refresh check (#285): just the projects whose develop moved
+        targets = [t for t in targets if t in set(only)]
     results = []
     stage_log = {}
 
