@@ -1,96 +1,195 @@
 {
  "project": "perf-coach",
+ "checked": "2026-12-24",
+ "checked_against": "perf-coach develop d2f0c8f7",
  "questions": [
   {
    "id": 1,
-   "question": "What is perf-coach for?",
+   "question": "What does perf-coach track, and for what purpose?",
    "expect": [
-    "training",
-    "race",
-    "coach"
+    [
+     "weight"
+    ],
+    [
+     "training"
+    ],
+    [
+     "readiness",
+     "habit"
+    ]
    ],
-   "match": "any"
+   "match": "all",
+   "source": "README.md"
   },
   {
    "id": 2,
-   "question": "What are the main pages Lookout shows for perf-coach?",
+   "question": "What are the main pages of the perf-coach app itself?",
    "expect": [
-    "features",
-    "screens",
-    "wiki",
-    "findings"
+    [
+     "home"
+    ],
+    [
+     "training"
+    ],
+    [
+     "habits"
+    ],
+    [
+     "weight"
+    ]
    ],
-   "match": "all"
+   "match": "all",
+   "source": "frontend/js/nav.js"
   },
   {
    "id": 3,
-   "question": "Which confirmed features does perf-coach have?",
+   "question": "Which file matches a finished run to a planned session?",
    "expect": [
-    "race finish estimate",
-    "plan-matching",
-    "activity sync"
+    [
+     "plan_matching.py",
+     "services/plan_matching",
+     "services.plan_matching"
+    ]
    ],
-   "match": "all"
+   "match": "all",
+   "source": "backend/services/plan_matching.py"
   },
   {
    "id": 4,
-   "question": "Where does a run get matched to a plan?",
+   "question": "How close in date and in duration must a run be to match a planned session automatically?",
    "expect": [
-    "plan-matching"
+    [
+     "1 day",
+     "one day",
+     "±1",
+     "+/-1",
+     "+/- 1"
+    ],
+    [
+     "20%",
+     "20 %",
+     "0.20",
+     "20 percent"
+    ]
    ],
-   "match": "all"
+   "match": "all",
+   "source": "backend/services/plan_matching.py, DAY_WINDOW and DURATION_AUTO"
   },
   {
    "id": 5,
-   "question": "What does the race finish estimate depend on?",
+   "question": "When a workout is matched to the plan, what may be filled in from the plan, and what is never overwritten?",
    "expect": [
-    "training load"
+    [
+     "tss"
+    ],
+    [
+     "exercise"
+    ],
+    [
+     "existing",
+     "already",
+     "never overwrit",
+     "not overwrit"
+    ]
    ],
-   "match": "all"
+   "match": "all",
+   "source": "backend/services/plan_match_apply.py"
   },
   {
    "id": 6,
-   "question": "What training-load measures are documented (e.g. ACWR, Banister)?",
+   "question": "Where does the race finish estimate come from first, and what is the fallback?",
    "expect": [
-    "acwr",
-    "banister"
+    [
+     "raceprediction",
+     "race prediction",
+     "latest prediction",
+     "stored prediction",
+     "saved prediction"
+    ],
+    [
+     "recomput",
+     "recalculat"
+    ]
    ],
-   "match": "all"
+   "match": "all",
+   "source": "backend/services/race_finish_estimate.py"
   },
   {
    "id": 7,
-   "question": "Which wiki pages exist for perf-coach?",
+   "question": "How is the acute to chronic workload ratio calculated?",
    "expect": [
-    "plan-matching",
-    "race-finish-estimate",
-    "training-load"
+    [
+     "7 day",
+     "7-day",
+     "seven"
+    ],
+    [
+     "28",
+     "four week",
+     "four-week",
+     "4 week",
+     "4-week",
+     "four consecutive"
+    ]
    ],
-   "match": "any"
+   "match": "all",
+   "source": "backend/services/acwr.py"
   },
   {
    "id": 8,
-   "question": "What is broken now: list open findings, or say there are none recorded.",
+   "question": "Which services do activities come from, and which one is a known weak spot because it has no official API?",
    "expect": [
-    "finding"
+    [
+     "strava"
+    ],
+    [
+     "stryd"
+    ],
+    [
+     "no official",
+     "unofficial",
+     "no public",
+     "not official",
+     "community-known",
+     "undocumented"
+    ]
    ],
-   "match": "any"
+   "match": "all",
+   "source": "backend/services/stryd_sync.py"
   },
   {
    "id": 9,
-   "question": "Which settings or runtimes are named (Render, Neon, Mac Mini)?",
+   "question": "Which settings must be present for the Strava connection to work?",
    "expect": [
-    "render",
-    "neon"
+    [
+     "strava_client_id"
+    ],
+    [
+     "strava_client_secret"
+    ]
    ],
-   "match": "any"
+   "match": "all",
+   "source": "backend/services/strava.py"
   },
   {
    "id": 10,
-   "question": "How many suggested features are waiting for review?",
+   "question": "Where do UAT and PRD run, which database do they use, and which branch does each follow?",
    "expect": [
-    "151"
+    [
+     "render"
+    ],
+    [
+     "neon"
+    ],
+    [
+     "develop"
+    ],
+    [
+     "master"
+    ]
    ],
-   "match": "all"
+   "match": "all",
+   "source": "render.yaml"
   }
  ]
 }

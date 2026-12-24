@@ -60,11 +60,13 @@ def score(questions, answers):
     got, unanswered = 0, []
     for q in questions:
         a = answers.get(str(q["id"]), "").strip()
-        if not a or GIVE_UP.search(a) and len(a) < 40:
+        if not a or a.upper().startswith("UNANSWERED") or GIVE_UP.search(a) and len(a) < 40:
             unanswered.append(q["id"])
             continue
-        low, exp = a.lower(), [e.lower() for e in q.get("expect", [])]
-        ok = True if not exp else (any(e in low for e in exp) if q.get("match") == "any" else all(e in low for e in exp))
+        low = a.lower()
+        # An expected item may be a list: any one of those wordings is enough.
+        hit = [any(w.lower() in low for w in ([e] if isinstance(e, str) else e)) for e in q.get("expect", [])]
+        ok = True if not hit else (any(hit) if q.get("match") == "any" else all(hit))
         got += ok
     return got, unanswered
 
