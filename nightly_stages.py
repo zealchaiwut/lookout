@@ -13,7 +13,7 @@ import sys
 import traceback
 from pathlib import Path
 
-DETERMINISTIC_STAGES = ("code_index", "catalog_seed", "history",
+DETERMINISTIC_STAGES = ("code_index", "catalog_seed", "history", "stale_graphs",
                         "wiki_sections", "diagrams", "map", "capture")
 LLM_STAGES = ("catalog_naming",)
 OK, SKIPPED, ERROR = "ok", "skipped", "error"
@@ -48,6 +48,15 @@ def _stage_catalog_seed(ctx):
 def _stage_history(ctx):
     import history
     return OK, history.generate_history(ctx["target"], ctx["vault"], ctx["repo"]).name
+
+
+def _stage_stale_graphs(ctx):
+    import stale_graphs
+    if ctx["repo"] is None:
+        return SKIPPED, "no local checkout"
+    r = stale_graphs.refresh(ctx["target"], ctx["vault"], ctx["repo"],
+                             limit=stale_graphs.retrace_limit(ctx["targets_yaml"]))
+    return OK, ", ".join(f"{len(v)} {k}" for k, v in r.items())
 
 
 def _stage_wiki_sections(ctx):
@@ -120,7 +129,7 @@ def _stage_catalog_naming(ctx):
 
 _FUNCS = {
     "code_index": _stage_code_index, "catalog_seed": _stage_catalog_seed,
-    "history": _stage_history, "wiki_sections": _stage_wiki_sections,
+    "history": _stage_history, "stale_graphs": _stage_stale_graphs, "wiki_sections": _stage_wiki_sections,
     "diagrams": _stage_diagrams, "map": _stage_map, "capture": _stage_capture,
     "catalog_naming": _stage_catalog_naming,
 }
