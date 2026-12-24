@@ -1529,7 +1529,8 @@ def render_shell_header(page_type: str, prefix: str, config: dict, stamp: dict |
         f'<nav class="shell-nav" aria-label="Sections">{"".join(items)}</nav>'
         '<div class="shell-tools">'
         f'<form class="shell-search" role="search" action="{esc(prefix)}search.html" method="get" '
-        f'data-search-index="{esc(prefix + project + "/search-index.json") if project else ""}" data-prefix="{esc(prefix)}">'
+        f'data-search-index="{esc(prefix + project + "/search-index.json") if project else ""}" data-prefix="{esc(prefix)}"'
+        f'{" data-glossary=" + chr(34) + esc(prefix + project + "/glossary.json") + chr(34) if project else ""}>'
         f'{_SEARCH_ICON}<input type="search" name="q" placeholder="Search features, APIs, files, findings" '
         'aria-label="Search"></form>'
         f'<a class="shell-resync" href="{esc(prefix)}resync.html" aria-label="Resync" aria-controls="resync-panel" aria-expanded="false" data-resync-toggle>'
@@ -2323,6 +2324,16 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
         "style.css", "index.html",
         *_shell("wiki", "", config, vault_dir, None, sections),
     ), encoding="utf-8")
+
+    try:
+        gl = __import__("glossary")
+        for proj in all_projects:
+            gl.write_json(vault_dir, out_dir, proj)
+            (out_dir / proj / "glossary.html").write_text(_page(
+                f"Glossary — {proj} — lookout", "", gl.render_page(vault_dir, proj), "", "../style.css", "../index.html",
+                *_shell("overview", "../", config, vault_dir, proj, sections)).replace("<body>", "<body data-shell-fallback>", 1), encoding="utf-8")
+    except Exception as exc:  # a broken glossary must not cost the site
+        print(f"render_site: glossary skipped: {exc}", file=sys.stderr)
 
     indexes = {}
     try:

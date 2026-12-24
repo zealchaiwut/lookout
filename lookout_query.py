@@ -993,3 +993,20 @@ def refresh(project, vault=None, targets_yaml=None) -> dict:
     lines = [f"{k}: {s} {n}".rstrip() for k, (s, n) in steps.items()]
     return {"project": project, "steps": {k: list(v) for k, v in steps.items()},
             "markdown": "\n".join(lines)}
+
+
+def glossary_terms(project, text="", limit=10, vault=None) -> dict:
+    """Glossary terms of a project (hidden ones left out), filtered by `text` when given."""
+    import glossary
+    if not _project_dir(project, vault).is_dir():
+        return {"project": project, "error": "unknown project"}
+    terms = glossary.visible(glossary.build(Path(vault or vault_root()), project))
+    qt = set(_tokens(text))
+    if qt:
+        def hit(t):
+            return (2 if qt & set(_tokens(t["term"])) else 0) + (1 if qt & set(_tokens(t["definition"])) else 0)
+        terms = [t for t in sorted(terms, key=lambda t: -hit(t)) if hit(t)]
+    terms = terms[:max(1, int(limit))]
+    lines = [f'{t["term"]}{glossary.label(t)}: {t["definition"]}' + (f' [{t["source"]}]' if t["source"] else "")
+             for t in terms]
+    return {"project": project, "terms": terms, "markdown": "\n".join(lines) or "no glossary terms"}
