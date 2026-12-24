@@ -1,0 +1,11 @@
+{"restricted": ["/admin"],
+ "runs": {
+  "bad": {"pages": [
+    {"path": "/", "how": "start", "status": 200, "result": "ok", "load_ms": 100, "console_errors": [], "overflow_390": 0},
+    {"path": "/trends", "how": "menu \"Trends\" on /", "status": 404, "result": "error", "load_ms": 50, "console_errors": [], "overflow_390": 0},
+    {"path": "/autopilot", "how": "link \"A\" on /", "status": 404, "result": "error", "console_errors": [], "overflow_390": 0},
+    {"path": "/perf", "how": "menu \"Perf\" on /", "status": 200, "result": "still loading", "load_ms": 16000, "console_errors": ["boom"], "overflow_390": 30},
+    {"path": "/log", "how": "menu \"Log\" on /", "status": 200, "result": "ok", "load_ms": 80, "console_errors": ["boom"], "overflow_390": 12},
+    {"path": "/admin", "how": "code", "status": 200, "result": "ok", "load_ms": 80, "console_errors": [], "overflow_390": 0}]},
+  "clean": {"pages": [
+    {"path": "/", "how": "start", "status": 200, "result": "ok", "load_ms": 100, "console_errors": [], "overflow_390": 0}]}}}

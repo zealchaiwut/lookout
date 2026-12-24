@@ -102,6 +102,8 @@ def _stage_capture(ctx):
         return SKIPPED, "skipped: no uat block"
     _, entries = capture.capture(ctx["target"], vault=ctx["vault"],
                                  targets_yaml=ctx["targets_yaml"])
+    if entries and entries[0]["status"] == capture.NOT_RUNNING:
+        return SKIPPED, "skipped: " + entries[0]["reason"]
     bad = [e for e in entries if e["status"] != "captured"]
     expired = [e for e in bad if e["status"] in ("needs_login", "session_expired")]
     if expired:

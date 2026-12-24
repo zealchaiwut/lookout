@@ -30,6 +30,12 @@ VIEWPORTS = {"desktop": (1440, 900), "phone": (390, 844)}
 _PARAM = re.compile(r"\{(\w+)\}|\[(\w+)\]|:(\w+)")
 
 
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
+DEFAULT_PRODUCTION_PORTS = [8000]   # PRD runs on :8000; UAT apps use other ports
+TEST_ACCOUNT_PREFIX = "lookout-"    # only the dedicated lookout-* test accounts may be used
+NOT_RUNNING = "not running"
+
+
 class CaptureRefused(Exception):
     pass
 
@@ -69,10 +75,12 @@ def session_expiry(path):
 
 
 def http_login_poster(url, token):
-    """POST the token to the test-login URL; return cookies [{name, value, url}] (in memory only)."""
+    """POST the token (Bearer header, as perf-coach's /auth/test-login requires) to the
+    test-login URL; return cookies [{name, value, url}] (in memory only)."""
     import urllib.request
     req = urllib.request.Request(url, data=json.dumps({"token": token}).encode(),
-                                 headers={"Content-Type": "application/json"}, method="POST")
+                                 headers={"Content-Type": "application/json",
+                                          "Authorization": "Bearer " + token}, method="POST")
     with urllib.request.urlopen(req, timeout=30) as r:
         out = []
         for h in r.headers.get_all("Set-Cookie") or []:
@@ -93,6 +101,11 @@ def resolve_auth(target, uat, env=None, poster=None, repo_root=None):
     """
     env = os.environ if env is None else env
     cfg = _login_cfg(uat)
+    pw_env = cfg.get("password_env")
+    if pw_env and env.get(pw_env):  # shared-password HTTP Basic (viral-radar); memory only
+        return {"state": "token", "http_credentials": {"username": cfg["account"],
+                                                       "password": env[pw_env]},
+                "expires": None, "label": f"{cfg['account']} via shared password"}
     token_env = cfg.get("token_env")
     token = env.get(token_env) if token_env else None
     if token and cfg.get("test_login_path"):
@@ -100,7 +113,7 @@ def resolve_auth(target, uat, env=None, poster=None, repo_root=None):
         try:
             cookies = (poster or http_login_poster)(url, token)
             return {"state": "token", "cookies": cookies, "expires": None,
-                    "label": "test athlete via token"}
+                    "label": f"{cfg.get('account') or 'test athlete'} via token"}
         except Exception as exc:  # fall through to the saved session; never echo the token
             print(f"test login failed ({type(exc).__name__}); trying saved session", file=sys.stderr)
     sf = session_file(uat, target, repo_root)
@@ -117,8 +130,10 @@ def signin_state(target, targets_yaml=None, env=None, repo_root=None):
     uat = check_allowed(data, cfg)
     c = _login_cfg(uat)
     env = os.environ if env is None else env
-    if c.get("token_env") and env.get(c["token_env"]) and c.get("test_login_path"):
-        return {"state": "token", "expires": None, "label": "test athlete via token"}
+    if (c.get("token_env") and env.get(c["token_env"]) and c.get("test_login_path")) \
+            or (c.get("password_env") and env.get(c["password_env"])):
+        return {"state": "token", "expires": None,
+                "label": f"{c.get('account') or 'test athlete'} via {'password' if c.get('password_env') else 'token'}"}
     sf = session_file(uat, target, repo_root)
     if sf.is_file():
         exp = session_expiry(sf)
@@ -188,10 +203,58 @@ def check_allowed(data, cfg):
     uat = cfg.get("uat")
     if not uat or not uat.get("base_url"):
         raise CaptureRefused("target has no uat block with base_url")
-    host = (urlparse(uat["base_url"]).hostname or "").lower()
+    u = urlparse(uat["base_url"])
+    host = (u.hostname or "").lower()
     if host in production_hosts(data, cfg):
         raise CaptureRefused(f"base_url host {host} is a production host")
+    ports = data.get("production_ports", DEFAULT_PRODUCTION_PORTS)
+    if host in LOCAL_HOSTS and u.port in {int(p) for p in ports or []}:
+        raise CaptureRefused(f"base_url port {u.port} is a production port")
+    lg = _login_cfg(uat)
+    if lg:
+        acct = str(lg.get("account") or "")
+        if acct and not acct.startswith(TEST_ACCOUNT_PREFIX):
+            raise CaptureRefused(
+                f"login account must be a dedicated test account ({TEST_ACCOUNT_PREFIX}*), not the owner's")
     return uat
+
+
+def http_prober(url, timeout=3):
+    """True when something answers at url (any HTTP status). Never raises."""
+    import urllib.error
+    import urllib.request
+    try:
+        urllib.request.urlopen(urllib.request.Request(url, method="GET"), timeout=timeout).close()
+        return True
+    except urllib.error.HTTPError:
+        return True  # 401/404/... still means the app is up
+    except Exception:
+        return False
+
+
+def last_capture_date(vault, target):
+    """Stamp (ISO date-time label) of the newest capture, or None."""
+    sd = Path(vault) / "projects" / target / "screens"
+    if not sd.is_dir():
+        return None
+    for d in sorted((d for d in sd.iterdir() if d.is_dir()), key=lambda d: d.name, reverse=True):
+        if (d / "screens.json").is_file():
+            t = _stamp_time(d.name)
+            return t.strftime("%Y-%m-%d") if t else d.name
+    return None
+
+
+def _status_file(vault, target):
+    return Path(vault) / "projects" / target / "screens-status.json"
+
+
+def read_run_status(vault, target):
+    """-> {"status": "not running", "last_capture": date|None, "checked": iso} or None when up."""
+    try:
+        d = json.loads(_status_file(vault, target).read_text())
+    except (OSError, ValueError):
+        return None
+    return d if d.get("status") == NOT_RUNNING else None
 
 
 def route_slug(route: str) -> str:
@@ -340,7 +403,8 @@ def playwright_shooter(url: str, width: int, height: int, auth=None) -> bytes:
         browser = pw.chromium.launch()
         try:
             ctx = browser.new_context(viewport={"width": width, "height": height},
-                                      storage_state=auth.get("storage_state"))
+                                      storage_state=auth.get("storage_state"),
+                                      http_credentials=auth.get("http_credentials"))
             if auth.get("cookies"):
                 ctx.add_cookies(auth["cookies"])
             page = ctx.new_page()
@@ -355,10 +419,24 @@ def playwright_shooter(url: str, width: int, height: int, auth=None) -> bytes:
 
 
 def capture(target, vault=None, targets_yaml=None, shooter=None, index=None, now=None,
-            env=None, poster=None, repo_root=None, progress=None, viewports=None):
+            env=None, poster=None, repo_root=None, progress=None, viewports=None, prober=None):
     vault = Path(vault or REPO_ROOT / "vault")
     data, cfg = _load_cfg(target, targets_yaml or REPO_ROOT / "targets.yaml")
     uat = check_allowed(data, cfg)
+    sf = _status_file(vault, target)
+    last = last_capture_date(vault, target)
+    # Probe the live app only on the real path; an injected shooter (tests) skips it.
+    probe = prober or (http_prober if shooter is None else None)
+    if probe and not probe(uat["base_url"]):
+        # App is down: keep the previous capture untouched and record why.
+        reason = f"{NOT_RUNNING}; last capture {last or 'never'}"
+        sf.parent.mkdir(parents=True, exist_ok=True)
+        sf.write_text(json.dumps({"status": NOT_RUNNING, "last_capture": last, "reason": reason,
+                                  "checked": (now or dt.datetime.now(dt.timezone.utc)).isoformat()}))
+        return None, [{"route": None, "screen": None, "viewport": None, "status": NOT_RUNNING,
+                       "reason": reason, "last_capture": last}]
+    if sf.is_file():
+        sf.unlink()
     if index is None:
         import feature_catalog
         index = feature_catalog.latest_code_index(vault, target)
@@ -428,10 +506,45 @@ def capture(target, vault=None, targets_yaml=None, shooter=None, index=None, now
     return out, entries
 
 
+def crawl_target(target, vault=None, targets_yaml=None, driver=None, index=None, now=None,
+                 env=None, poster=None, repo_root=None):
+    """Walk the running UAT app read-only, join with the code index, write
+    vault/projects/<target>/screens/crawl.json. UAT only (check_allowed); returns the result."""
+    import crawler
+    vault = Path(vault or REPO_ROOT / "vault")
+    data, cfg = _load_cfg(target, targets_yaml or REPO_ROOT / "targets.yaml")
+    uat = check_allowed(data, cfg)
+    if index is None:
+        import feature_catalog
+        index = feature_catalog.latest_code_index(vault, target)
+    close = None
+    if driver is None:
+        auth = None
+        if _login_cfg(uat):
+            auth = resolve_auth(target, uat, env, poster, repo_root)
+            if auth.get("state") == "needs_login":
+                raise LoginFailed("no test token and no saved session; run: lookout login " + target)
+        driver, close = crawler.playwright_driver(uat["base_url"], auth)
+    try:
+        res = crawler.crawl(driver, uat.get("start_path") or "/", resolve_routes(uat, index))
+    finally:
+        if close:
+            close()
+    res["crawled"] = (now or dt.datetime.now(dt.timezone.utc)).isoformat()
+    f = vault / "projects" / target / "screens" / "crawl.json"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(res, indent=2))
+    import findings
+    findings.record_page_problems(vault, target, res, res["crawled"][:10],
+                                  restricted=uat.get("restricted_routes") or (), uat=uat, index=index)
+    return res
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("target")
     ap.add_argument("--login", action="store_true", help="interactive login instead of capture")
+    ap.add_argument("--crawl", action="store_true", help="walk the UAT app read-only and list its pages")
     ap.add_argument("--vault")
     ap.add_argument("--targets-yaml")
     a = ap.parse_args(argv)
@@ -442,12 +555,21 @@ def main(argv=None) -> int:
         except (CaptureRefused, LoginFailed) as e:
             print(f"login failed: {e}", file=sys.stderr)
             return 2
+    if a.crawl:
+        try:
+            res = crawl_target(a.target, a.vault, a.targets_yaml)
+        except (CaptureRefused, LoginFailed) as e:
+            print(f"crawl refused: {e}", file=sys.stderr)
+            return 2
+        print(f"{len(res['pages'])} pages, {len(res['unreachable_routes'])} unreachable, "
+              f"{len(res['dead_links'])} dead links")
+        return 0
     try:
         out, entries = capture(a.target, a.vault, a.targets_yaml)
     except CaptureRefused as e:
         print(f"capture refused: {e}", file=sys.stderr)
         return 2
-    print(out)
+    print(out or entries[0]["reason"])
     return 0
 
 

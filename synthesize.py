@@ -483,10 +483,14 @@ def _capability_what_it_is(project_dir: Path) -> str:
 
 
 def _build_one_liner(
-    target: str, manifest: dict, brief_data, project_dir: Path | None = None
+    target: str, manifest: dict, brief_data, project_dir: Path | None = None,
+    sources_ok: bool = True,
 ) -> str:
     health = manifest.get("health", {})
     health_status = health.get("status", "unknown") if isinstance(health, dict) else "unknown"
+    # #290: health cannot read ok while a source failed
+    if not sources_ok and str(health_status).lower() == "ok":
+        health_status = "degraded (a source failed)"
 
     description = ""
     if isinstance(brief_data, dict):
@@ -720,7 +724,7 @@ def synthesize(target_name: str, vault_dir: Path | None = None) -> Path:
     # Build content
     brief_data = brief_json.get("brief") or {}
 
-    one_liner = _build_one_liner(target_name, manifest, brief_data, project_dir)
+    one_liner = _build_one_liner(target_name, manifest, brief_data, project_dir, sources_ok)
     capacity = _capacity_verdict(manifest, brief_json, issues_data)
     since_last_run = _diff_manifests(manifest, prev_manifest) if prev_manifest else []
     next_raw = _collect_next_items(brief_data, notion_todos, docs_manifest, issues_data)

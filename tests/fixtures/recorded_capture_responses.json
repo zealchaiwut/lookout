@@ -1,0 +1,2 @@
+{"perf-coach": {"test_login": {"status": 200, "set_cookie": ["session=recorded-session-value; Path=/; HttpOnly"]}},
+ "probe": {"up": true, "down": false}}
