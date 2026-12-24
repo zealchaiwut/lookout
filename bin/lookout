@@ -266,6 +266,16 @@ def main():
 
     commit_run(target, timestamp)
 
+    # A stage error means the notes are partial: say so and exit non-zero.
+    if derive_module.any_error(derive_results) or derive_module.any_error(vault_results):
+        failed = [r["stage"] for r in derive_results + vault_results
+                  if r["status"] == derive_module.ERROR]
+        print(f"lookout: PARTIAL run — stage error: {', '.join(failed)}", file=sys.stderr)
+        sys.exit(1)
+    unread = derive_module.snapshot_partial(target, vault_dir)
+    if unread:
+        print(f"lookout: partial data — sources not read: {', '.join(unread)}")
+
     sys.exit(0)
 
 

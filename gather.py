@@ -17,8 +17,10 @@ Manifest JSON shape
     },
     "sources": {
         "<source_name>": {  # e.g. "brief", "sprints_history"
-            "status": str,  # "ok" or "absent"
-            "error": str    # empty string when ok; error desc when absent
+            "status": str,  # ok | not_configured | unreachable | timed_out | failed
+            "error": str,   # empty string when ok; error desc otherwise
+            "checked": str, # URL or path that was read
+            "at": str       # ISO-8601 UTC time of the check
         }
     }
 }
@@ -52,6 +54,7 @@ from pathlib import Path
 
 import requests
 import yaml
+import source_status
 from dotenv import load_dotenv
 
 from collectors.notion import collect_notion_todos as _collect_notion_todos
@@ -65,6 +68,13 @@ REPO_ROOT = Path(__file__).parent
 TARGETS_YAML = REPO_ROOT / "targets.yaml"
 
 _TIMEOUT = 10
+# Commander can be slow once and fine the next second, so its reads get a longer
+# limit and two retries before the source counts as timed out.
+_COMMANDER_TIMEOUT = 30
+_COMMANDER_RETRIES = 2
+
+# url -> {"status", "error"} for the most recent _safe_get of that url.
+_LAST_GET: dict = {}
 
 _DOC_FILENAMES = ["README.md", "PRODUCT.md", "DESIGN.md", "SCHEMA.md"]
 
@@ -74,20 +84,47 @@ def _load_targets():
         return yaml.safe_load(f)
 
 
-def _safe_get(url):
-    """Perform a GET request with a fixed timeout.
+def _safe_get(url, timeout=None, retries=None):
+    """GET *url* with a timeout, retrying timeouts and connection errors.
 
     Returns (data, error_str). On success data is the parsed JSON and
-    error_str is an empty string. On any failure data is None and error_str
-    is a non-empty description of the problem.
+    error_str is "". On failure data is None and error_str describes the
+    problem. The classified status (ok, unreachable, timed_out, failed) is
+    left in _LAST_GET[url] for the caller.
     """
-    try:
-        resp = requests.get(url, timeout=_TIMEOUT)
+    timeout = _COMMANDER_TIMEOUT if timeout is None else timeout
+    retries = _COMMANDER_RETRIES if retries is None else retries
+    last_err, status = "", source_status.FAILED
+    for _ in range(retries + 1):
+        try:
+            resp = requests.get(url, timeout=timeout)
+        except Exception as exc:
+            last_err, status = str(exc), source_status.classify_exception(exc)
+            if status == source_status.FAILED:
+                break
+            continue
         if not resp.ok:
-            return None, f"HTTP {resp.status_code}"
-        return resp.json(), ""
-    except Exception as exc:
-        return None, str(exc)
+            last_err, status = f"HTTP {resp.status_code}", source_status.FAILED
+            break
+        try:
+            data = resp.json()
+        except Exception as exc:
+            last_err, status = f"invalid JSON: {exc}", source_status.FAILED
+            break
+        _LAST_GET[url] = {"status": source_status.OK, "error": ""}
+        return data, ""
+    _LAST_GET[url] = {"status": status, "error": last_err}
+    return None, last_err
+
+
+def _get_status(url: str, err: str) -> str:
+    """Status for the most recent _safe_get(url) that returned *err*."""
+    if not err:
+        return source_status.OK
+    rec = _LAST_GET.get(url)
+    if rec and rec.get("error") == err:
+        return rec["status"]
+    return source_status.normalise({"status": "absent", "error": err})
 
 
 def _sha256(path: Path) -> str:
@@ -936,15 +973,13 @@ def gather(target_name):
     out_dir = vault_project_dir / "raw" / timestamp
     out_dir.mkdir(parents=True, exist_ok=True)
 
+    brief_url = f"{commander_api}/api/projects/{slug}/brief"
+    history_url = f"{commander_api}/api/sprints/history"
     health_data, _ = _safe_get(f"{commander_api}/api/health")
     health = health_data if isinstance(health_data, dict) else {}
 
-    brief_data, brief_err = _safe_get(
-        f"{commander_api}/api/projects/{slug}/brief"
-    )
-    history_data, history_err = _safe_get(
-        f"{commander_api}/api/sprints/history"
-    )
+    brief_data, brief_err = _safe_get(brief_url)
+    history_data, history_err = _safe_get(history_url)
 
     if isinstance(history_data, list):
         filtered_history = [
@@ -965,12 +1000,16 @@ def gather(target_name):
 
     sources = {
         "brief": {
-            "status": "ok" if brief_err == "" else "absent",
+            "status": _get_status(brief_url, brief_err),
             "error": brief_err,
+            "checked": brief_url,
+            "at": timestamp,
         },
         "sprints_history": {
-            "status": "ok" if history_err == "" else "absent",
+            "status": _get_status(history_url, history_err),
             "error": history_err,
+            "checked": history_url,
+            "at": timestamp,
         },
     }
 
@@ -1025,6 +1064,18 @@ def gather(target_name):
         }
     journal_result = _collect_journal_summary(journal_entries_str)
 
+    # Every source records when it was checked, and what was checked.
+    checked_paths = {"github": github_slug, "endpoints": str(local_path or ""),
+                     "code_index": str(local_path or ""), "spec": str(local_path or ""),
+                     "facts": github_slug}
+    if notion_db and notion_db != "<placeholder>":
+        checked_paths["notion_todos"] = notion_db
+    for name, entry in sources.items():
+        if isinstance(entry, dict):
+            entry.setdefault("at", timestamp)
+            if checked_paths.get(name):
+                entry.setdefault("checked", checked_paths[name])
+
     manifest = {
         "timestamp": timestamp,
         "target": target_name,
@@ -1047,7 +1098,7 @@ def gather(target_name):
         + len(filtered_history)
     )
     commander_result = {
-        "status": "ok" if commander_ok else "absent",
+        "status": "ok" if commander_ok else _get_status(brief_url, brief_err),
         "count": commander_count,
     }
 

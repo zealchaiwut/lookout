@@ -1,0 +1,9 @@
+{
+  "_note": "Recorded Commander responses and failures. No live HTTP is made by the tests that use this.",
+  "brief": {"name": "demo", "description": "Demo project. More.", "completed_todos": ["ship it"]},
+  "sprints_history": [{"slug": "demo", "sprint": 1}],
+  "errors": {
+    "timeout": "HTTPConnectionPool(host='localhost', port=8000): Read timed out. (read timeout=30)",
+    "refused": "HTTPConnectionPool(host='localhost', port=1): Max retries exceeded (Connection refused)"
+  }
+}

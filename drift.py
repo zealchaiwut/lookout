@@ -227,6 +227,8 @@ def detect_drift(
         evidence_path  : str — file path and/or git ref contradicting it
         suggested_fix  : str — plain text fix suggestion
     """
+    docs_manifest = docs_manifest if isinstance(docs_manifest, dict) else {}
+    brief = brief if isinstance(brief, dict) else {}  # brief is None when Commander was unreachable
     files = docs_manifest.get("files", [])
     migration_files = docs_manifest.get("migration_files", [])
 
@@ -300,13 +302,31 @@ def _run_cli(target_name: str, vault_dir: Path | None = None) -> Path:
     brief: dict = {}
     brief_path = snapshot_dir / "brief.json"
     if brief_path.exists():
-        raw = json.loads(brief_path.read_text())
-        brief = raw.get("brief", {})
+        try:
+            raw = json.loads(brief_path.read_text())
+        except ValueError:
+            raw = {}
+        brief = (raw.get("brief") if isinstance(raw, dict) else None) or {}
 
     flags = detect_drift(docs_manifest=docs_manifest, gitlog=gitlog, brief=brief)
 
     output_path = project_dir / "drift.md"
     emit_drift_md(flags=flags, output_path=output_path)
+
+    # The brief signal could not run when Commander was not read: say so in the
+    # note, with the date the brief was last good, rather than implying "no drift".
+    import source_status
+    try:
+        manifest = json.loads((snapshot_dir / "manifest.json").read_text())
+    except (OSError, ValueError):
+        manifest = {}
+    bsrc = (manifest.get("sources") or {}).get("brief") or {}
+    if bsrc and bsrc.get("status") != "ok":
+        reason, step = source_status.reason_and_next("Commander brief", bsrc)
+        lg = source_status.last_good_text(project_dir, "brief")
+        with open(output_path, "a") as fh:
+            fh.write(f"\n> **Partial:** {reason} The todo-still-open check was skipped "
+                     f"({lg}). Next: {step}\n")
     print(f"Wrote {output_path} ({len(flags)} flag(s))")
     return output_path
 
