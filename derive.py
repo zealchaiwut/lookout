@@ -56,6 +56,7 @@ TARGETS_YAML = REPO_ROOT / "targets.yaml"
 OK = "ok"
 SKIPPED = "skipped"
 ERROR = "error"
+TIMEOUT = "timeout"
 
 
 def _target_local_path(target: str, targets_yaml: Path = TARGETS_YAML) -> Path | None:
@@ -69,13 +70,14 @@ def _target_local_path(target: str, targets_yaml: Path = TARGETS_YAML) -> Path |
 
 
 def _run_stage(name: str, fn) -> dict:
-    """Run one derive stage, converting any failure into a result record."""
-    try:
-        detail = fn()
-        return {"stage": name, "status": OK, "detail": detail or ""}
-    except Exception as exc:
-        traceback.print_exc(file=sys.stderr)
-        return {"stage": name, "status": ERROR, "detail": f"{type(exc).__name__}: {exc}"}
+    """Run one derive stage with start/end/seconds logging and a time limit (#283).
+    Any failure or timeout becomes a result record; the rest still run."""
+    import stage_progress
+    status, val, secs = stage_progress.run_stage(name, fn, targets_yaml=TARGETS_YAML)
+    if status == "ok":
+        return {"stage": name, "status": OK, "detail": val or "", "seconds": round(secs, 1)}
+    return {"stage": name, "status": TIMEOUT if status == "timeout" else ERROR,
+            "detail": val, "seconds": round(secs, 1)}
 
 
 def derive_target(target: str, vault_dir: Path | None = None) -> list[dict]:
@@ -220,12 +222,13 @@ def print_summary(title: str, results: list[dict]) -> None:
     print(f"{'stage':<{name_w}}  {'status':<{status_w}}  detail")
     print("-" * (name_w + status_w + 28))
     for r in results:
-        print(f"{r['stage']:<{name_w}}  {r['status']:<{status_w}}  {r['detail']}")
+        secs = f" ({r['seconds']}s)" if "seconds" in r else ""
+        print(f"{r['stage']:<{name_w}}  {r['status']:<{status_w}}  {r['detail']}{secs}")
     print()
 
 
 def any_error(results: list[dict]) -> bool:
-    return any(r["status"] == ERROR for r in results)
+    return any(r["status"] in (ERROR, TIMEOUT) for r in results)
 
 
 def main() -> None:

@@ -18,6 +18,7 @@ Usage
 Or CLI:
     python todo_view.py <target-name> [--vault <vault_dir>] [--docs-todo <path>]
 """
+import stage_progress
 import sys
 from pathlib import Path
 
@@ -92,7 +93,7 @@ def write_todo_view(
 ) -> None:
     """Write todo-view.md to output_path."""
     content = generate_todo_view(notion_todos=notion_todos, docs_todo_content=docs_todo_content)
-    output_path.write_text(content)
+    stage_progress.atomic_write_text(output_path, content)
 
 
 # ---------------------------------------------------------------------------

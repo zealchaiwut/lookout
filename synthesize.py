@@ -26,6 +26,7 @@ Exit codes
 0 — success
 1 — configuration or usage error
 """
+import stage_progress
 import json
 import re
 import sys
@@ -759,7 +760,7 @@ def synthesize(target_name: str, vault_dir: Path | None = None) -> Path:
     )
 
     project_dir.mkdir(parents=True, exist_ok=True)
-    situation_path.write_text(content)
+    stage_progress.atomic_write_text(situation_path, content)
 
     # Verify notes.md was never touched
     if notes_bytes_before is not None:

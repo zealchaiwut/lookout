@@ -146,9 +146,15 @@ def run_stages(target, vault_dir, targets_yaml=None, llm_budget=0) -> dict:
 
 
 def _run(name, ctx):
-    try:
-        status, detail = _FUNCS[name](ctx)
-        return {"status": status, "detail": str(detail)}
-    except Exception as exc:
-        traceback.print_exc(file=sys.stderr)
-        return {"status": ERROR, "detail": f"{type(exc).__name__}: {exc}"}
+    import stage_progress
+    box = {}
+
+    def call():
+        box["r"] = _FUNCS[name](ctx)
+    status, val, secs = stage_progress.run_stage(
+        name, call, targets_yaml=ctx.get("targets_yaml"), label=f"{ctx['target']}/")
+    if status == "ok":
+        st, detail = box["r"]
+        return {"status": st, "detail": str(detail), "seconds": round(secs, 1)}
+    return {"status": ERROR if status == "error" else "timeout", "detail": val,
+            "seconds": round(secs, 1)}

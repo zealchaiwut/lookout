@@ -13,6 +13,7 @@ except on commander itself — where the sprint pipeline *is* the product.
 Usage:
     python project_flow.py <target> [--vault <dir>]
 """
+import stage_progress
 import argparse
 import json
 import re
@@ -308,7 +309,7 @@ def generate_flow(target: str, vault_dir: Path | None = None) -> Path:
         lines.append("_No markdown docs recorded in the latest snapshot._\n")
 
     out = project_dir / "flow.md"
-    out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    stage_progress.atomic_write_text(out, "\n".join(lines) + "\n")
     return out
 
 

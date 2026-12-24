@@ -22,6 +22,7 @@ Exit codes:
   0 — success
   1 — configuration error
 """
+import stage_progress
 import argparse
 import json
 import re
@@ -358,7 +359,7 @@ def generate_capability_card(
 
     # Token budget is a lint *warning*, not a hard cap. Trimming endpoints
     # used to hide the rest of the API from the card a reader actually opens.
-    cap_md_path.write_text(content)
+    stage_progress.atomic_write_text(cap_md_path, content)
     return cap_md_path
 
 

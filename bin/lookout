@@ -93,6 +93,11 @@ def _extract_llm_backend(argv):
 
 
 def main():
+    for _s in (sys.stdout, sys.stderr):  # #283: stage progress must never sit in a buffer
+        try:
+            _s.reconfigure(line_buffering=True)
+        except Exception:
+            pass
     backend = _extract_llm_backend(sys.argv)
     if backend:
         import llm as llm_module

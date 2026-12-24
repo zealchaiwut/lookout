@@ -115,10 +115,17 @@ def run(projects, options, vault, out_dir, targets_yaml=None, runners=None, clai
             for p in projects:
                 ctx = dict(ctx_base, project=p, projects=list(projects),
                            progress=lambda done, total, k=key: _note(k, f"{done} of {total} shots"))
-                try:
-                    state, note = fns[key](ctx)
-                except Exception as exc:
-                    state, note = FAILED, f"{type(exc).__name__}: {exc}"
+                import stage_progress
+                res = {}
+                st_, val_, _secs = stage_progress.run_stage(
+                    key, lambda: res.setdefault("r", fns[key](ctx)),
+                    targets_yaml=targets_yaml, label=f"{p}/")
+                if st_ == "ok":
+                    state, note = res["r"]
+                elif st_ == stage_progress.TIMEOUT:
+                    state, note = FAILED, val_
+                else:
+                    state, note = FAILED, val_
                 states.append(state)
                 if note:
                     notes.append(note if len(projects) == 1 else f"{p}: {note}")
@@ -280,6 +287,21 @@ def _default_runners():
 _MARK = {DONE: "✓", RUNNING: "•", FAILED: "!", NEEDS_LOGIN: "!", SKIPPED: "–", PENDING: "·"}
 
 
+def render_current(st: dict) -> str:
+    """One line naming the stage running now and how long it has run."""
+    import html
+    import stage_progress
+    if not st.get("running"):
+        return ""
+    cur = stage_progress.current()
+    if cur:
+        txt = f"Current stage: {cur['stage']} ({stage_progress.elapsed(cur)}s)"
+    else:
+        run = next((s for s in st.get("steps", []) if s["state"] == RUNNING), None)
+        txt = f"Current stage: {run['label']}" if run else "Starting…"
+    return f'<p class="rs-current" role="status">{html.escape(txt)}</p>'
+
+
 def render_steps(st: dict) -> str:
     import html
     lis = []
@@ -309,7 +331,7 @@ def render_status_page(st: dict, next_href: str = "/") -> bytes:
 <style>body{{font-family:-apple-system,sans-serif;margin:2rem;color:#222}}
 .rs-steps{{list-style:none;padding:0;max-width:34rem}}.rs-step{{display:flex;gap:12px;padding:8px 0;border-bottom:1px solid #eee}}
 .rs-label{{flex:1}}.rs-note{{font:12px monospace;color:#555}}.rs-failed,.rs-needs_login{{color:#bf4520}}</style>
-</head><body><h1>{head}</h1>{steps}{login}{back}</body></html>""".encode("utf-8")
+</head><body><h1>{head}</h1>{render_current(st)}{steps}{login}{back}</body></html>""".encode("utf-8")
 
 
 # ---- fast resync (#273) -------------------------------------------------------------
