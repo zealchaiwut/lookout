@@ -56,14 +56,15 @@ TARGETS_YAML = REPO_ROOT / "targets.yaml"
 OK = "ok"
 SKIPPED = "skipped"
 ERROR = "error"
+TIMEOUT = "timeout"
 
 
 def _target_local_path(target: str, targets_yaml: Path = TARGETS_YAML) -> Path | None:
     try:
         with open(targets_yaml) as fh:
             data = yaml.safe_load(fh) or {}
-        local = (data.get("targets", {}).get(target) or {}).get("local")
-        return Path(local).expanduser() if local else None
+        import repo_cache
+        return repo_cache.read_path(target, data.get("targets", {}).get(target))
     except Exception:
         return None
 
@@ -79,26 +80,20 @@ STAGE_NOTES = {
 
 
 def _run_stage(name: str, fn, note_path: Path | None = None) -> dict:
-    """Run one derive stage, converting any failure into a result record.
-
-    On failure the stage's previous note (if any) is marked stale with its date,
-    so a crashed stage never leaves an old note that reads as current.
-    """
-    try:
-        detail = fn()
+    """Run one derive stage with start/end/seconds logging and a time limit (#283).
+    Any failure or timeout becomes a result record; the rest still run. On
+    failure the stage's previous note is marked stale with its date (#280)."""
+    import stage_progress
+    import source_status
+    status, val, secs = stage_progress.run_stage(name, fn, targets_yaml=TARGETS_YAML)
+    if status == "ok":
         if note_path is not None:
-            import source_status
             source_status.clear_stale(note_path)
-        return {"stage": name, "status": OK, "detail": detail or ""}
-    except BaseException as exc:
-        if isinstance(exc, (KeyboardInterrupt,)):
-            raise
-        traceback.print_exc(file=sys.stderr)
-        if note_path is not None:
-            import source_status
-            source_status.mark_stale(
-                note_path, f"{name} failed ({type(exc).__name__}: {exc}).")
-        return {"stage": name, "status": ERROR, "detail": f"{type(exc).__name__}: {exc}"}
+        return {"stage": name, "status": OK, "detail": val or "", "seconds": round(secs, 1)}
+    if note_path is not None:
+        source_status.mark_stale(note_path, f"{name} {status} ({val}).")
+    return {"stage": name, "status": TIMEOUT if status == "timeout" else ERROR,
+            "detail": val, "seconds": round(secs, 1)}
 
 
 def derive_target(target: str, vault_dir: Path | None = None) -> list[dict]:
@@ -247,7 +242,8 @@ def print_summary(title: str, results: list[dict]) -> None:
     print(f"{'stage':<{name_w}}  {'status':<{status_w}}  detail")
     print("-" * (name_w + status_w + 28))
     for r in results:
-        print(f"{r['stage']:<{name_w}}  {r['status']:<{status_w}}  {r['detail']}")
+        secs = f" ({r['seconds']}s)" if "seconds" in r else ""
+        print(f"{r['stage']:<{name_w}}  {r['status']:<{status_w}}  {r['detail']}{secs}")
     print()
 
 
@@ -267,7 +263,7 @@ def snapshot_partial(target: str, vault_dir: Path | None = None) -> list[str]:
 
 
 def any_error(results: list[dict]) -> bool:
-    return any(r["status"] == ERROR for r in results)
+    return any(r["status"] in (ERROR, TIMEOUT) for r in results)
 
 
 def main() -> None:

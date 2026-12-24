@@ -26,6 +26,7 @@ Exit codes
 0 — success
 1 — configuration or usage error
 """
+import stage_progress
 import json
 import re
 import sys
@@ -523,11 +524,14 @@ def _render_situation(
     registry_open: list | None = None,
     registry_resolved: list | None = None,
     spec_badge: str = "",
+    source_commit: str = "",
 ) -> str:
     lines = [
         "---",
         f"target: {target}",
         f'run: "{run}"',
+        f'snapshot: "{snapshot_name}"',
+        f'source_commit: "{source_commit}"',
         f"sources_ok: {'true' if sources_ok else 'false'}",
         "---",
         "",
@@ -769,10 +773,11 @@ def synthesize(target_name: str, vault_dir: Path | None = None) -> Path:
         registry_open=registry_open,
         registry_resolved=registry_resolved,
         spec_badge=spec_badge,
+        source_commit=str((manifest or {}).get("read_commit") or (manifest or {}).get("sha") or ""),
     )
 
     project_dir.mkdir(parents=True, exist_ok=True)
-    situation_path.write_text(content)
+    stage_progress.atomic_write_text(situation_path, content)
 
     # Verify notes.md was never touched
     if notes_bytes_before is not None:

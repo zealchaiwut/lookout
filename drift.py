@@ -21,6 +21,7 @@ Usage
 Or CLI:
     python drift.py <target-name> [--vault <vault_dir>]
 """
+import stage_progress
 import re
 import sys
 from pathlib import Path
@@ -268,7 +269,7 @@ def emit_drift_md(flags: list[dict], output_path: Path) -> None:
             lines.append("")
             lines.append(f"**Suggested fix:** {flag['suggested_fix']}")
             lines.append("")
-    output_path.write_text("\n".join(lines))
+    stage_progress.atomic_write_text(output_path, "\n".join(lines))
 
 
 # ---------------------------------------------------------------------------

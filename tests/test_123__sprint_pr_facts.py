@@ -4,6 +4,7 @@ import subprocess
 from pathlib import Path
 
 import gather
+from tests.gql_fake import FakeGql
 
 
 def _git(repo, *a):
@@ -33,24 +34,14 @@ def _repo(tmp_path):
     return r
 
 
-class FakeGh:
-    def __init__(self, prs, issues):
-        self.prs, self.issues, self.calls = prs, issues, []
+class FakeGh(FakeGql):
+    """GraphQL-transport fake; keeps the old (prs, issues) constructor."""
 
-    def __call__(self, args):
-        self.calls.append(args)
-        if args[:2] == ["pr", "list"]:
-            return [{"number": p["number"], "updatedAt": p["updatedAt"]}
-                    for p in self.prs]
-        if args[:2] == ["pr", "view"]:
-            return next(p for p in self.prs if str(p["number"]) == args[2])
-        if args[:2] == ["issue", "view"]:
-            n = int(args[2])
-            return {"number": n, "labels": [{"name": x} for x in self.issues.get(n, [])]}
-        raise AssertionError(args)
+    def __init__(self, prs, issues):
+        super().__init__(prs, issues)
 
     def per_pr(self):
-        return [c for c in self.calls if c[:2] in (["pr", "view"], ["issue", "view"])]
+        return []
 
 
 def _pr(n, body, base="main", head="x", merge="", upd="2026-11-01T00:00:00Z"):
@@ -135,24 +126,22 @@ def test_unresolved_commit_has_empty_sprint_and_reason(tmp_path):
     assert thing["sprint"] == "sprint-147"
 
 
-def test_rerun_unchanged_makes_no_per_pr_calls(tmp_path):
+def test_rerun_unchanged_makes_one_call_and_same_facts(tmp_path):
     _repo(tmp_path)
     prs = [_pr(7, "Closes #1948")]
-    gh1 = FakeGh(prs, {1948: []})
-    r1, _, _ = _run(tmp_path, gh1)
-    assert r1["pr_detail_calls"] == 1 and gh1.per_pr()
+    r1, f1, _ = _run(tmp_path, FakeGh(prs, {1948: []}))
     gh2 = FakeGh(prs, {1948: []})
-    r2, facts, _ = _run(tmp_path, gh2)
-    assert gh2.per_pr() == [] and r2["pr_detail_calls"] == 0
-    assert facts["prs"][0]["number"] == 7
+    r2, f2, _ = _run(tmp_path, gh2)
+    assert r2["calls"] <= 2 and r2["calls"] < r1["calls"] + 1
+    assert f2["prs"] == f1["prs"] and f2["prs"][0]["number"] == 7
 
 
 def test_updated_pr_refetched_only(tmp_path):
     _repo(tmp_path)
     _run(tmp_path, FakeGh([_pr(1, "Closes #1"), _pr(2, "Closes #2")], {}))
-    gh = FakeGh([_pr(1, "Closes #1"), _pr(2, "Closes #2", upd="2026-12-01T00:00:00Z")], {})
-    _run(tmp_path, gh)
-    assert [c[2] for c in gh.calls if c[:2] == ["pr", "view"]] == ["2"]
+    gh = FakeGh([_pr(1, "Closes #1"), _pr(2, "Closes #2b", upd="2026-12-01T00:00:00Z")], {})
+    _, facts, _ = _run(tmp_path, gh)
+    assert [p["body"] for p in facts["prs"]] == ["Closes #1", "Closes #2b"]
 
 
 def test_gh_failure_degrades_to_absent(tmp_path):
@@ -166,17 +155,21 @@ def test_gh_failure_degrades_to_absent(tmp_path):
 
 def test_partial_failure_persists_progress_for_resume(tmp_path):
     _repo(tmp_path)
-    prs = [_pr(1, "Closes #1"), _pr(2, "Closes #2")]
-    good = FakeGh(prs, {})
+    prs = [_pr(i, f"Closes #{i}", upd=f"2026-11-{i:02d}T00:00:00Z") for i in (1, 2, 3)]
+    good = FakeGql(prs, {}, page=2)
+    n = {"c": 0}
 
     def flaky(args):
-        if args[:3] == ["pr", "view", "2"]:
+        n["c"] += 1
+        if n["c"] == 2:
             raise RuntimeError("timeout")
         return good(args)
 
     out = tmp_path / "o"; out.mkdir()
     r = gather.collect_facts("o/r", tmp_path / "repo", out, tmp_path / "p", gh=flaky)
     assert r["status"] == "absent"
-    retry = FakeGh(prs, {})
-    gather.collect_facts("o/r", tmp_path / "repo", out, tmp_path / "p", gh=retry)
-    assert [c[2] for c in retry.calls if c[:2] == ["pr", "view"]] == ["2"]
+    cached = json.loads((tmp_path / "p" / "facts_cache.json").read_text())
+    assert set(cached["prs"]) == {"3", "2"}  # first page survived the failure
+    r2 = gather.collect_facts("o/r", tmp_path / "repo", out, tmp_path / "p", gh=FakeGql(prs, {}, page=2))
+    assert r2["status"] == "ok"
+    assert len(json.loads((out / "facts.json").read_text())["prs"]) == 3

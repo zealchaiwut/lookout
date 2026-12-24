@@ -1,0 +1,96 @@
+{
+ "project": "perf-coach",
+ "questions": [
+  {
+   "id": 1,
+   "question": "What is perf-coach for?",
+   "expect": [
+    "training",
+    "race",
+    "coach"
+   ],
+   "match": "any"
+  },
+  {
+   "id": 2,
+   "question": "What are the main pages Lookout shows for perf-coach?",
+   "expect": [
+    "features",
+    "screens",
+    "wiki",
+    "findings"
+   ],
+   "match": "all"
+  },
+  {
+   "id": 3,
+   "question": "Which confirmed features does perf-coach have?",
+   "expect": [
+    "race finish estimate",
+    "plan-matching",
+    "activity sync"
+   ],
+   "match": "all"
+  },
+  {
+   "id": 4,
+   "question": "Where does a run get matched to a plan?",
+   "expect": [
+    "plan-matching"
+   ],
+   "match": "all"
+  },
+  {
+   "id": 5,
+   "question": "What does the race finish estimate depend on?",
+   "expect": [
+    "training load"
+   ],
+   "match": "all"
+  },
+  {
+   "id": 6,
+   "question": "What training-load measures are documented (e.g. ACWR, Banister)?",
+   "expect": [
+    "acwr",
+    "banister"
+   ],
+   "match": "all"
+  },
+  {
+   "id": 7,
+   "question": "Which wiki pages exist for perf-coach?",
+   "expect": [
+    "plan-matching",
+    "race-finish-estimate",
+    "training-load"
+   ],
+   "match": "any"
+  },
+  {
+   "id": 8,
+   "question": "What is broken now: list open findings, or say there are none recorded.",
+   "expect": [
+    "finding"
+   ],
+   "match": "any"
+  },
+  {
+   "id": 9,
+   "question": "Which settings or runtimes are named (Render, Neon, Mac Mini)?",
+   "expect": [
+    "render",
+    "neon"
+   ],
+   "match": "any"
+  },
+  {
+   "id": 10,
+   "question": "How many suggested features are waiting for review?",
+   "expect": [
+    "151"
+   ],
+   "match": "all"
+  }
+ ]
+}

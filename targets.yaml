@@ -11,19 +11,19 @@ targets:
   asset-studio:
     commander_slug: asset-studio
     github: zealchaiwut/asset-studio
-    local: ~/dev/asset-studio/uat
+    local: ~/dev/asset-studio/uat   # optional fallback; Lookout reads its own clone (#281)
   commander:
     commander_slug: commander
     github: zealchaiwut/commander
-    local: ~/dev/commander/uat
+    local: ~/dev/commander/uat   # optional fallback; Lookout reads its own clone (#281)
   crux:
     commander_slug: crux
     github: zealchaiwut/crux
-    local: ~/dev/crux/uat
+    local: ~/dev/crux/uat   # optional fallback; Lookout reads its own clone (#281)
   perf-coach:
     commander_slug: perf-coach
     github: zealchaiwut/perf-coach
-    local: ~/dev/perf-coach/uat
+    local: ~/dev/perf-coach/uat   # optional fallback; Lookout reads its own clone (#281)
     runtimes:
       render: "Render.com web service"
       neon: "Neon serverless Postgres"
@@ -41,8 +41,8 @@ targets:
   viral-radar:
     commander_slug: viral-radar
     github: zealchaiwut/viral-radar
-    # Flat layout — the repo is the clone; there is no uat/ subdirectory.
-    local: ~/dev/viral-radar
+    # Code lives in uat/ (not the repo root). Optional fallback; Lookout reads its own clone (#281).
+    local: ~/dev/viral-radar/uat
     runtimes:
       mac-mini: "Local Mac Mini (launchd jobs)"
       external: "Third-party service called over HTTP"

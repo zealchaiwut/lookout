@@ -10,6 +10,13 @@ _DIAGRAM_TESTS = ("106", "107", "108", "163", "168", "173", "174", "175", "182",
 import pytest  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def _isolated_repo_cache(tmp_path, monkeypatch):
+    # #281: never read or fetch the real per-target clone cache from tests.
+    monkeypatch.setenv("LOOKOUT_REPO_CACHE", str(tmp_path / "_repo_cache"))
+    monkeypatch.setenv("LOOKOUT_NO_FETCH", "1")
+
+
 @pytest.fixture(autouse=True, scope="module")
 def _diagrams_on_for_diagram_tests(request):
     mod = request.module.__name__

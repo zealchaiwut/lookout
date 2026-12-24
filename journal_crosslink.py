@@ -28,6 +28,8 @@ from pathlib import Path
 
 import yaml
 
+import stage_progress
+
 REPO_ROOT = Path(__file__).parent
 TARGETS_YAML = REPO_ROOT / "targets.yaml"
 
@@ -148,7 +150,7 @@ def _append_index_rows(index_path: Path, entries: list, target_name: str) -> Non
         if content and not content.endswith("\n"):
             content += "\n"
         content += "\n".join(new_rows) + "\n"
-        index_path.write_text(content)
+        stage_progress.atomic_write_text(index_path, content)
 
 
 def crosslink(
