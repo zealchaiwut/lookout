@@ -47,6 +47,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -154,6 +155,7 @@ def _read_pinned_idea_issues(ideas_dir: Path, target_name: str) -> set:
 
 def _fetch_issue_by_number(slug: str, number: int, fields: str) -> dict | None:
     """Fetch a single issue by exact number via gh issue view. Returns None on failure."""
+    _GH_CALLS["n"] += 1
     result = subprocess.run(
         ["gh", "issue", "view", str(number), "--repo", slug, "--json", fields],
         capture_output=True, text=True,
@@ -166,8 +168,12 @@ def _fetch_issue_by_number(slug: str, number: int, fields: str) -> dict | None:
     return None
 
 
+_GH_CALLS = {"n": 0}  # gh invocations made by _collect_gh; reset per run
+
+
 def _gh_list(resource: str, slug: str, state: str, fields: str, limit: int) -> list:
     """Run one gh <resource> list call and return parsed JSON (empty list on failure)."""
+    _GH_CALLS["n"] += 1
     result = subprocess.run(
         ["gh", resource, "list", "--repo", slug, "--state", state,
          "--json", fields, "--limit", str(limit)],
@@ -192,6 +198,8 @@ def _collect_gh(slug: str, out_dir: Path, pinned_numbers: set | None = None) -> 
     Returns a sources entry dict including pinned_requested and pinned_resolved
     counts so silent lookup failures are visible in manifest.json.
     """
+    _GH_CALLS["n"] = 0
+    t0 = time.monotonic()
     try:
         _fields = "number,title,state,labels,assignees,createdAt,updatedAt"
 
@@ -224,14 +232,18 @@ def _collect_gh(slug: str, out_dir: Path, pinned_numbers: set | None = None) -> 
             "error": "",
             "pinned_requested": pinned_requested,
             "pinned_resolved": pinned_resolved,
+            "calls": _GH_CALLS["n"],
+            "seconds": round(time.monotonic() - t0, 3),
         }
 
     except FileNotFoundError:
         return {"status": "absent", "error": "gh CLI not found",
-                "pinned_requested": 0, "pinned_resolved": 0}
+                "pinned_requested": 0, "pinned_resolved": 0,
+                "calls": _GH_CALLS["n"], "seconds": round(time.monotonic() - t0, 3)}
     except Exception as exc:
         return {"status": "absent", "error": str(exc),
-                "pinned_requested": 0, "pinned_resolved": 0}
+                "pinned_requested": 0, "pinned_resolved": 0,
+                "calls": _GH_CALLS["n"], "seconds": round(time.monotonic() - t0, 3)}
 
 
 # ---------------------------------------------------------------------------
@@ -379,69 +391,169 @@ def _load_facts_cache(path: Path) -> dict:
     return {"prs": {}, "issues": {}}
 
 
+_GQL_PAGE = 100
+_PR_NODE = (
+    "number title body mergedAt updatedAt baseRefName headRefName "
+    "mergeCommit { oid } "
+    "files(first: 100) { nodes { path } } "
+    "labels(first: 50) { nodes { name } } "
+    "closingIssuesReferences(first: 50) { nodes { number } }"
+)
+_PR_PAGE_QUERY = (
+    "query($owner:String!,$name:String!,$after:String){repository(owner:$owner,name:$name){"
+    "pullRequests(states:MERGED,first:%d,after:$after,orderBy:{field:UPDATED_AT,direction:DESC}){"
+    "pageInfo{hasNextPage endCursor} nodes{%s}}}}" % (_GQL_PAGE, _PR_NODE)
+)
+_ISSUE_PAGE_QUERY = (
+    "query($owner:String!,$name:String!,$after:String,$since:DateTime){repository(owner:$owner,name:$name){"
+    "issues(first:%d,after:$after,filterBy:{since:$since},orderBy:{field:UPDATED_AT,direction:DESC}){"
+    "pageInfo{hasNextPage endCursor} nodes{number updatedAt labels(first:50){nodes{name}}}}}}" % _GQL_PAGE
+)
+
+
+def _gql(gh, stats: dict, query: str, **variables) -> dict:
+    """One `gh api graphql` call; counts the call and raises on GraphQL errors."""
+    args = ["api", "graphql", "-f", f"query={query}"]
+    for k, v in variables.items():
+        if v is not None:
+            args += ["-f", f"{k}={v}"]
+    stats["calls"] += 1
+    res = gh(args) or {}
+    if res.get("errors"):
+        raise RuntimeError("graphql: " + str(res["errors"][0].get("message", res["errors"])))
+    return res.get("data") or {}
+
+
+def _gql_pages(gh, stats, query, field, owner, name, stop_at=None, **extra):
+    """Yield node lists page by page, newest-updated first.
+
+    Stops once a page reaches items not newer than `stop_at` (the last good
+    sync), so a rerun on an unchanged repo costs one call.
+    """
+    after = None
+    while True:
+        data = _gql(gh, stats, query, owner=owner, name=name, after=after, **extra)
+        conn = ((data.get("repository") or {}).get(field)) or {}
+        nodes = conn.get("nodes") or []
+        yield nodes
+        info = conn.get("pageInfo") or {}
+        if not info.get("hasNextPage"):
+            return
+        if stop_at and nodes and (nodes[-1].get("updatedAt") or "") <= stop_at:
+            return
+        after = info.get("endCursor")
+
+
+def _nodes(conn) -> list:
+    return (conn.get("nodes") if isinstance(conn, dict) else conn) or []
+
+
+def _names(conn) -> list:
+    if isinstance(conn, dict):
+        conn = conn.get("nodes") or []
+    return [x.get("name", x) if isinstance(x, dict) else x for x in conn or []]
+
+
+def _save_cache(path: Path, cache: dict) -> None:
+    """Crash-safe write: temp file + atomic rename, so a kill never truncates."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(cache, indent=2, sort_keys=True))
+    os.replace(tmp, path)
+
+
+def _fetch_issue_labels(gh, stats, owner, name, numbers) -> dict:
+    """Labels for specific issues, batched into aliased graphql calls."""
+    out = {}
+    numbers = sorted(numbers)
+    for i in range(0, len(numbers), 50):
+        chunk = numbers[i:i + 50]
+        body = " ".join(f"i{n}: issue(number:{n}){{number labels(first:50){{nodes{{name}}}}}}"
+                        for n in chunk)
+        q = ("query($owner:String!,$name:String!){repository(owner:$owner,name:$name){%s}}"
+             % body)
+        data = _gql(gh, stats, q, owner=owner, name=name)
+        repo = data.get("repository") or {}
+        for n in chunk:
+            node = repo.get(f"i{n}")
+            if node:
+                out[str(n)] = {"labels": _names(node.get("labels"))}
+    return out
+
+
 def collect_facts(slug: str, local_path, out_dir: Path,
                   vault_project_dir: Path, gh=None) -> dict:
     """Collect PR / issue / commit facts and resolve a sprint for each change.
 
-    Incremental: one `gh pr list` call names every merged PR with its
-    updatedAt; per-PR detail (and referenced-issue labels) is fetched only for
-    PRs that are new or changed versus the cache, so a rerun on an unchanged
-    repo makes no per-PR calls. Writes facts.json to out_dir and the cache to
-    <vault_project_dir>/facts_cache.json. Returns a sources entry dict.
+    Reads merged PRs and issues in pages through `gh api graphql`, with every
+    fact field in the same query. Incremental: the cache keeps a per-source
+    "synced" watermark (newest updatedAt of the last fully good run) and later
+    runs stop paging once they reach items older than it. The cache is written
+    atomically after every page, so a killed run resumes. Writes facts.json to
+    out_dir and the cache to <vault_project_dir>/facts_cache.json. Returns a
+    sources entry dict including graphql `calls` and `seconds`.
     """
     gh = gh or _gh_json
-    stats = {"pr_detail_calls": 0, "issue_calls": 0}
+    stats = {"calls": 0}
+    t0 = time.monotonic()
+
+    def _done(entry):
+        entry["calls"] = stats["calls"]
+        entry["seconds"] = round(time.monotonic() - t0, 3)
+        return entry
+
     try:
+        owner, _, repo_name = slug.partition("/")
         cache_path = Path(vault_project_dir) / _FACTS_CACHE_NAME
         cache = _load_facts_cache(cache_path)
+        synced = cache.get("synced") if isinstance(cache.get("synced"), dict) else {}
+        pr_since, issue_since = synced.get("prs"), synced.get("issues")
+        newest_pr = newest_issue = ""
 
-        listing = gh(["pr", "list", "--repo", slug, "--state", "merged",
-                      "--json", "number,updatedAt", "--limit", str(_PR_LIMIT)]) or []
-        try:
-            for entry in listing:
-                key = str(entry["number"])
-                cached = cache["prs"].get(key)
-                if cached and cached.get("updatedAt") == entry.get("updatedAt"):
-                    continue
-                d = gh(["pr", "view", key, "--repo", slug, "--json", _PR_DETAIL_FIELDS])
-                stats["pr_detail_calls"] += 1
-                if not d:
-                    continue
+        for nodes in _gql_pages(gh, stats, _PR_PAGE_QUERY, "pullRequests",
+                                owner, repo_name, stop_at=pr_since):
+            for d in nodes:
+                upd = d.get("updatedAt") or ""
+                newest_pr = max(newest_pr, upd)
                 linked = set(parse_linked_issues(d.get("body") or ""))
                 linked |= set(parse_linked_issues(d.get("title") or ""))
-                for ref in d.get("closingIssuesReferences") or []:
+                for ref in _nodes(d.get("closingIssuesReferences")):
                     linked.add(int(ref["number"]))
-                cache["prs"][key] = {
+                cache["prs"][str(d["number"])] = {
                     "number": d["number"],
-                    "title": d.get("title", ""),
-                    "body": d.get("body", ""),
+                    "title": d.get("title") or "",
+                    "body": d.get("body") or "",
                     "mergedAt": d.get("mergedAt"),
-                    "updatedAt": d.get("updatedAt") or entry.get("updatedAt"),
-                    "files": [f.get("path", f) if isinstance(f, dict) else f
-                              for f in d.get("files") or []],
-                    "labels": [l.get("name", l) if isinstance(l, dict) else l
-                               for l in d.get("labels") or []],
-                    "baseRefName": d.get("baseRefName", ""),
-                    "headRefName": d.get("headRefName", ""),
+                    "updatedAt": upd,
+                    "files": [f.get("path") for f in _nodes(d.get("files"))],
+                    "labels": _names(d.get("labels")),
+                    "baseRefName": d.get("baseRefName") or "",
+                    "headRefName": d.get("headRefName") or "",
                     "mergeCommit": (d.get("mergeCommit") or {}).get("oid", ""),
                     "linked_issues": sorted(linked),
                 }
-                for n in sorted(linked):
-                    try:
-                        iss = gh(["issue", "view", str(n), "--repo", slug,
-                                  "--json", "number,labels"])
-                    except Exception:
-                        continue
-                    stats["issue_calls"] += 1
-                    if iss:
-                        cache["issues"][str(n)] = {
-                            "labels": [l.get("name", l) if isinstance(l, dict) else l
-                                       for l in iss.get("labels") or []]}
+            _save_cache(cache_path, cache)
 
-        finally:
-            # Persist progress even when gh fails mid-run, so a retry resumes.
-            cache_path.parent.mkdir(parents=True, exist_ok=True)
-            cache_path.write_text(json.dumps(cache, indent=2, sort_keys=True))
+        linked_all = {n for pr in cache["prs"].values() for n in pr["linked_issues"]}
+        # Issues changed since the last good run: refresh labels of cached ones.
+        for nodes in _gql_pages(gh, stats, _ISSUE_PAGE_QUERY, "issues", owner,
+                                repo_name, stop_at=issue_since, since=issue_since):
+            for it in nodes:
+                newest_issue = max(newest_issue, it.get("updatedAt") or "")
+                if it["number"] in linked_all:
+                    cache["issues"][str(it["number"])] = {
+                        "labels": _names(it.get("labels"))}
+            _save_cache(cache_path, cache)
+        # Linked issues still unknown (e.g. new PR closing an old issue).
+        missing = [n for n in linked_all if str(n) not in cache["issues"]]
+        if missing:
+            cache["issues"].update(
+                _fetch_issue_labels(gh, stats, owner, repo_name, missing))
+
+        # Only a fully good run advances the watermark.
+        cache["synced"] = {"prs": newest_pr or pr_since,
+                           "issues": newest_issue or issue_since}
+        _save_cache(cache_path, cache)
 
         issue_labels = {int(k): v.get("labels", []) for k, v in cache["issues"].items()}
         bulk = parse_bulk_create_sprints(Path(local_path)) if local_path else {}
@@ -485,12 +597,12 @@ def collect_facts(slug: str, local_path, out_dir: Path,
                                                       key=lambda kv: int(kv[0]))},
                    "changes": changes}
         (Path(out_dir) / "facts.json").write_text(json.dumps(payload, indent=2))
-        return {"status": "ok", "error": "", "prs": len(cache["prs"]),
-                "changes": len(changes), **stats}
+        return _done({"status": "ok", "error": "", "prs": len(cache["prs"]),
+                      "changes": len(changes)})
     except FileNotFoundError:
-        return {"status": "absent", "error": "gh CLI not found", **stats}
+        return _done({"status": "absent", "error": "gh CLI not found"})
     except Exception as exc:
-        return {"status": "absent", "error": str(exc), **stats}
+        return _done({"status": "absent", "error": str(exc)})
 
 
 def _git_short_sha(local_path: Path) -> str:
@@ -994,6 +1106,8 @@ def gather(target_name):
             "error": gh_result.get("error", ""),
             "pinned_requested": gh_result.get("pinned_requested", 0),
             "pinned_resolved": gh_result.get("pinned_resolved", 0),
+            "calls": gh_result.get("calls", 0),
+            "seconds": gh_result.get("seconds", 0),
         }
         sources["facts"] = collect_facts(
             github_slug, local_path, out_dir, vault_project_dir)
