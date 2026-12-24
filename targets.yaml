@@ -22,6 +22,9 @@ targets:
       start_page: /
       routes: auto
       samples: {}   # fill ids as routes need them, e.g. {sprint_id: 43}
+    state:   # #290: only routes that exist (see code index); GET only
+      checks:
+        - {url: /api/health, field: status, label: Health route answers}
   crux:
     commander_slug: crux
     github: zealchaiwut/crux
@@ -40,6 +43,10 @@ targets:
         account: lookout-test
         test_login_path: /auth/test-login   # POST with Authorization: Bearer <token>
         token_env: LOOKOUT_UAT_TOKEN        # env var name only; value never stored here
+    state:   # #290
+      settings: [LOOKOUT_UAT_TOKEN]   # names only; values never read into the repo
+      checks:
+        - {url: /api/health, field: status, label: Health route answers}
     runtimes:
       render: "Render.com web service"
       neon: "Neon serverless Postgres"
@@ -67,6 +74,10 @@ targets:
       login:
         account: lookout-capture   # Basic username (any username is accepted)
         password_env: VR_AUTH_PASSWORD
+    state:   # #290
+      settings: [VR_AUTH_PASSWORD]
+      checks:
+        - {url: /api/v2/nav-counts, field: accounts, label: Accounts, limit: 1}
     runtimes:
       mac-mini: "Local Mac Mini (launchd jobs)"
       external: "Third-party service called over HTTP"

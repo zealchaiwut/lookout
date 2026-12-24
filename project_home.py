@@ -568,6 +568,14 @@ def render_recent_changes(vault_dir: Path, project: str, targets_yaml: Path | No
             + f'</ul><p><a href="../notes/projects/{esc(project)}/changelog.html">Full history</a></p></section>')
 
 
+def _state_block(vault_dir: Path, project: str) -> str:
+    try:
+        import state_checks
+        return state_checks.render(vault_dir, project)
+    except Exception:
+        return ""
+
+
 def render_body(vault_dir: Path, project: str, situation_href: str | None = None,
                 targets_yaml: Path | None = None, trace_page: bool = True) -> str:
     esc = html.escape
@@ -597,6 +605,7 @@ def render_body(vault_dir: Path, project: str, situation_href: str | None = None
         f'<div class="ph-source">{esc(origin)}</div>'
         f'<div class="ph-chips">{"".join(chips)}</div></section>'
         + render_start_here(vault_dir, project)
+        + _state_block(vault_dir, project)
         + render_known_issues(vault_dir, project)
         + "".join(h for _, h in main if h)
         + '</div><aside class="ph-side" aria-label="Recent changes and data sources">'
