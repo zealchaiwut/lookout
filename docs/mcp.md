@@ -50,3 +50,12 @@ The same functions, no MCP SDK needed:
 ## Checks
 
     .venv-mcp/bin/python scripts/mcp_smoke.py
+
+## Newcomer test (#286)
+`scripts/newcomer_eval.py <commander|perf-coach|viral-radar>` hands a fresh `claude-ica` agent a temp
+folder holding only that project's rendered Lookout pages (never the source), asks the 10 questions in
+`docs/newcomer_eval/<project>.json`, scores the answers against the checked `expect` terms and appends
+`{date, score, out_of, pages_opened, unanswered}` to `vault/newcomer-eval/<project>.json`.
+Hand-run only, one agent at a time; it prints the expected number of model calls (1) and asks first.
+Build the site first (`--site DIR`, default `site/`). `--from-recorded FILE` scores a saved
+stream-json transcript with no model call. Record the three baselines before Sprint 43 starts.

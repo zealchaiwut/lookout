@@ -1,0 +1,4 @@
+{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"file_path":"/tmp/x/index.html"}}]}}
+{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"file_path":"/tmp/x/wiki/index.html"}}]}}
+{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"file_path":"/tmp/x/wiki/index.html"}}]}}
+{"type":"result","result":"```json\n{\"1\": \"A viral radar for social posts.\", \"2\": \"Features, Screens, Wiki and Findings pages.\", \"3\": \"Apify collector, watchlist, niche recipe.\", \"4\": \"UNANSWERED\", \"5\": \"Beta opt in and fb public groups, both 2026-08-21.\", \"6\": \"fb public groups deferred.\", \"7\": \"No confirmed features yet.\", \"8\": \"No findings recorded.\", \"9\": \"\", \"10\": \"Wrong thing entirely\"}\n```"}

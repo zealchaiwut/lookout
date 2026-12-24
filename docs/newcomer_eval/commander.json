@@ -1,0 +1,99 @@
+{
+ "project": "commander",
+ "questions": [
+  {
+   "id": 1,
+   "question": "What is commander for?",
+   "expect": [
+    "ticket",
+    "sprint",
+    "agent"
+   ],
+   "match": "any"
+  },
+  {
+   "id": 2,
+   "question": "What are the main pages Lookout shows for commander?",
+   "expect": [
+    "features",
+    "screens",
+    "wiki",
+    "findings"
+   ],
+   "match": "all"
+  },
+  {
+   "id": 3,
+   "question": "Name three features or capabilities of commander.",
+   "expect": [
+    "dispatch",
+    "cost",
+    "dashboard",
+    "daily brief",
+    "logs"
+   ],
+   "match": "any"
+  },
+  {
+   "id": 4,
+   "question": "Where does a run get matched to a plan in commander?",
+   "expect": [
+    "dispatch",
+    "sprint",
+    "plan"
+   ],
+   "match": "any"
+  },
+  {
+   "id": 5,
+   "question": "Which atlas topic covers cost tracking?",
+   "expect": [
+    "cost"
+   ],
+   "match": "all"
+  },
+  {
+   "id": 6,
+   "question": "Is there a ticket strip or ticket view, and what is it called?",
+   "expect": [
+    "ticket strip"
+   ],
+   "match": "all"
+  },
+  {
+   "id": 7,
+   "question": "How many features are confirmed, and how many are only suggested?",
+   "expect": [
+    "suggest"
+   ],
+   "match": "any"
+  },
+  {
+   "id": 8,
+   "question": "What is broken now: list open findings, or say there are none recorded.",
+   "expect": [
+    "finding"
+   ],
+   "match": "any"
+  },
+  {
+   "id": 9,
+   "question": "Which settings are missing or editable (env vars, paths, provider)?",
+   "expect": [
+    "env",
+    "settings",
+    "provider"
+   ],
+   "match": "any"
+  },
+  {
+   "id": 10,
+   "question": "What is the latest changelog or drift note for commander?",
+   "expect": [
+    "changelog",
+    "drift"
+   ],
+   "match": "any"
+  }
+ ]
+}
