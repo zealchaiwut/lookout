@@ -7,6 +7,7 @@ sources:
   journal_entries: ~/dev/journal/entries
   notion_todos_db: <placeholder>
   notion_digest_page_id: <placeholder>
+production_ports: [8000]   # #287: localhost ports that are PRD; capture refuses them
 targets:
   asset-studio:
     commander_slug: asset-studio
@@ -16,6 +17,11 @@ targets:
     commander_slug: commander
     github: zealchaiwut/commander
     local: ~/dev/commander/uat   # optional fallback; Lookout reads its own clone (#281)
+    uat:   # #287: UAT app only (never PRD :8000)
+      base_url: http://localhost:8001
+      start_page: /
+      routes: auto
+      samples: {}   # fill ids as routes need them, e.g. {sprint_id: 43}
   crux:
     commander_slug: crux
     github: zealchaiwut/crux
@@ -24,6 +30,16 @@ targets:
     commander_slug: perf-coach
     github: zealchaiwut/perf-coach
     local: ~/dev/perf-coach/uat   # optional fallback; Lookout reads its own clone (#281)
+    uat:   # #287: UAT app only; logs in as the lookout-test athlete
+      base_url: http://localhost:9001
+      start_page: /
+      routes: auto
+      pages_root: frontend/pages
+      samples: {}
+      login:
+        account: lookout-test
+        test_login_path: /auth/test-login   # POST with Authorization: Bearer <token>
+        token_env: LOOKOUT_UAT_TOKEN        # env var name only; value never stored here
     runtimes:
       render: "Render.com web service"
       neon: "Neon serverless Postgres"
@@ -43,6 +59,22 @@ targets:
     github: zealchaiwut/viral-radar
     # Code lives in uat/ (not the repo root). Optional fallback; Lookout reads its own clone (#281).
     local: ~/dev/viral-radar/uat
+    uat:   # #287: shared-password HTTP Basic, password read from the environment
+      base_url: http://localhost:8642
+      start_page: /
+      routes: auto
+      samples: {}
+      login:
+        account: lookout-capture   # Basic username (any username is accepted)
+        password_env: VR_AUTH_PASSWORD
     runtimes:
       mac-mini: "Local Mac Mini (launchd jobs)"
       external: "Third-party service called over HTTP"
+  lookout:
+    commander_slug: lookout
+    github: zealchaiwut/lookout
+    uat:   # #287: Lookout's own site (serve_site.py); no login needed
+      base_url: http://localhost:8899
+      start_page: /index.html
+      routes: [/index.html]
+      samples: {}
