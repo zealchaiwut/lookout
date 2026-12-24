@@ -148,8 +148,8 @@ def ours(work: Path, q: dict) -> list:
     if t == "route_to_function":
         return sorted({f"{r['file']}::{r['handler']}" for r in py.get("routes", [])
                        if norm_route(r["path"]) == q["subject"]})
-    if t == "function_to_table":
-        return []  # the index records no function -> table link
+    if t == "function_to_table":  # LK-13: links from SQL strings and ORM models
+        return sorted({l["table"] for l in py.get("table_links", []) if l["function"] == q["subject"]})
     mods = py.get("modules", {})
     if t == "callers":
         out = set()
@@ -157,6 +157,11 @@ def ours(work: Path, q: dict) -> list:
             if is_test_path(rel):
                 continue
             for c in m.get("calls", []):
+                if c.get("resolved") == q["subject"]:
+                    enc = [x for x in m.get("functions", []) if x["line"] <= c["line"] <= x["end_line"]]
+                    if enc:
+                        out.add(f"{rel}::{enc[-1]['name']}")
+            for c in m.get("refs", []):  # LK-13: a function passed as a value is a caller too
                 if c.get("resolved") == q["subject"]:
                     enc = [x for x in m.get("functions", []) if x["line"] <= c["line"] <= x["end_line"]]
                     if enc:

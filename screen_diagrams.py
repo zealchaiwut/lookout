@@ -59,9 +59,15 @@ def _handler_facts(index, repo, ref, cache):
     for s in py.get("llm_call_sites") or []:
         llm_by_file.setdefault(s["file"], s)
     tables, llm = {}, None
+    linked = {}  # function -> {table: (access set, file, line)} from the code index (#292)
+    for l in py.get("table_links") or []:
+        e = linked.setdefault(l["function"], {}).setdefault(l["table"], [set(), l["file"], l["line"]])
+        e[0].add(l["access"])
     for fn in sorted(ws.closure(mods, {ref}, HOPS)):
         for n in _names(repo, mods, fn, cache) & set(models):
             tables[models[n]["table"]] = models[n]
+        for t, (acc, f, ln) in linked.get(fn, {}).items():
+            tables.setdefault(t, {"file": f, "line": ln, "access": sorted(acc)})
         file = fn.split("::")[0]
         if llm is None and file in llm_by_file and not file.startswith("tests/"):
             llm = llm_by_file[file]
@@ -130,7 +136,8 @@ def build_screen(screen: dict, index: dict, repo=None, views=None) -> dict:
                 tid = f"tbl:{t}"
                 add(g, tid, t, "db", "neon", m["file"], m["line"], f"Table {t}")
                 add(ov, tid, t, "db", "neon", m["file"], m["line"], f"Table {t}")
-                g["edges"].append({"from": hid, "to": tid})
+                acc = "/".join(m.get("access") or [])
+                g["edges"].append({"from": hid, "to": tid, **({"label": acc} if acc else {})})
                 ov["edges"].append({"from": gid, "to": tid})
         for k in ("edges",):
             seen, uniq = set(), []

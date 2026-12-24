@@ -550,7 +550,47 @@ def build_impact(project, vault=None) -> dict:
     commits = sorted({f["commit"] for f in feats if f["commit"]})
     return {"schema_version": 1, "project": project, "commits": commits,
             "findings": {f["id"]: {"title": f.get("title"), "feature": f.get("feature")} for f in fnds},
+            "code": _code_links(index),
             "index": idx}
+
+
+def _code_links(index: dict) -> dict:
+    """Links the code index found, keyed the way impact targets are: table name,
+    "file::function" and route path. Every link keeps its file and line; an address
+    or table the index could not work out stays in `unsure` with its reason."""
+    py = (index or {}).get("python") or {}
+    tables, funcs, routes, unsure = {}, {}, {}, []
+    for l in py.get("table_links") or []:
+        tables.setdefault(l["table"], []).append(
+            {"function": l["function"], "access": l["access"], "file": l["file"], "line": l["line"]})
+        funcs.setdefault(l["function"], []).append(
+            {"kind": l["access"], "table": l["table"], "file": l["file"], "line": l["line"]})
+    for u in py.get("table_unsure") or []:
+        unsure.append({"function": u["function"], "file": u["file"], "line": u["line"],
+                       "reason": u["reason"]})
+    for rel, m in (py.get("modules") or {}).items():
+        fns = m.get("functions") or []
+        for kind, rows in (("call", m.get("calls") or []), ("reference", m.get("refs") or [])):
+            for c in rows:
+                tgt = c.get("resolved")
+                enc = [f for f in fns if f["line"] <= c["line"] <= f["end_line"]]
+                if tgt and enc:
+                    funcs.setdefault(tgt, []).append(
+                        {"kind": kind, "function": f'{rel}::{enc[-1]["name"]}', "file": rel,
+                         "line": c["line"]})
+    for sc in (index or {}).get("screens") or []:
+        for c in sc.get("api_calls") or []:
+            if c.get("route"):
+                routes.setdefault(c["route"]["path"], []).append(
+                    {"screen": sc["screen"], "file": c["file"], "line": c["line"],
+                     "method": c["method"], **({"via": c["via"]} if c.get("via") else {})})
+            elif c.get("unsure"):
+                unsure.append({"screen": sc["screen"], "file": c["file"], "line": c["line"],
+                               "reason": c["unsure"]})
+    for d in (tables, funcs, routes):
+        for k in d:
+            d[k].sort(key=lambda x: (x.get("function") or x.get("screen") or "", x["file"], x["line"]))
+    return {"tables": tables, "functions": funcs, "routes": routes, "unsure": unsure}
 
 
 def write_impact(project, vault=None) -> Path:
@@ -617,6 +657,39 @@ def _nearest(project, target, kind_key, idx, feats, vault, limit=3):
     return out
 
 
+def _code_for(code: dict, target: str, kind, key) -> list:
+    """Code-index links for the target: who touches a table, who calls or references a
+    function, which screens call a route. Looked up apart from the feature index, so a
+    target no feature covers still gets its links."""
+    t = re.sub(r":\d+(-\d+)?$", "", (target or "").strip())
+    out = []
+    for k, rows in (code.get("tables") or {}).items():
+        if k.lower() == t.lower():
+            out += [{"relation": f'{r["access"]}s table', **r} for r in rows]
+    funcs = code.get("functions") or {}
+    hit = [k for k in funcs if k == t or (("::" not in t) and k.endswith("::" + t))]
+    for k in hit:
+        for r in funcs[k]:
+            if r.get("table"):
+                out.append({"relation": f'{r["kind"]}s table {r["table"]}', "function": k, **r})
+            else:
+                rel = "passed as a value by" if r["kind"] == "reference" else "called by"
+                out.append({"relation": rel, **r})
+    for k in _route_keys(t):
+        path = k.split(" ", 1)[-1]
+        for rk, rows in (code.get("routes") or {}).items():
+            if _norm_route(rk).split(" ", 1)[-1] == path:
+                out += [{"relation": "called from screen", **r} for r in rows]
+        break
+    seen, uniq = set(), []
+    for r in out:
+        key2 = (r["relation"], r.get("function"), r.get("screen"), r["file"], r["line"])
+        if key2 not in seen:
+            seen.add(key2)
+            uniq.append(r)
+    return uniq
+
+
 def _render_impact(r: dict) -> str:
     lines = [f'# Impact of `{r["target"]}`' + (f' ({r["kind"]})' if r.get("kind") else "")]
     if not r["covered"]:
@@ -628,6 +701,12 @@ def _render_impact(r: dict) -> str:
         lines.append(f'- {f["label"]} ({f["id"]}){acc}{cites}{tag}')
     if r["screens"]:
         lines += ["", "Screens: " + ", ".join(r["screens"])]
+    if r.get("code"):
+        lines += ["", "From the code index:"]
+        for c in r["code"][:12]:
+            who = c.get("function") or c.get("screen") or ""
+            via = f' via {c["via"]}' if c.get("via") else ""
+            lines.append(f'- {c["relation"]}: {who}{via} at {c["file"]}:{c["line"]}')
     if r["wiki"]:
         lines.append("Wiki: " + ", ".join(r["wiki"]))
     if r["findings"]:
@@ -660,7 +739,8 @@ def impact(project, target, budget=2000, vault=None, targets_yaml=None) -> dict:
     feats = [dict(f, **({"note": NOT_CONFIRMED} if f["status"] == SUGGESTED else {})) for f in feats]
     nearest = [] if covered else _nearest(project, target, key, idx, allf, vault)
     nearest = [n for n in nearest if n["id"] not in {f["id"] for f in feats}]
-    r = {"project": project, "target": target, "kind": kind[:-1] if kind else None,
+    code = _code_for(data.get("code") or {}, target, kind, key)
+    r = {"project": project, "target": target, "kind": kind[:-1] if kind else None, "code": code,
          "covered": covered, "features": feats, "screens": ent["screens"], "wiki": ent["wiki"],
          "findings": [dict(id=i, **(data.get("findings", {}).get(i) or {})) for i in ent["findings"]],
          "nearest": nearest, "commits": data.get("commits") or []}
@@ -673,8 +753,9 @@ def impact(project, target, budget=2000, vault=None, targets_yaml=None) -> dict:
     fr = _freshness(project, cited(), targets_yaml)
     budget = max(1, budget - _reserve(fr))
     md = _render_impact(r)
-    while estimate_tokens(md) > budget and (r["nearest"] or len(r["features"]) > 1 or r["findings"] or r["screens"]):
-        for k in ("nearest", "findings", "screens", "features"):
+    while estimate_tokens(md) > budget and (r["nearest"] or len(r["features"]) > 1 or r["findings"]
+                                            or r["screens"] or r["code"]):
+        for k in ("nearest", "findings", "code", "screens", "features"):
             if r[k] and (k != "features" or len(r[k]) > 1):
                 r[k] = r[k][:-1]
                 break

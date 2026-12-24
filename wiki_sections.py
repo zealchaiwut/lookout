@@ -38,7 +38,7 @@ def _callees(mods, ref):
     f = _func(mods, ref)
     if not f:
         return set()
-    return {c["resolved"] for c in mods[p]["calls"]
+    return {c["resolved"] for c in list(mods[p]["calls"]) + list(mods[p].get("refs") or [])
             if f["line"] <= c["line"] <= f["end_line"] and c.get("resolved")}
 
 
