@@ -69,6 +69,16 @@ def _target_local_path(target: str, targets_yaml: Path = TARGETS_YAML) -> Path |
         return None
 
 
+# Note each stage writes under vault/projects/<target>/, so a failed stage can
+# flag the old note as stale instead of leaving it looking current.
+STAGE_NOTES = {
+    "capability_card": "capability.md", "drift": "drift.md", "synthesize": "situation.md",
+    "todo_view": "todo-view.md", "project_flow": "flow.md",
+    "project_changelog": "changelog.md", "project_discovery": "discovery.md",
+    "project_spec_view": "spec.md", "project_decisions_view": "decisions-view.md",
+}
+
+
 def _run_stage(name: str, fn) -> dict:
     """Run one derive stage with start/end/seconds logging and a time limit (#283).
     Any failure or timeout becomes a result record; the rest still run."""
@@ -78,6 +88,18 @@ def _run_stage(name: str, fn) -> dict:
         return {"stage": name, "status": OK, "detail": val or "", "seconds": round(secs, 1)}
     return {"stage": name, "status": TIMEOUT if status == "timeout" else ERROR,
             "detail": val, "seconds": round(secs, 1)}
+
+
+def _run_stage_noted(name: str, fn, note_path: Path) -> dict:
+    """_run_stage, plus: a failed stage marks its old note stale with its date,
+    a good run clears the mark (#280)."""
+    import source_status
+    res = _run_stage(name, fn)
+    if res["status"] == OK:
+        source_status.clear_stale(note_path)
+    else:
+        source_status.mark_stale(note_path, f"{name} {res['status']} ({res['detail']}).")
+    return res
 
 
 def derive_target(target: str, vault_dir: Path | None = None) -> list[dict]:
@@ -104,57 +126,63 @@ def derive_target(target: str, vault_dir: Path | None = None) -> list[dict]:
 
     results = []
 
-    results.append(_run_stage(
+    def stage(name, fn):
+        note = STAGE_NOTES.get(name)
+        if note is None:
+            return _run_stage(name, fn)
+        return _run_stage_noted(name, fn, project_dir / note)
+
+    results.append(stage(
         "capability_card",
         lambda: str(capability_card.generate_capability_card(target, vault_dir).name),
     ))
 
-    results.append(_run_stage(
+    results.append(stage(
         "drift",
         lambda: str(drift_module._run_cli(target, vault_dir).name),
     ))
 
-    results.append(_run_stage(
+    results.append(stage(
         "synthesize",
         lambda: str(synthesize_module.synthesize(target, vault_dir).name),
     ))
 
     local = _target_local_path(target)
     docs_todo = (local / "docs" / "todo.md") if local else None
-    results.append(_run_stage(
+    results.append(stage(
         "todo_view",
         lambda: str(todo_view._run_cli(target, vault_dir, docs_todo).name),
     ))
 
-    results.append(_run_stage(
+    results.append(stage(
         "project_flow",
         lambda: str(project_flow.generate_flow(target, vault_dir).name),
     ))
 
-    results.append(_run_stage(
+    results.append(stage(
         "project_changelog",
         lambda: str(project_changelog.generate_changelog(target, vault_dir).name),
     ))
 
-    results.append(_run_stage(
+    results.append(stage(
         "project_discovery",
         lambda: str(project_discovery.generate_discovery(target, vault_dir).name),
     ))
 
     import project_spec_view
-    results.append(_run_stage(
+    results.append(stage(
         "project_spec_view",
         lambda: str(project_spec_view.generate_spec_view(target, vault_dir).name),
     ))
 
     import spec_workspace
-    results.append(_run_stage(
+    results.append(stage(
         "spec_workspace",
         lambda: str(spec_workspace.generate_workspace(target, vault_dir).name),
     ))
 
     import project_decisions_view
-    results.append(_run_stage(
+    results.append(stage(
         "project_decisions_view",
         lambda: str(
             project_decisions_view.generate_decisions_view(target, vault_dir).name
@@ -162,13 +190,13 @@ def derive_target(target: str, vault_dir: Path | None = None) -> list[dict]:
     ))
 
     import history
-    results.append(_run_stage(
+    results.append(stage(
         "history",
         lambda: str(history.generate_history(target, vault_dir).name),
     ))
 
     import features_index
-    results.append(_run_stage(
+    results.append(stage(
         "features_index",
         lambda: str(features_index.generate_features_index(target, vault_dir).name),
     ))
@@ -225,6 +253,21 @@ def print_summary(title: str, results: list[dict]) -> None:
         secs = f" ({r['seconds']}s)" if "seconds" in r else ""
         print(f"{r['stage']:<{name_w}}  {r['status']:<{status_w}}  {r['detail']}{secs}")
     print()
+
+
+def snapshot_partial(target: str, vault_dir: Path | None = None) -> list[str]:
+    """Names of sources in the latest snapshot that are not ok."""
+    import json
+    vault_dir = vault_dir or REPO_ROOT / "vault"
+    raw = vault_dir / "projects" / target / "raw"
+    snaps = sorted(d for d in raw.iterdir() if (d / "manifest.json").exists()) if raw.is_dir() else []
+    if not snaps:
+        return []
+    try:
+        srcs = json.loads((snaps[-1] / "manifest.json").read_text()).get("sources") or {}
+    except ValueError:
+        return []
+    return [k for k, v in srcs.items() if isinstance(v, dict) and v.get("status") != "ok"]
 
 
 def any_error(results: list[dict]) -> bool:

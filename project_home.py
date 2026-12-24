@@ -454,9 +454,10 @@ def data_sources(vault_dir: Path, project: str) -> list[dict]:
             ok, cause, fix = False, rsync[0], rsync[1]
         if key == "spec" and err:
             cause, fix = err, "Add the missing file, or link to create it."
-        elif key in ("commander", "sprints_history") and err and "timed out" not in err.lower() \
-                and "connection" not in err.lower():
-            cause = f"Commander returned an error: {err[:80]}"
+        elif key in ("commander", "sprints_history", "brief") and not ok \
+                and isinstance(srcs.get(key), dict) and srcs[key].get("status") not in (None, "ok"):
+            import source_status
+            cause, fix = source_status.reason_and_next(label, srcs[key])
         out.append({"key": key, "label": label, "ok": ok, "cause": "" if ok else cause,
                     "fix": "" if ok else fix})
     try:
