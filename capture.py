@@ -506,10 +506,42 @@ def capture(target, vault=None, targets_yaml=None, shooter=None, index=None, now
     return out, entries
 
 
+def crawl_target(target, vault=None, targets_yaml=None, driver=None, index=None, now=None,
+                 env=None, poster=None, repo_root=None):
+    """Walk the running UAT app read-only, join with the code index, write
+    vault/projects/<target>/screens/crawl.json. UAT only (check_allowed); returns the result."""
+    import crawler
+    vault = Path(vault or REPO_ROOT / "vault")
+    data, cfg = _load_cfg(target, targets_yaml or REPO_ROOT / "targets.yaml")
+    uat = check_allowed(data, cfg)
+    if index is None:
+        import feature_catalog
+        index = feature_catalog.latest_code_index(vault, target)
+    close = None
+    if driver is None:
+        auth = None
+        if _login_cfg(uat):
+            auth = resolve_auth(target, uat, env, poster, repo_root)
+            if auth.get("state") == "needs_login":
+                raise LoginFailed("no test token and no saved session; run: lookout login " + target)
+        driver, close = crawler.playwright_driver(uat["base_url"], auth)
+    try:
+        res = crawler.crawl(driver, uat.get("start_path") or "/", resolve_routes(uat, index))
+    finally:
+        if close:
+            close()
+    res["crawled"] = (now or dt.datetime.now(dt.timezone.utc)).isoformat()
+    f = vault / "projects" / target / "screens" / "crawl.json"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(res, indent=2))
+    return res
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("target")
     ap.add_argument("--login", action="store_true", help="interactive login instead of capture")
+    ap.add_argument("--crawl", action="store_true", help="walk the UAT app read-only and list its pages")
     ap.add_argument("--vault")
     ap.add_argument("--targets-yaml")
     a = ap.parse_args(argv)
@@ -520,6 +552,15 @@ def main(argv=None) -> int:
         except (CaptureRefused, LoginFailed) as e:
             print(f"login failed: {e}", file=sys.stderr)
             return 2
+    if a.crawl:
+        try:
+            res = crawl_target(a.target, a.vault, a.targets_yaml)
+        except (CaptureRefused, LoginFailed) as e:
+            print(f"crawl refused: {e}", file=sys.stderr)
+            return 2
+        print(f"{len(res['pages'])} pages, {len(res['unreachable_routes'])} unreachable, "
+              f"{len(res['dead_links'])} dead links")
+        return 0
     try:
         out, entries = capture(a.target, a.vault, a.targets_yaml)
     except CaptureRefused as e:
