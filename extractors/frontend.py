@@ -20,6 +20,11 @@ _METHOD = re.compile(r"""method\s*:\s*[`"']([A-Za-z]+)[`"']""")
 _PARAM = re.compile(r"\$\{[^}]*\}|\{[^}]*\}|:[A-Za-z_]\w*|<[^>]*>")
 
 
+def _is_mockup(name: str) -> bool:
+    """Old design mockups are not screens of the live app (#288)."""
+    return bool(re.search(r"mock-?ups?\b|\bwireframes?\b", name.lower()))
+
+
 def norm_path(p: str) -> str:
     p = p.split("?")[0].split("#")[0]
     i = p.find("/api")
@@ -68,8 +73,10 @@ class FrontendAdapter(Adapter):
     def _pages(repo):
         for root, dirs, files in os.walk(repo):
             dirs[:] = sorted(d for d in dirs if not is_skipped_dir(d))
+            if any(_is_mockup(d) for d in Path(root).relative_to(repo).parts):
+                continue
             for f in sorted(files):
-                if f.endswith((".html", ".htm")):
+                if f.endswith((".html", ".htm")) and not _is_mockup(f):
                     yield Path(root) / f
 
     @staticmethod

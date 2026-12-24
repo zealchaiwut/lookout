@@ -204,6 +204,40 @@ def changed_screens(vault, project):
     return list(out.items())
 
 
+def load_crawl(vault, project):
+    try:
+        d = json.loads((Path(vault) / "projects" / project / "screens" / "crawl.json").read_text())
+        return d if isinstance(d.get("pages"), list) else None
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def _pages_section(crawl):
+    """Pages found by walking the live app: how to reach each, plus unreachable and dead links."""
+    if not crawl:
+        return ""
+    rows = "".join(
+        f'<tr><td>{ESC(p.get("title") or "")}</td><td><code>{ESC(p["path"])}</code></td>'
+        f'<td>{ESC(p.get("how") or "")}</td><td>{ESC(str(p.get("status") or "—"))}</td>'
+        f'<td>{ESC(p.get("result") or "")}</td>'
+        f'<td>{ESC(str(p.get("load_ms")) + " ms" if p.get("load_ms") is not None else "—")}</td>'
+        f'<td>{len(p.get("console_errors") or [])}</td>'
+        f'<td>{"yes, " + str(p["overflow_390"]) + " px" if p.get("overflow_390") else "no"}</td>'
+        f'<td>{ESC(", ".join(p.get("api_calls") or []) or "none")}</td></tr>' for p in crawl["pages"])
+    unreach = crawl.get("unreachable_routes") or []
+    dead = crawl.get("dead_links") or []
+    return ('<section class="sc-box" id="pages" data-sc-pages><h2>Pages found in the live app</h2>'
+            '<table><thead><tr><th>Page</th><th>Path</th><th>How to reach it</th><th>Status</th><th>Result</th>'
+            '<th>Load</th><th>Console errors</th><th>Sideways scroll at 390 px</th><th>API calls</th></tr></thead>'
+            f'<tbody>{rows}</tbody></table>'
+            '<h3>Routes in code that no menu reaches</h3>'
+            + ("<ul>" + "".join(f"<li><code>{ESC(r)}</code></li>" for r in unreach) + "</ul>" if unreach else "<p>None.</p>")
+            + '<h3>Menu links with no route</h3>'
+            + ("<ul>" + "".join(f'<li><code>{ESC(d["path"])}</code> · {ESC(str(d.get("how") or ""))} · status {ESC(str(d.get("status") or "none"))}</li>'
+                                for d in dead) + "</ul>" if dead else "<p>None.</p>")
+            + '</section>')
+
+
 def build(vault, project, out_dir, targets_yaml=None) -> str:
     """Body HTML for <project>/screens/index.html; copies the PNGs it shows to <out_dir>/img/."""
     out_dir = Path(out_dir)
@@ -219,8 +253,9 @@ def build(vault, project, out_dir, targets_yaml=None) -> str:
     if not cap:
         # '://' as an entity: same rendering, but the static site stays free of literal http:// (#88)
         return (head + f'<div class="sc-bar">{capture_btn}</div>' + _setup_steps(project, uat)
-                + _config_box(project, uat)).replace("http://", "http&#58;//")
+                + _pages_section(load_crawl(vault, project)) + _config_box(project, uat)).replace("http://", "http&#58;//")
     stamp, cdir, entries = cap
+    crawl_html = _pages_section(load_crawl(vault, project))
     routes = []
     for e in entries:
         if e["route"] not in routes:
@@ -321,4 +356,4 @@ def build(vault, project, out_dir, targets_yaml=None) -> str:
             '<button type="button" class="on" aria-pressed="true" data-sc-vp="desktop">Desktop</button>'
             '<button type="button" aria-pressed="false" data-sc-vp="phone">Phone</button></div>' + capture_btn + "</div>"
             f'<div class="sc-bar" role="group" aria-label="Filters" data-sc-filters data-sc-js hidden>{filters}</div>'
-            f'<div data-sc>{"".join(grids)}<p class="sc-none" data-sc-none hidden>No screens match this filter. Choose All to see every screen.</p></div>' + "".join(compare) + _config_box(project, uat))
+            f'<div data-sc>{"".join(grids)}<p class="sc-none" data-sc-none hidden>No screens match this filter. Choose All to see every screen.</p></div>' + "".join(compare) + crawl_html + _config_box(project, uat))
