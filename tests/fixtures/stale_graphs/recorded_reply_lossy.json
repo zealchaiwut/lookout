@@ -1,0 +1,22 @@
+{
+  "title": "Activity sync",
+  "summary": "Syncs activities.",
+  "entry_points": [
+    "run_sync"
+  ],
+  "nodes": [
+    {
+      "id": "run_sync",
+      "type": "job",
+      "title": "run_sync",
+      "runtime": "mac-mini",
+      "file": "svc/sync_runner.py",
+      "symbol": "run_sync",
+      "line_start": 4,
+      "line_end": 5,
+      "summary": "Runs the sync."
+    }
+  ],
+  "edges": [],
+  "open_questions": []
+}
