@@ -1,0 +1,5 @@
+{"develop": "b2b09cc1111",
+ "routes": {
+  "http://localhost:8642/api/health": [200, {"status": "ok", "commit": "aaaaaaa9999", "last_scrape": "2026-09-10T08:00:00Z"}],
+  "http://localhost:8642/api/v2/nav-counts": [200, {"accounts": 0, "posts": 12}],
+  "http://localhost:8642/api/gone": [404, null]}}
