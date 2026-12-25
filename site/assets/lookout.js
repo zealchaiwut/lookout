@@ -84,6 +84,7 @@
     if (act && nav.scrollWidth > nav.clientWidth) {
       nav.scrollLeft = Math.max(0, act.offsetLeft - (nav.clientWidth - act.offsetWidth) / 2);
     }
+    nav.classList.add("has-more");
     nav.addEventListener("scroll", edge);
     edge();
   })();

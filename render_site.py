@@ -1686,10 +1686,12 @@ html, body { max-width: 100%; overflow-x: hidden; }
   .shell-resync { order: 3; margin-left: auto; width: 44px; padding: 0; justify-content: center; }
   .shell-resync-label, .shell-resync .caret { display: none; }
   .shell-search { order: 4; flex: 1 1 100%; min-width: 0; }
-  .shell-nav { order: 5; flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; min-width: 0; scrollbar-width: none;
+  .shell-nav { order: 5; flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; min-width: 0; scrollbar-width: none; }
+  /* The fade is a JS hint (has-more); without JS the last tab stays fully visible. */
+  .shell-nav.has-more {
     -webkit-mask-image: linear-gradient(to right, black calc(100% - 36px), transparent);
     mask-image: linear-gradient(to right, black calc(100% - 36px), transparent); }
-  .shell-nav.at-end { -webkit-mask-image: none; mask-image: none; }
+  .shell-nav.has-more.at-end { -webkit-mask-image: none; mask-image: none; }
   .shell-nav::-webkit-scrollbar { display: none; }
   .shell-nav a { white-space: nowrap; flex: none; }
   .resync-panel { padding: 16px; }
