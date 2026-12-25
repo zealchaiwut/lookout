@@ -448,6 +448,38 @@ def load(vault, project, repo=None) -> list[dict]:
     return out
 
 
+# ---- new since the previous resync (#314) ----------------------------------------------
+
+def seen_path(vault, project) -> Path:
+    return Path(vault) / "projects" / project / "findings-seen.json"
+
+
+def _load_seen(vault, project) -> dict:
+    try:
+        d = json.loads(seen_path(vault, project).read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def record_resync(vault, project, repo=None) -> None:
+    """Call once per resync: what was current becomes 'previous'; today's findings become current."""
+    seen = _load_seen(vault, project)
+    ids = sorted(f["id"] for f in build(vault, project, repo))
+    p = seen_path(vault, project)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps({"previous": seen.get("current", []), "current": ids}, indent=1) + "\n",
+                 encoding="utf-8")
+
+
+def new_since_resync(vault, project, repo=None, found=None) -> list[dict]:
+    """Findings still to triage that were not in the previous resync's findings.
+    With no earlier resync recorded, every finding to triage counts as new."""
+    prev = set(_load_seen(vault, project).get("previous", []))
+    found = load(vault, project, repo) if found is None else found
+    return [f for f in found if f.get("status") == "new" and f["id"] not in prev]
+
+
 # ---- export ---------------------------------------------------------------------------
 
 def _clean(text) -> str:
