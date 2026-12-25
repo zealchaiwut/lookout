@@ -678,3 +678,59 @@ CSS = """\
 .ph-hidden { font-size: 13px; color: var(--ink-2, var(--ink)); opacity: .8; }
 .ph-feat a { margin-right: 8px; font-size: 13px; }
 """
+
+
+# --- Home priority (#298): which project needs me, and why -------------------------------
+
+PRIORITY_DOWN, PRIORITY_ISSUES, PRIORITY_STALE, PRIORITY_CLEAR = 0, 1, 2, 3
+
+
+def _plural_s(n: int, word: str) -> str:
+    return f"{n} {word}" + ("" if n == 1 else "s")
+
+
+def priority(vault_dir: Path, project: str, triage: int = 0, now=None) -> dict:
+    """{rank, reason, action, href} for one project card, from recorded data only.
+
+    Order: app down or run failed, new known issues, stale data, nothing to do.
+    Pending (suggested) features never count as a problem.
+    """
+    href = project_url(project, "overview")
+    findings_href = project_url(project, "findings")
+    try:
+        import state_checks
+        state = state_checks.load(vault_dir, project) or {}
+    except Exception:
+        state = {}
+    snap = _latest_snap(vault_dir, project)
+    try:
+        mf = json.loads(_read(snap / "manifest.json")) if snap else {}
+    except ValueError:
+        mf = {}
+    failed = sorted(k for k, v in ((mf.get("resync") or {}) if isinstance(mf.get("resync"), dict) else {}).items()
+                    if isinstance(v, dict) and v.get("status") == "failed")
+    if state.get("running") is False:
+        return {"rank": PRIORITY_DOWN, "reason": "The app is not running.",
+                "action": "See current state", "href": href + "#current-state"}
+    if failed:
+        return {"rank": PRIORITY_DOWN, "reason": f"The last run failed at {', '.join(failed)}.",
+                "action": "See what failed", "href": href}
+    if triage > 0:
+        return {"rank": PRIORITY_ISSUES, "reason": f"{_plural_s(triage, 'new known issue')} to look at.",
+                "action": "Open known issues", "href": findings_href}
+    try:
+        import freshness
+        fresh = freshness.compute(vault_dir, project, mf, now=now)
+    except Exception:
+        fresh = {}
+    if fresh.get("stale"):
+        return {"rank": PRIORITY_STALE,
+                "reason": f"The data is {freshness.age_text(fresh['age_hours'])}.",
+                "action": "Review and resync", "href": href}
+    if fresh.get("behind"):
+        return {"rank": PRIORITY_STALE, "reason": "The notes are behind develop.",
+                "action": "Review and resync", "href": href}
+    if state and state.get("ok") is False:
+        return {"rank": PRIORITY_STALE, "reason": "A current-state check is failing.",
+                "action": "See current state", "href": href + "#current-state"}
+    return {"rank": PRIORITY_CLEAR, "reason": "Nothing to do.", "action": "Open overview", "href": href}

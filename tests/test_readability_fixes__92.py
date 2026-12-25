@@ -79,7 +79,7 @@ def test_ac1_landing_card_structure(tmp_path):
     assert '<a class="card"' in landing, "card must be an <a> element"
     assert "<h3>alpha</h3>" in landing, "card must contain an <h3> title"
     # Subtitle paragraph exists
-    assert re.search(r"<p>\d+ notes", landing), "card must contain a <p> subtitle"
+    assert re.search(r"<p[^>]*>\d+ notes", landing), "card must contain a <p> subtitle"
 
 
 # ---------------------------------------------------------------------------

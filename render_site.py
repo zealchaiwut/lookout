@@ -1289,6 +1289,9 @@ td code, th code { white-space: pre-wrap; word-break: break-word; }
 .card h3 { margin: 0 0 .3rem; color: var(--accent); }
 .card p { margin: 0; color: var(--text-muted); font-size: 13px; }
 .fleet-cards .fleet-desc { margin-bottom: .6rem; }
+.fleet-cards .fleet-reason { color: var(--text); font-size: 14px; margin-bottom: .6rem; }
+.fleet-cards .fleet-action { display: inline-flex; align-items: center; min-height: 44px; padding: 0 .9rem; border: 1px solid var(--accent); border-radius: 4px; color: var(--accent); text-decoration: none; }
+.fleet-cards .fleet-counts { margin-top: .6rem; font-size: 12px; }
 .fleet-facts { margin: 0; display: grid; gap: .15rem; font-size: 13px; }
 .fleet-facts div { display: flex; justify-content: space-between; gap: 1rem; }
 .fleet-facts dt { color: var(--text-muted); }
@@ -1530,9 +1533,12 @@ def render_shell_header(page_type: str, prefix: str, config: dict, stamp: dict |
         '<div class="shell-tools">'
         f'<form class="shell-search" role="search" action="{esc(prefix)}search.html" method="get" '
         f'data-search-index="{esc(prefix + project + "/search-index.json") if project else ""}" data-prefix="{esc(prefix)}"'
-        f'{" data-glossary=" + chr(34) + esc(prefix + project + "/glossary.json") + chr(34) if project else ""}>'
-        f'{_SEARCH_ICON}<input type="search" name="q" placeholder="Search features, APIs, files, findings" '
-        'aria-label="Search"></form>'
+        f'{" data-glossary=" + chr(34) + esc(prefix + project + "/glossary.json") + chr(34) if project else ""}'
+        f' data-search-project="{esc(project or "")}" data-search-projects="{esc(",".join(targets))}">'
+        f'{_SEARCH_ICON}<input type="search" name="q" placeholder="{esc("Search " + project if project else "Search all projects")}" '
+        'aria-label="Search">'
+        f'{"<label class=" + chr(34) + "search-scope" + chr(34) + "><input type=" + chr(34) + "checkbox" + chr(34) + " name=" + chr(34) + "scope" + chr(34) + " value=" + chr(34) + "all" + chr(34) + "> All projects</label>" if project else ""}'
+        '</form>'
         f'<a class="shell-resync" href="{esc(prefix)}resync.html" aria-label="Resync" aria-controls="resync-panel" aria-expanded="false" data-resync-toggle>'
         f'{_RESYNC_ICON}<span class="shell-resync-label">Resync</span>{_CARET}</a>'
         '</div>'
@@ -1638,6 +1644,8 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .shell-search { position: relative; }
 .search-results { position: absolute; top: 100%; left: 0; right: 0; z-index: 30; max-height: 70vh; overflow: auto;
   background: var(--paper); border: 1px solid var(--rule); border-radius: 6px; padding: 4px; }
+.search-hit mark { background: var(--accent-tint); color: inherit; font-weight: 600; border-radius: 2px; }
+.search-scope { display: flex; align-items: center; gap: 4px; font-size: 12px; white-space: nowrap; margin-left: 8px; }
 .search-kind { font-size: 11px; text-transform: uppercase; opacity: .6; padding: 6px 8px 2px; }
 .search-hit { display: block; padding: 4px 8px; border-radius: 4px; text-decoration: none; color: inherit; }
 .search-hit.active, a.search-hit:hover { background: var(--accent-tint); }
@@ -1678,8 +1686,14 @@ html, body { max-width: 100%; overflow-x: hidden; }
   .shell-resync { order: 3; margin-left: auto; width: 44px; padding: 0; justify-content: center; }
   .shell-resync-label, .shell-resync .caret { display: none; }
   .shell-search { order: 4; flex: 1 1 100%; min-width: 0; }
-  .shell-nav { order: 5; flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; min-width: 0; }
-  .shell-nav a { white-space: nowrap; }
+  .shell-nav { order: 5; flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; min-width: 0; scrollbar-width: none; }
+  /* The fade is a JS hint (has-more); without JS the last tab stays fully visible. */
+  .shell-nav.has-more {
+    -webkit-mask-image: linear-gradient(to right, black calc(100% - 36px), transparent);
+    mask-image: linear-gradient(to right, black calc(100% - 36px), transparent); }
+  .shell-nav.has-more.at-end { -webkit-mask-image: none; mask-image: none; }
+  .shell-nav::-webkit-scrollbar { display: none; }
+  .shell-nav a { white-space: nowrap; flex: none; }
   .resync-panel { padding: 16px; }
 }
 """
@@ -1951,6 +1965,7 @@ def _fleet_card_facts(vault_dir: Path, project: str, targets_yaml: Path | None) 
         loc = (ph._target(project, targets_yaml) or {}).get("local") if ph else None
         found = fd.load(vault_dir, project, Path(str(loc)).expanduser() if loc else None)
         facts["triage"] = sum(1 for f in found if f.get("status") == "new")
+        facts["new_issues"] = len(fd.new_since_resync(vault_dir, project, found=found))
     except Exception:
         pass
     try:
@@ -1974,28 +1989,33 @@ def _landing_body(tree: dict, notes: list, vault_dir: Path | None = None, projec
                   targets_yaml: Path | None = None, vault_href: str = "") -> str:
     esc = html.escape
     names = projects if projects is not None else list(tree["projects"])
-    cards = []
-    for name in names:
-        href = project_url(name, "overview")
+    ph = __import__("project_home")
+    items = []
+    for idx, name in enumerate(names):
         f = _fleet_card_facts(vault_dir, name, targets_yaml) if vault_dir else \
             {"desc": "", "confirmed": 0, "pending": 0, "triage": 0, "capture": "", "resync": "Not run yet"}
+        try:
+            pr = ph.priority(vault_dir, name, f.get("new_issues", 0)) if vault_dir else \
+                {"rank": 3, "reason": "Nothing to do.", "action": "Open overview", "href": project_url(name, "overview")}
+        except Exception:
+            pr = {"rank": 3, "reason": "Nothing to do.", "action": "Open overview", "href": project_url(name, "overview")}
+        items.append((pr["rank"], idx, name, f, pr))
+    cards = []
+    for rank, _i, name, f, pr in sorted(items, key=lambda t: (t[0], t[1])):
         proj = tree["projects"].get(name)
+        counts = f'{f["confirmed"]} confirmed features · {f["triage"]} known issues'
         notes_line = ""
         if proj:
             n_atlas = sum(1 for n in proj["atlas"] if n.stem != "index")
-            notes_line = f'<p>{len(proj["notes"])} notes · {n_atlas} atlas</p>'
+            notes_line = f'<p class="fleet-counts">{len(proj["notes"])} notes · {n_atlas} atlas</p>'
         cards.append(
-            f'<a class="card" href="{esc(href)}">'
+            f'<a class="card" data-fleet-card data-priority="{rank}" href="{esc(pr["href"])}">'
             f"<h3>{esc(name)}</h3>"
+            f'<p class="fleet-reason">{esc(pr["reason"])}</p>'
+            f'<span class="btn fleet-action">{esc(pr["action"])}</span>'
+            f'<p class="fleet-counts">{esc(counts)}</p>'
             + notes_line
-            + (f'<p class="fleet-desc">{esc(f["desc"])}</p>' if f["desc"] else "")
-            + '<dl class="fleet-facts">'
-            f'<div><dt>Confirmed features</dt><dd>{f["confirmed"]}</dd></div>'
-            f'<div><dt>Pending features</dt><dd>{f["pending"]}</dd></div>'
-            f'<div><dt>Findings to triage</dt><dd>{f["triage"]}</dd></div>'
-            f'<div><dt>Last capture</dt><dd>{esc(f["capture"] or "none yet")}</dd></div>'
-            f'<div><dt>Last resync</dt><dd>{esc(f["resync"])}</dd></div>'
-            "</dl></a>"
+            + "</a>"
         )
     vault = f'<p class="fleet-vault"><a href="{esc(vault_href)}">Vault</a></p>' if vault_href else ""
     return (

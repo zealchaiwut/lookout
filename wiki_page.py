@@ -443,9 +443,18 @@ def render_index(vault: Path, project: str) -> str:
                 f'Features page, then run <code>python3 wiki_sections.py {ESC(project)}</code>.</div>')
     written = sum(1 for f in feats if is_written(vault, project, f["id"]))
     todo = len(feats) - written
-    note = f" {todo} not written yet; use Write it in the sidebar." if todo else ""
+    note = f" {todo} not written yet; use Write it in the Features list." if todo else ""
+    feats = sorted(feats, key=lambda f: str(f.get("label") or f["id"]).lower())
+    items = []
+    for f in feats:
+        label = ESC(str(f.get("label") or f["id"]))
+        if is_written(vault, project, f["id"]):
+            items.append(f'<li><a href="{ESC(str(f["id"]))}.html">{label}</a></li>')
+        else:
+            items.append(f'<li>{label} <span class="muted">(not written yet)</span></li>')
     return (f'<h1>Wiki — {ESC(project)}</h1><p>{len(feats)} confirmed features, {written} written.{note} '
-            f'Pick a feature in the By area list on the left; each page explains how one feature works.</p>')
+            f'Pick a feature below; each page explains how one feature works.</p>'
+            f'<ul class="wiki-feature-list">{"".join(items)}</ul>')
 
 
 def render_page(vault: Path, note, render_md, github: str = "") -> str:
