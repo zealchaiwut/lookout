@@ -1533,9 +1533,12 @@ def render_shell_header(page_type: str, prefix: str, config: dict, stamp: dict |
         '<div class="shell-tools">'
         f'<form class="shell-search" role="search" action="{esc(prefix)}search.html" method="get" '
         f'data-search-index="{esc(prefix + project + "/search-index.json") if project else ""}" data-prefix="{esc(prefix)}"'
-        f'{" data-glossary=" + chr(34) + esc(prefix + project + "/glossary.json") + chr(34) if project else ""}>'
-        f'{_SEARCH_ICON}<input type="search" name="q" placeholder="Search features, APIs, files, findings" '
-        'aria-label="Search"></form>'
+        f'{" data-glossary=" + chr(34) + esc(prefix + project + "/glossary.json") + chr(34) if project else ""}'
+        f' data-search-project="{esc(project or "")}" data-search-projects="{esc(",".join(targets))}">'
+        f'{_SEARCH_ICON}<input type="search" name="q" placeholder="{esc("Search " + project if project else "Search all projects")}" '
+        'aria-label="Search">'
+        f'{"<label class=" + chr(34) + "search-scope" + chr(34) + "><input type=" + chr(34) + "checkbox" + chr(34) + " name=" + chr(34) + "scope" + chr(34) + " value=" + chr(34) + "all" + chr(34) + "> All projects</label>" if project else ""}'
+        '</form>'
         f'<a class="shell-resync" href="{esc(prefix)}resync.html" aria-label="Resync" aria-controls="resync-panel" aria-expanded="false" data-resync-toggle>'
         f'{_RESYNC_ICON}<span class="shell-resync-label">Resync</span>{_CARET}</a>'
         '</div>'
@@ -1641,6 +1644,8 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .shell-search { position: relative; }
 .search-results { position: absolute; top: 100%; left: 0; right: 0; z-index: 30; max-height: 70vh; overflow: auto;
   background: var(--paper); border: 1px solid var(--rule); border-radius: 6px; padding: 4px; }
+.search-hit mark { background: var(--accent-tint); color: inherit; font-weight: 600; border-radius: 2px; }
+.search-scope { display: flex; align-items: center; gap: 4px; font-size: 12px; white-space: nowrap; margin-left: 8px; }
 .search-kind { font-size: 11px; text-transform: uppercase; opacity: .6; padding: 6px 8px 2px; }
 .search-hit { display: block; padding: 4px 8px; border-radius: 4px; text-decoration: none; color: inherit; }
 .search-hit.active, a.search-hit:hover { background: var(--accent-tint); }
