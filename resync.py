@@ -275,6 +275,12 @@ def write_wiki(project, feature_id, vault, targets_yaml=None):
 
 def _build(ctx):
     import render_site
+    try:  # #314: remember this resync's findings so the next one can tell what is new
+        import findings
+        _, repo = _repo(ctx)
+        findings.record_resync(ctx["vault"], ctx["project"], repo)
+    except Exception:
+        pass
     n = render_site.generate_site(ctx["vault"], ctx["out_dir"], ctx.get("targets_yaml"))
     return DONE, f"{n} pages"
 

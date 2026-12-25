@@ -1963,6 +1963,7 @@ def _fleet_card_facts(vault_dir: Path, project: str, targets_yaml: Path | None) 
         loc = (ph._target(project, targets_yaml) or {}).get("local") if ph else None
         found = fd.load(vault_dir, project, Path(str(loc)).expanduser() if loc else None)
         facts["triage"] = sum(1 for f in found if f.get("status") == "new")
+        facts["new_issues"] = len(fd.new_since_resync(vault_dir, project, found=found))
     except Exception:
         pass
     try:
@@ -1992,7 +1993,7 @@ def _landing_body(tree: dict, notes: list, vault_dir: Path | None = None, projec
         f = _fleet_card_facts(vault_dir, name, targets_yaml) if vault_dir else \
             {"desc": "", "confirmed": 0, "pending": 0, "triage": 0, "capture": "", "resync": "Not run yet"}
         try:
-            pr = ph.priority(vault_dir, name, f["triage"]) if vault_dir else \
+            pr = ph.priority(vault_dir, name, f.get("new_issues", 0)) if vault_dir else \
                 {"rank": 3, "reason": "Nothing to do.", "action": "Open overview", "href": project_url(name, "overview")}
         except Exception:
             pr = {"rank": 3, "reason": "Nothing to do.", "action": "Open overview", "href": project_url(name, "overview")}
