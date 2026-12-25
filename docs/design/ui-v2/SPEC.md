@@ -90,3 +90,13 @@ Mockup: `DiagramV6.dc.html`. How it must look: `DiagramV6.png`. Decision of 17 D
   - Clicking a box opens the side panel: kind, file:line, called by, calls, writes, reads, Open code on GitHub, Wiki.
 - **Outline.** A toggle next to Fit shows the same model as stacked layer cards with chips and ↓ between them, and no lines. It is the default at phone width and when JavaScript is off.
 - **Layout.** Layout is deterministic code in `diagram_render.py`. There is no LLM drawing and no new dependency. The LLM only names groups and writes one-line descriptions.
+
+## Review 25 Dec
+
+Boards, decisions and `data-ref` names: [review-25dec/INDEX.md](review-25dec/INDEX.md). Read it first.
+
+- Build from the clean boards (`M1-map-wide.png` and `.html`, and so on). The `-changes` copies show what changed and why; never build their orange boxes, numbers or legend.
+- Put the board's `data-ref` names on the real elements.
+- Where this spec or an older ticket disagrees with these boards, the boards win.
+- Decisions of 26 Dec: Features opens on what the app does, and sorting names is its own page. Trace follows one action at a time. Training Load is a confirmed feature. The option 6 graph look stays.
+- Counts, names and dates in the boards are sample data. Show real values.
