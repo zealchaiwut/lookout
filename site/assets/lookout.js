@@ -75,6 +75,19 @@
     });
   })();
 
+  // Phone layout: the tab strip scrolls; bring the active tab into view and fade the edge while more tabs follow.
+  (function () {
+    var nav = doc.querySelector(".shell-nav");
+    if (!nav) return;
+    function edge() { nav.classList.toggle("at-end", nav.scrollLeft + nav.clientWidth >= nav.scrollWidth - 2); }
+    var act = nav.querySelector("a.active");
+    if (act && nav.scrollWidth > nav.clientWidth) {
+      nav.scrollLeft = Math.max(0, act.offsetLeft - (nav.clientWidth - act.offsetWidth) / 2);
+    }
+    nav.addEventListener("scroll", edge);
+    edge();
+  })();
+
   // Phone layout: the Features button opens the sidebar as a drawer (inline when JS is off).
   (function () {
     var btn = doc.querySelector("[data-sidebar-toggle]");
