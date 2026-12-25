@@ -1,0 +1,309 @@
+{
+ "_about": "Recorded by scripts/compare_code_graph_tools.py collect from sandboxed runs on 2026-12-24.",
+ "tools": {
+  "ours": {
+   "version": "lookout develop (extractors/, 4 adapters)",
+   "run_seconds": {
+    "commander": 32,
+    "perf-coach": 68,
+    "viral-radar": 4
+   },
+   "disk_bytes": {
+    "commander": 5139159,
+    "perf-coach": 8566828,
+    "viral-radar": 1579607
+   },
+   "export_format": "code_index.json",
+   "needs_model": "no",
+   "network": "none (pure python, ast and regex)"
+  },
+  "codebase-memory-mcp": {
+   "version": "v0.13.0 (MIT, darwin-amd64 binary, sha256 checked)",
+   "run_seconds": {
+    "commander": 28,
+    "perf-coach": 37,
+    "viral-radar": 9
+   },
+   "disk_bytes": {
+    "commander": 151453696,
+    "perf-coach": 214302720,
+    "viral-radar": 42074112
+   },
+   "export_format": "SQLite .db in ~/.cache (queried through MCP tools or its CLI); no file export in this run",
+   "needs_model": "no (AST; stores local hash vectors)",
+   "network": "none seen: ran with network denied. It starts a local daemon and a UI on 127.0.0.1:9749; its update command was not run"
+  },
+  "code-review-graph": {
+   "version": "2.4.0.1 (MIT, PyPI)",
+   "run_seconds": {
+    "commander": 65,
+    "perf-coach": 93,
+    "viral-radar": 17
+   },
+   "disk_bytes": {
+    "commander": 297701376,
+    "perf-coach": 350224384,
+    "viral-radar": 52875264
+   },
+   "export_format": "SQLite graph.db inside the repo (.code-review-graph/)",
+   "needs_model": "no (embeddings are optional and need a provider)",
+   "network": "none seen: ran with network denied; only the optional embedding providers use urllib"
+  },
+  "graphify": {
+   "version": "0.9.133 (Apache-2.0, PyPI graphifyy)",
+   "run_seconds": {
+    "commander": 82,
+    "perf-coach": 126,
+    "viral-radar": 24
+   },
+   "disk_bytes": {
+    "commander": 115998720,
+    "perf-coach": 152903680,
+    "viral-radar": 26816512
+   },
+   "export_format": "graph.json (+ graph.html, GRAPH_REPORT.md, optional GraphML/Cypher/Obsidian)",
+   "needs_model": "no for `update` (AST only); yes for doc, image and paper extraction",
+   "network": "none seen: ran with network denied; query log is off unless enabled"
+  }
+ },
+ "answers": {
+  "ours": {
+   "Q01": [],
+   "Q02": [],
+   "Q03": [],
+   "Q04": [
+    "/api/home"
+   ],
+   "Q05": [
+    "routers/v2_inbox.py::inbox_screen"
+   ],
+   "Q06": [
+    "routers/v2_today.py::get_today"
+   ],
+   "Q07": [
+    "backend/routers/fuel.py::get_fuel_today"
+   ],
+   "Q08": [
+    "apps/dashboard/routers/sprint_summaries.py::get_home"
+   ],
+   "Q09": [],
+   "Q10": [],
+   "Q11": [],
+   "Q12": [],
+   "Q13": [
+    "services/inbox.py::list_items",
+    "services/topic_suggestions.py::_inbox"
+   ],
+   "Q14": [
+    "routers/v2_inbox.py::inbox_screen",
+    "services/page_signals.py::screen_payload"
+   ],
+   "Q15": [
+    "backend/routers/fuel.py::get_fuel_today",
+    "backend/routers/fuel.py::put_fuel_entry",
+    "backend/routers/fuel.py::put_fuel_settings",
+    "backend/services/checklist_week.py::_fuel_detail_for_day"
+   ],
+   "Q16": [
+    "services/inbox.py::screen_payload"
+   ],
+   "Q17": [
+    "routers/v2_inbox.py",
+    "services/page_signals.py",
+    "services/reply_queue.py",
+    "services/topic_suggestions.py"
+   ],
+   "Q18": [
+    "routers/v2_today.py"
+   ],
+   "Q19": [
+    "backend/routers/fuel.py",
+    "backend/services/calibration_sprint.py",
+    "backend/services/checklist_week.py",
+    "backend/services/coach_export.py",
+    "backend/services/cut_review.py"
+   ],
+   "Q20": [
+    "apps/dashboard/routers/overview.py",
+    "apps/dashboard/routers/running.py",
+    "apps/dashboard/routers/sidebar.py",
+    "apps/dashboard/routers/sprint_dispatch.py",
+    "apps/dashboard/routers/sprint_summaries.py",
+    "apps/dashboard/routers/sprints.py",
+    "apps/dashboard/routers/status.py",
+    "apps/dashboard/routers/timeline.py",
+    "apps/dashboard/server.py"
+   ]
+  },
+  "codebase-memory-mcp": {
+   "Q01": [
+    "/api/v2/p/{}/inbox/screen"
+   ],
+   "Q02": [],
+   "Q03": [
+    "/api/fuel/today"
+   ],
+   "Q04": [],
+   "Q05": [
+    "routers/v2_inbox.py::inbox_screen"
+   ],
+   "Q06": [
+    "routers/v2_today.py::get_today"
+   ],
+   "Q07": [
+    "backend/routers/fuel.py::get_fuel_today"
+   ],
+   "Q08": [
+    "apps/dashboard/routers/sprint_summaries.py::get_home"
+   ],
+   "Q09": [],
+   "Q10": [],
+   "Q11": [],
+   "Q12": [],
+   "Q13": [
+    "services/inbox.py::list_items"
+   ],
+   "Q14": [
+    "routers/v2_inbox.py::inbox_screen"
+   ],
+   "Q15": [
+    "backend/routers/fuel.py::get_fuel_today",
+    "backend/routers/fuel.py::put_fuel_entry",
+    "backend/routers/fuel.py::put_fuel_settings",
+    "backend/services/checklist_week.py::_fuel_detail_for_day"
+   ],
+   "Q16": [
+    "routers/v2_inbox.py::list_inbox",
+    "services/inbox.py::screen_payload"
+   ],
+   "Q17": [
+    "routers/v2_inbox.py",
+    "services/reply_queue.py"
+   ],
+   "Q18": [
+    "routers/v2_today.py"
+   ],
+   "Q19": [
+    "backend/routers/fuel.py",
+    "backend/services/calibration_sprint.py",
+    "backend/services/checklist_week.py",
+    "backend/services/cut_review.py"
+   ],
+   "Q20": [
+    "apps/dashboard/server.py"
+   ]
+  },
+  "code-review-graph": {
+   "Q01": [],
+   "Q02": [],
+   "Q03": [],
+   "Q04": [],
+   "Q05": [
+    "routers/v2_inbox.py::inbox_screen"
+   ],
+   "Q06": [
+    "routers/v2_today.py::get_today"
+   ],
+   "Q07": [
+    "backend/routers/fuel.py::get_fuel_today"
+   ],
+   "Q08": [
+    "apps/dashboard/routers/sprint_summaries.py::get_home"
+   ],
+   "Q09": [],
+   "Q10": [],
+   "Q11": [],
+   "Q12": [],
+   "Q13": [
+    "services/inbox.py::list_items",
+    "services/topic_suggestions.py::_inbox"
+   ],
+   "Q14": [
+    "routers/v2_inbox.py::inbox_screen",
+    "services/page_signals.py::screen_payload"
+   ],
+   "Q15": [
+    "backend/routers/fuel.py::get_fuel_today",
+    "backend/routers/fuel.py::put_fuel_entry",
+    "backend/routers/fuel.py::put_fuel_settings",
+    "backend/services/checklist_week.py::_fuel_detail_for_day"
+   ],
+   "Q16": [
+    "services/inbox.py::screen_payload"
+   ],
+   "Q17": [
+    "routers/v2_inbox.py",
+    "services/page_signals.py",
+    "services/reply_queue.py",
+    "services/topic_suggestions.py"
+   ],
+   "Q18": [
+    "routers/v2_today.py"
+   ],
+   "Q19": [
+    "backend/routers/fuel.py",
+    "backend/services/calibration_sprint.py",
+    "backend/services/checklist_week.py",
+    "backend/services/coach_export.py",
+    "backend/services/cut_review.py"
+   ],
+   "Q20": [
+    "apps/dashboard/routers/overview.py",
+    "apps/dashboard/routers/running.py",
+    "apps/dashboard/routers/sidebar.py",
+    "apps/dashboard/routers/sprint_dispatch.py",
+    "apps/dashboard/routers/sprint_summaries.py",
+    "apps/dashboard/routers/sprints.py",
+    "apps/dashboard/routers/status.py",
+    "apps/dashboard/routers/timeline.py",
+    "apps/dashboard/server.py"
+   ]
+  },
+  "graphify": {
+   "Q01": [],
+   "Q02": [],
+   "Q03": [],
+   "Q04": [],
+   "Q05": [],
+   "Q06": [],
+   "Q07": [],
+   "Q08": [],
+   "Q09": [],
+   "Q10": [],
+   "Q11": [],
+   "Q12": [],
+   "Q13": [
+    "services/topic_suggestions.py::_inbox"
+   ],
+   "Q14": [
+    "routers/v2_inbox.py::inbox_screen",
+    "services/page_signals.py::screen_payload"
+   ],
+   "Q15": [
+    "backend/routers/fuel.py::get_fuel_today",
+    "backend/routers/fuel.py::put_fuel_entry",
+    "backend/routers/fuel.py::put_fuel_settings",
+    "backend/services/checklist_week.py::_fuel_detail_for_day",
+    "backend/services/checklist_week.py::checklist_week.py"
+   ],
+   "Q16": [],
+   "Q17": [
+    "routers/v2_inbox.py",
+    "services/page_signals.py",
+    "services/reply_queue.py",
+    "services/topic_suggestions.py"
+   ],
+   "Q18": [
+    "routers/v2_today.py"
+   ],
+   "Q19": [
+    "backend/routers/fuel.py",
+    "backend/services/calibration_sprint.py",
+    "backend/services/checklist_week.py",
+    "backend/services/coach_export.py",
+    "backend/services/cut_review.py"
+   ],
+   "Q20": []
+  }
+ }
+}

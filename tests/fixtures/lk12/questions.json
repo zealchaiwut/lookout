@@ -1,0 +1,262 @@
+{
+ "_about": "LK-12: 20 checked questions. Every answer was verified by hand against the source (grep and ast) at the pinned commits, never taken from a tool. Answers are sets of strings; paths have {param} segments folded to {}. 'accept' lists alternative spellings that count as the same item.",
+ "projects": {
+  "commander": {
+   "commit": "7b76bbcc",
+   "branch": "develop"
+  },
+  "perf-coach": {
+   "commit": "78552815",
+   "branch": "develop"
+  },
+  "viral-radar": {
+   "commit": "e64ec3d",
+   "branch": "develop"
+  }
+ },
+ "types": [
+  "page_to_route",
+  "route_to_function",
+  "function_to_table",
+  "callers",
+  "impact"
+ ],
+ "questions": [
+  {
+   "id": "Q01",
+   "type": "page_to_route",
+   "project": "viral-radar",
+   "ask": "Which API route does load() in static/revamp/v2_inbox.js call for the inbox screen?",
+   "subject": "static/revamp/v2_inbox.js::load",
+   "expected": [
+    "/api/v2/p/{}/inbox/screen"
+   ],
+   "why_hard": "the script builds the URL as api + '/screen' from a variable, so a fetch('...') pattern sees no path"
+  },
+  {
+   "id": "Q02",
+   "type": "page_to_route",
+   "project": "viral-radar",
+   "ask": "Which API route does static/revamp/v2_niche.js call? (its only fetch is fetch(api), with api built from the page slug)",
+   "subject": "static/revamp/v2_niche.js",
+   "expected": [
+    "/api/v2/p/{}/niche"
+   ],
+   "why_hard": "the URL is a variable, not a string literal"
+  },
+  {
+   "id": "Q03",
+   "type": "page_to_route",
+   "project": "perf-coach",
+   "ask": "Which route does _fuelLoadToday in frontend/js/fuel.js call through apiFetch?",
+   "subject": "frontend/js/fuel.js::_fuelLoadToday",
+   "expected": [
+    "/api/fuel/today"
+   ],
+   "why_hard": "apiFetch is a wrapper around fetch, not fetch itself"
+  },
+  {
+   "id": "Q04",
+   "type": "page_to_route",
+   "project": "commander",
+   "ask": "Which route does loadReport() in apps/dashboard/static/home.html call?",
+   "subject": "apps/dashboard/static/home.html::loadReport",
+   "expected": [
+    "/api/home"
+   ],
+   "why_hard": "plain fetch inside an HTML page: the easy case"
+  },
+  {
+   "id": "Q05",
+   "type": "route_to_function",
+   "project": "viral-radar",
+   "ask": "Which function handles GET /api/v2/p/{page_slug}/inbox/screen?",
+   "subject": "/api/v2/p/{}/inbox/screen",
+   "expected": [
+    "routers/v2_inbox.py::inbox_screen"
+   ]
+  },
+  {
+   "id": "Q06",
+   "type": "route_to_function",
+   "project": "viral-radar",
+   "ask": "Which function handles GET /api/v2/p/{page_slug}/today?",
+   "subject": "/api/v2/p/{}/today",
+   "expected": [
+    "routers/v2_today.py::get_today"
+   ]
+  },
+  {
+   "id": "Q07",
+   "type": "route_to_function",
+   "project": "perf-coach",
+   "ask": "Which function handles GET /api/fuel/today?",
+   "subject": "/api/fuel/today",
+   "expected": [
+    "backend/routers/fuel.py::get_fuel_today"
+   ]
+  },
+  {
+   "id": "Q08",
+   "type": "route_to_function",
+   "project": "commander",
+   "ask": "Which function handles GET /api/home?",
+   "subject": "/api/home",
+   "expected": [
+    "apps/dashboard/routers/sprint_summaries.py::get_home"
+   ]
+  },
+  {
+   "id": "Q09",
+   "type": "function_to_table",
+   "project": "viral-radar",
+   "ask": "Which table does services/inbox.py::create_item write to?",
+   "subject": "services/inbox.py::create_item",
+   "expected": [
+    "inbox_items"
+   ],
+   "why_hard": "the table appears only inside a raw SQL string"
+  },
+  {
+   "id": "Q10",
+   "type": "function_to_table",
+   "project": "viral-radar",
+   "ask": "Which table does services/inbox.py::archive_stale update?",
+   "subject": "services/inbox.py::archive_stale",
+   "expected": [
+    "inbox_items"
+   ],
+   "why_hard": "raw SQL string"
+  },
+  {
+   "id": "Q11",
+   "type": "function_to_table",
+   "project": "viral-radar",
+   "ask": "Which table does services/today.py::_reply read?",
+   "subject": "services/today.py::_reply",
+   "expected": [
+    "slots"
+   ],
+   "why_hard": "raw SQL string"
+  },
+  {
+   "id": "Q12",
+   "type": "function_to_table",
+   "project": "perf-coach",
+   "ask": "Which table does backend/services/fuel.py::get_entry read?",
+   "subject": "backend/services/fuel.py::get_entry",
+   "expected": [
+    "fuel_entries"
+   ],
+   "accept": {
+    "fuel_entries": [
+     "FuelEntry"
+    ]
+   },
+   "why_hard": "ORM model FuelEntry maps to table fuel_entries via __tablename__"
+  },
+  {
+   "id": "Q13",
+   "type": "callers",
+   "project": "viral-radar",
+   "ask": "Which functions call services/inbox.py::archive_stale?",
+   "subject": "services/inbox.py::archive_stale",
+   "expected": [
+    "services/inbox.py::list_items",
+    "services/topic_suggestions.py::_inbox"
+   ]
+  },
+  {
+   "id": "Q14",
+   "type": "callers",
+   "project": "viral-radar",
+   "ask": "Which functions call services/inbox.py::screen_payload (not the same-named function in page_signals)?",
+   "subject": "services/inbox.py::screen_payload",
+   "expected": [
+    "routers/v2_inbox.py::inbox_screen",
+    "services/page_signals.py::screen_payload"
+   ],
+   "why_hard": "two functions named screen_payload; one calls the other through the alias ib"
+  },
+  {
+   "id": "Q15",
+   "type": "callers",
+   "project": "perf-coach",
+   "ask": "Which functions call backend/services/fuel.py::get_today_payload?",
+   "subject": "backend/services/fuel.py::get_today_payload",
+   "expected": [
+    "backend/routers/fuel.py::get_fuel_today",
+    "backend/routers/fuel.py::put_fuel_entry",
+    "backend/routers/fuel.py::put_fuel_settings",
+    "backend/services/checklist_week.py::_fuel_detail_for_day"
+   ]
+  },
+  {
+   "id": "Q16",
+   "type": "callers",
+   "project": "viral-radar",
+   "ask": "Which functions call services/inbox.py::list_items?",
+   "subject": "services/inbox.py::list_items",
+   "expected": [
+    "routers/v2_inbox.py::list_inbox",
+    "services/inbox.py::screen_payload"
+   ],
+   "why_hard": "list_inbox passes the function as _call(ib.list_items, ...), a reference not a direct call"
+  },
+  {
+   "id": "Q17",
+   "type": "impact",
+   "project": "viral-radar",
+   "ask": "Which non-test files depend on services/inbox.py (so break if it changes)?",
+   "subject": "services/inbox.py",
+   "expected": [
+    "routers/v2_inbox.py",
+    "services/page_signals.py",
+    "services/reply_queue.py",
+    "services/topic_suggestions.py"
+   ]
+  },
+  {
+   "id": "Q18",
+   "type": "impact",
+   "project": "viral-radar",
+   "ask": "Which non-test files depend on services/today.py?",
+   "subject": "services/today.py",
+   "expected": [
+    "routers/v2_today.py"
+   ]
+  },
+  {
+   "id": "Q19",
+   "type": "impact",
+   "project": "perf-coach",
+   "ask": "Which non-test files depend on backend/services/fuel.py?",
+   "subject": "backend/services/fuel.py",
+   "expected": [
+    "backend/routers/fuel.py",
+    "backend/services/calibration_sprint.py",
+    "backend/services/checklist_week.py",
+    "backend/services/coach_export.py",
+    "backend/services/cut_review.py"
+   ]
+  },
+  {
+   "id": "Q20",
+   "type": "impact",
+   "project": "commander",
+   "ask": "Which non-test files depend on apps/dashboard/snapshot_cache.py?",
+   "subject": "apps/dashboard/snapshot_cache.py",
+   "expected": [
+    "apps/dashboard/routers/overview.py",
+    "apps/dashboard/routers/running.py",
+    "apps/dashboard/routers/sidebar.py",
+    "apps/dashboard/routers/sprint_dispatch.py",
+    "apps/dashboard/routers/sprint_summaries.py",
+    "apps/dashboard/routers/sprints.py",
+    "apps/dashboard/routers/status.py",
+    "apps/dashboard/routers/timeline.py",
+    "apps/dashboard/server.py"
+   ]
+  }
+ ]
+}

@@ -354,6 +354,23 @@ def open_page_findings(vault, project) -> list[dict]:
     return [_page_finding(r) for r in recs]
 
 
+def purpose_conflict_findings(vault, project) -> list[dict]:
+    """PRODUCT.md and README.md disagree about what the project is (issue #293)."""
+    try:
+        import overview_brief
+        why = overview_brief.purpose(Path(vault), project)["conflict"]
+    except Exception:
+        return []
+    if not why:
+        return []
+    return [{
+        "id": make_id("Code contradicts doc", "", "purpose-conflict"),
+        "kind": "Code contradicts doc", "title": "PRODUCT.md and README.md disagree about the purpose",
+        "detail": why + " Overview uses PRODUCT.md.", "feature": "purpose", "since": "",
+        "commits": [], "more_commits": 0, "links": [{"file": "PRODUCT.md", "line": 1}], "verify": None,
+    }]
+
+
 def build(vault, project, repo=None) -> list[dict]:
     """All findings for a project (no review state), deterministic order."""
     pdir = Path(vault) / "projects" / project
@@ -376,6 +393,8 @@ def build(vault, project, repo=None) -> list[dict]:
         for f in parse_drift(drift.read_text(encoding="utf-8", errors="replace")):
             add(_drift_finding(f, since))
     for f in open_page_findings(vault, project):
+        add(f)
+    for f in purpose_conflict_findings(vault, project):
         add(f)
     return out
 

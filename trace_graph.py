@@ -120,7 +120,11 @@ def call_path(index: dict, seeds: list, focus=None) -> list:
         for rel in frontier:
             mod = modules.get(rel) or {}
             calls = _focused_calls(mod, focus[rel]) if focus.get(rel) else mod.get("calls") or []
-            for c in calls:
+            # a function passed as a value (`_call(ib.list_items, ...)`) is reached too (#292)
+            refs = [c for c in mod.get("refs") or []
+                    if not focus.get(rel) or _focused_calls({"functions": mod.get("functions"),
+                                                              "calls": [c]}, focus[rel])]
+            for c in list(calls) + refs:
                 tgt = (c.get("resolved") or "").split("::")[0]
                 if tgt and tgt in modules and tgt not in seen and not _TEST_RE.search(tgt):
                     count[tgt] = count.get(tgt, 0) + 1
@@ -138,7 +142,10 @@ def _slice(index: dict, files: list) -> dict:
     keep = set(files)
     return {"modules": {f: mods[f] for f in files if f in mods},
             "routes": [r for r in py.get("routes") or [] if r["file"] in keep],
-            "models": [m for m in py.get("models") or [] if m["file"] in keep]}
+            "models": [m for m in py.get("models") or [] if m["file"] in keep],
+            # function -> table (read/write) and functions passed as values (#292)
+            "table_links": [l for l in py.get("table_links") or [] if l["file"] in keep],
+            "table_unsure": [l for l in py.get("table_unsure") or [] if l["file"] in keep]}
 
 
 def _focus_text(text: str, index: dict, rel: str, symbols) -> str:

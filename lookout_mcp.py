@@ -34,7 +34,11 @@ def list_projects() -> str:
 
 
 def find_feature(project: str, text: str, limit: int = 5) -> str:
-    return _safe(q.find_feature, project, text, limit)
+    out = _safe(q.find_feature, project, text, limit)
+    terms = _safe(q.glossary_terms, project, text, 3)  # project words the question uses (#294)
+    if terms.startswith("Error") or terms == "no glossary terms":
+        return out
+    return f"{out}\n\nGlossary:\n{terms}"
 
 
 def feature_context(project: str, feature: str, budget: int = 3000) -> str:

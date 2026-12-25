@@ -1,0 +1,216 @@
+{
+ "_about": "LK-13: our own index's answers on the 20 LK-12 questions and the 12 new ones, recorded with the extractors before (develop/sprint-44 at LK-12) and after the fix, from the pinned project sources. Rescore with scripts/compare_code_graph_tools.py functions; no tool is run.",
+ "lk12_before": {
+  "Q01": [],
+  "Q02": [],
+  "Q03": [],
+  "Q04": [
+   "/api/home"
+  ],
+  "Q05": [
+   "routers/v2_inbox.py::inbox_screen"
+  ],
+  "Q06": [
+   "routers/v2_today.py::get_today"
+  ],
+  "Q07": [
+   "backend/routers/fuel.py::get_fuel_today"
+  ],
+  "Q08": [
+   "apps/dashboard/routers/sprint_summaries.py::get_home"
+  ],
+  "Q09": [],
+  "Q10": [],
+  "Q11": [],
+  "Q12": [],
+  "Q13": [
+   "services/inbox.py::list_items",
+   "services/topic_suggestions.py::_inbox"
+  ],
+  "Q14": [
+   "routers/v2_inbox.py::inbox_screen",
+   "services/page_signals.py::screen_payload"
+  ],
+  "Q15": [
+   "backend/routers/fuel.py::get_fuel_today",
+   "backend/routers/fuel.py::put_fuel_entry",
+   "backend/routers/fuel.py::put_fuel_settings",
+   "backend/services/checklist_week.py::_fuel_detail_for_day"
+  ],
+  "Q16": [
+   "services/inbox.py::screen_payload"
+  ],
+  "Q17": [
+   "routers/v2_inbox.py",
+   "services/page_signals.py",
+   "services/reply_queue.py",
+   "services/topic_suggestions.py"
+  ],
+  "Q18": [
+   "routers/v2_today.py"
+  ],
+  "Q19": [
+   "backend/routers/fuel.py",
+   "backend/services/calibration_sprint.py",
+   "backend/services/checklist_week.py",
+   "backend/services/coach_export.py",
+   "backend/services/cut_review.py"
+  ],
+  "Q20": [
+   "apps/dashboard/routers/overview.py",
+   "apps/dashboard/routers/running.py",
+   "apps/dashboard/routers/sidebar.py",
+   "apps/dashboard/routers/sprint_dispatch.py",
+   "apps/dashboard/routers/sprint_summaries.py",
+   "apps/dashboard/routers/sprints.py",
+   "apps/dashboard/routers/status.py",
+   "apps/dashboard/routers/timeline.py",
+   "apps/dashboard/server.py"
+  ]
+ },
+ "lk12_after": {
+  "Q01": [
+   "/api/v2/p/{}/inbox/screen"
+  ],
+  "Q02": [
+   "/api/v2/p/{}/niche"
+  ],
+  "Q03": [
+   "/api/fuel/today"
+  ],
+  "Q04": [
+   "/api/home"
+  ],
+  "Q05": [
+   "routers/v2_inbox.py::inbox_screen"
+  ],
+  "Q06": [
+   "routers/v2_today.py::get_today"
+  ],
+  "Q07": [
+   "backend/routers/fuel.py::get_fuel_today"
+  ],
+  "Q08": [
+   "apps/dashboard/routers/sprint_summaries.py::get_home"
+  ],
+  "Q09": [
+   "inbox_items"
+  ],
+  "Q10": [
+   "inbox_items"
+  ],
+  "Q11": [
+   "slots"
+  ],
+  "Q12": [
+   "fuel_entries"
+  ],
+  "Q13": [
+   "services/inbox.py::list_items",
+   "services/topic_suggestions.py::_inbox"
+  ],
+  "Q14": [
+   "routers/v2_inbox.py::inbox_screen",
+   "services/page_signals.py::screen_payload"
+  ],
+  "Q15": [
+   "backend/routers/fuel.py::get_fuel_today",
+   "backend/routers/fuel.py::put_fuel_entry",
+   "backend/routers/fuel.py::put_fuel_settings",
+   "backend/services/checklist_week.py::_fuel_detail_for_day"
+  ],
+  "Q16": [
+   "routers/v2_inbox.py::list_inbox",
+   "services/inbox.py::screen_payload"
+  ],
+  "Q17": [
+   "routers/v2_inbox.py",
+   "services/page_signals.py",
+   "services/reply_queue.py",
+   "services/topic_suggestions.py"
+  ],
+  "Q18": [
+   "routers/v2_today.py"
+  ],
+  "Q19": [
+   "backend/routers/fuel.py",
+   "backend/services/calibration_sprint.py",
+   "backend/services/checklist_week.py",
+   "backend/services/coach_export.py",
+   "backend/services/cut_review.py"
+  ],
+  "Q20": [
+   "apps/dashboard/routers/overview.py",
+   "apps/dashboard/routers/running.py",
+   "apps/dashboard/routers/sidebar.py",
+   "apps/dashboard/routers/sprint_dispatch.py",
+   "apps/dashboard/routers/sprint_summaries.py",
+   "apps/dashboard/routers/sprints.py",
+   "apps/dashboard/routers/status.py",
+   "apps/dashboard/routers/timeline.py",
+   "apps/dashboard/server.py"
+  ]
+ },
+ "lk13_before": {
+  "N01": [],
+  "N02": [],
+  "N03": [
+   "/api/backup/local-status"
+  ],
+  "N04": [
+   "/api/habits/{}/log"
+  ],
+  "N05": [],
+  "N06": [],
+  "N07": [],
+  "N08": [],
+  "N09": [
+   "apps/dashboard/notifier.py::process_new_events"
+  ],
+  "N10": [],
+  "N11": [
+   "services/reply_queue.py::save_as_idea"
+  ],
+  "N12": []
+ },
+ "lk13_after": {
+  "N01": [
+   "/api/v2/p/{}/weeks/{}"
+  ],
+  "N02": [
+   "/api/weight-targets/active"
+  ],
+  "N03": [
+   "/api/backup/local-status"
+  ],
+  "N04": [
+   "/api/habits/{}/log"
+  ],
+  "N05": [
+   "slots"
+  ],
+  "N06": [
+   "slots"
+  ],
+  "N07": [
+   "milestones"
+  ],
+  "N08": [
+   "fuel_entries"
+  ],
+  "N09": [
+   "apps/dashboard/notifier.py::process_new_events",
+   "apps/dashboard/routers/events_feed.py::get_events"
+  ],
+  "N10": [
+   "backend/auth.py::get_current_user"
+  ],
+  "N11": [
+   "routers/v2_inbox.py::create_inbox",
+   "services/reply_queue.py::save_as_idea"
+  ],
+  "N12": [
+   "routers/v2_now.py::now_send"
+  ]
+ }
+}
