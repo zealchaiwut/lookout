@@ -9,8 +9,10 @@ import re
 from pathlib import Path
 from project_urls import project_url
 
-KINDS = [("features", "Features"), ("apis", "APIs"), ("files", "Files"),
-         ("wiki", "Wiki"), ("findings", "Findings"), ("glossary", "Glossary")]
+KINDS = [("features", "Features"), ("pages", "Pages"), ("glossary", "Glossary"), ("wiki", "Wiki"),
+         ("findings", "Findings"), ("apis", "APIs"), ("files", "Files")]
+PAGE_TABS = [("overview", "Overview"), ("features", "Features"), ("screens", "Screens"), ("wiki", "Wiki"),
+             ("map", "Map"), ("trace", "Trace"), ("findings", "Findings")]
 ESC = html.escape
 
 
@@ -20,6 +22,9 @@ def build_index(vault: Path, project: str) -> list:
     import trace_view
     base = Path(vault) / "projects" / project
     out = []
+    for tab, label in PAGE_TABS:
+        out.append({"k": "pages", "t": label, "s": f"{project} {label.lower()} page", "h": project_url(project, tab)})
+    out.append({"k": "pages", "t": "Glossary", "s": f"{project} glossary page", "h": f"{project}/glossary.html"})
     for f in features_page.visible(features_page.load(vault, project)):
         eps = [str(e) for e in f.get("entry_points") or []]
         sub = " · ".join(x for x in [f.get("area") or "", f.get("status") or ""] if x)
@@ -64,6 +69,51 @@ def build_index(vault: Path, project: str) -> list:
     except Exception:
         pass
     return out
+
+
+def _words(text: str) -> list:
+    return re.findall(r"[a-z0-9]+", (text or "").lower())
+
+
+def score(entry: dict, query: str) -> int:
+    """Match quality of one entry for a query; 0 = not a match. Every query word must match
+    (as a word prefix or substring) in title or detail. lookout.js mirrors this function."""
+    qw = _words(query)
+    if not qw:
+        return 0
+    title, detail = _words(entry["t"]), _words(entry.get("s", ""))
+    tl, dl = entry["t"].lower(), entry.get("s", "").lower()
+    total = 0
+    for w in qw:
+        if any(t == w for t in title):
+            total += 50
+        elif any(t.startswith(w) for t in title):
+            total += 40
+        elif w in tl:
+            total += 25
+        elif any(t.startswith(w) for t in detail):
+            total += 10
+        elif w in dl:
+            total += 5
+        else:
+            return 0
+    if " ".join(qw) in " ".join(title):
+        total += 60  # the words appear in the title together, in order
+    if title and title[0] == qw[0]:
+        total += 5
+    return total
+
+
+def search(entries: list, query: str, limit: int = 8) -> list:
+    """Groups {kind, label, count, hits} in KINDS order; hits ranked best first; non-matches dropped."""
+    groups = []
+    for k, label in KINDS:
+        hit = sorted(((score(e, query), n, e) for n, e in enumerate(entries) if e["k"] == k),
+                     key=lambda x: (-x[0], x[1]))
+        hit = [h for h in hit if h[0] > 0]
+        if hit:
+            groups.append({"kind": k, "label": label, "count": len(hit), "hits": [h[2] for h in hit[:limit]]})
+    return groups
 
 
 def write_index(vault: Path, out_dir: Path, project: str) -> list:

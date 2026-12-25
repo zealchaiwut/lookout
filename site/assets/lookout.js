@@ -242,44 +242,91 @@
     if (!form) return;
     var input = form.querySelector("input[name=q]");
     var url = form.getAttribute("data-search-index"), prefix = form.getAttribute("data-prefix") || "";
-    var KINDS = [["features", "Features"], ["apis", "APIs"], ["files", "Files"], ["wiki", "Wiki"], ["findings", "Findings"]];
-    var data = null, loading = false, box = doc.createElement("div"), active = -1, links = [];
+    var KINDS = [["features", "Features"], ["pages", "Pages"], ["glossary", "Glossary"], ["wiki", "Wiki"], ["findings", "Findings"], ["apis", "APIs"], ["files", "Files"]];
+    var projects = (form.getAttribute("data-search-projects") || "").split(",").filter(Boolean);
+    var current = form.getAttribute("data-search-project") || "";
+    var scopeBox = form.querySelector("input[name=scope]");
+    var data = {}, loading = {}, box = doc.createElement("div"), active = -1, links = [];
     box.className = "search-results"; box.hidden = true; box.setAttribute("role", "listbox");
     form.appendChild(box);
+    function words(t) { return (t || "").toLowerCase().match(/[a-z0-9]+/g) || []; }
+    // Mirrors search_index.score(): every query word must match; best matches first; 0 = not listed.
+    function score(e, q) {
+      var qw = words(q); if (!qw.length) return 0;
+      var title = words(e.t), detail = words(e.s), tl = e.t.toLowerCase(), dl = (e.s || "").toLowerCase(), total = 0;
+      for (var i = 0; i < qw.length; i++) {
+        var w = qw[i];
+        if (title.indexOf(w) >= 0) total += 50;
+        else if (title.some(function (t) { return t.indexOf(w) === 0; })) total += 40;
+        else if (tl.indexOf(w) >= 0) total += 25;
+        else if (detail.some(function (t) { return t.indexOf(w) === 0; })) total += 10;
+        else if (dl.indexOf(w) >= 0) total += 5;
+        else return 0;
+      }
+      if (title.join(" ").indexOf(qw.join(" ")) >= 0) total += 60;
+      if (title.length && title[0] === qw[0]) total += 5;
+      return total;
+    }
+    function allScope() { return !!(scopeBox && scopeBox.checked) || !current; }
+    function scopeProjects() { return allScope() ? (projects.length ? projects : [current]) : [current]; }
     function load(cb) {
-      if (data) return cb();
-      if (loading || !url) return;
-      loading = true;
-      window.lookoutJSON(url)
-        .then(function (d) { data = d; cb(); }).catch(function () { loading = false; });
+      var need = scopeProjects().filter(function (p) { return p && !data[p] && !loading[p]; });
+      if (!need.length) return cb();
+      need.forEach(function (p) {
+        loading[p] = true;
+        window.lookoutJSON(prefix + p + "/search-index.json")
+          .then(function (d) { data[p] = d; delete loading[p]; render(); }).catch(function () { delete loading[p]; });
+      });
+      render();
     }
     function setActive(i) {
       if (!links.length) return;
       active = (i + links.length) % links.length;
       links.forEach(function (a, n) { a.classList.toggle("active", n === active); });
     }
+    function mark(el, text, qw) {
+      var lower = text.toLowerCase(), spans = [];
+      qw.forEach(function (w) { var at = lower.indexOf(w); if (at >= 0) spans.push([at, at + w.length]); });
+      spans.sort(function (x, y) { return x[0] - y[0]; });
+      var pos = 0;
+      spans.forEach(function (sp) {
+        if (sp[0] < pos) return;
+        el.appendChild(doc.createTextNode(text.slice(pos, sp[0])));
+        var m = doc.createElement("mark"); m.textContent = text.slice(sp[0], sp[1]); el.appendChild(m); pos = sp[1];
+      });
+      el.appendChild(doc.createTextNode(text.slice(pos)));
+    }
     function render() {
-      var q = input.value.trim().toLowerCase();
+      var q = input.value.trim();
       box.textContent = ""; links = []; active = -1;
-      if (!q || !data) { box.hidden = true; return; }
+      if (!q) { box.hidden = true; return; }
+      var qw = words(q), multi = allScope() && scopeProjects().length > 1;
+      var entries = [];
+      scopeProjects().forEach(function (p) { (data[p] || []).forEach(function (e) { entries.push([p, e]); }); });
       KINDS.forEach(function (k) {
-        var hits = data.filter(function (e) {
-          return e.k === k[0] && (e.t + " " + e.s).toLowerCase().indexOf(q) !== -1;
-        }).slice(0, 8);
+        var hits = entries.map(function (pe, n) { return [score(pe[1], q), n, pe]; })
+          .filter(function (x) { return x[2][1].k === k[0] && x[0] > 0; })
+          .sort(function (x, y) { return y[0] - x[0] || x[1] - y[1]; });
         if (!hits.length) return;
-        var h = doc.createElement("div"); h.className = "search-kind"; h.textContent = k[1]; box.appendChild(h);
-        hits.forEach(function (e) {
-          var a = doc.createElement(e.h ? "a" : "span");
+        var h = doc.createElement("div"); h.className = "search-kind";
+        h.textContent = k[1] + " (" + hits.length + ")"; box.appendChild(h);
+        hits.slice(0, 8).forEach(function (x) {
+          var e = x[2][1], a = doc.createElement(e.h ? "a" : "span");
           a.className = "search-hit"; a.setAttribute("role", "option");
           if (e.h) a.href = prefix + e.h;
-          a.textContent = e.t;
-          if (e.s) { var s = doc.createElement("small"); s.textContent = " " + e.s; a.appendChild(s); }
+          mark(a, e.t, qw);
+          var tail = (e.s || "") + (multi ? " · " + x[2][0] : "");
+          if (tail) { var s = doc.createElement("small"); s.appendChild(doc.createTextNode(" ")); mark(s, tail, qw); a.appendChild(s); }
           box.appendChild(a); links.push(a);
         });
       });
-      if (!links.length) { var n = doc.createElement("div"); n.className = "search-kind"; n.textContent = "No matches"; box.appendChild(n); }
+      if (!links.length) {
+        var n = doc.createElement("div"); n.className = "search-kind";
+        n.textContent = Object.keys(loading).length ? "Searching…" : "No matches"; box.appendChild(n);
+      }
       box.hidden = false;
     }
+    if (scopeBox) scopeBox.addEventListener("change", function () { load(render); input.focus(); });
     input.addEventListener("input", function () { load(render); });
     input.addEventListener("keydown", function (e) {
       if (e.key === "ArrowDown") { e.preventDefault(); setActive(active + 1); }
