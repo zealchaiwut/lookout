@@ -676,3 +676,14 @@ figure svg .shape.sel > rect:not(.shadow), figure svg .shape.sel > path.cylinder
 .gl-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .gl-form { display: inline-flex; gap: 4px; }
 .gl-hidden { opacity: .6; }
+
+/* Full-width pages (#319): diagrams take the height left under the header; card grids add columns as the window grows. */
+figure.mp-diagram, figure.trace-diagram { max-height: none; height: max(420px, calc(100vh - 300px)); }
+figure.mp-diagram.pz, figure.trace-diagram.pz { height: max(420px, calc(100vh - 300px)); }
+.cards, .ph-feat-grid, .sc-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); }
+@media (max-width: 720px) {
+  figure.mp-diagram, figure.trace-diagram { height: max(360px, calc(100vh - 330px)); }
+  .cards, .ph-feat-grid, .sc-grid, .sc-cmp { grid-template-columns: 1fr; }
+}
+.content code { overflow-wrap: anywhere; }
+@media (max-width: 720px) { .content form, .content .btn { max-width: 100%; flex-wrap: wrap; } .content .rv { display: flex; flex-wrap: wrap; gap: 8px; } }

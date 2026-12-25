@@ -23,9 +23,9 @@ def built(tmp_path_factory):
     return base / "site"
 
 
-def test_211__content_max_width_1280_not_narrow_column(built):
+def test_211__content_has_no_width_cap_only_prose_capped(built):  # #319 removed the 1280px cap
     css = (built / "style.css").read_text()
-    assert re.search(r"\.content \{ max-width: 1280px", css)
+    assert "1280px" not in css and re.search(r"\.content \{ max-width: none", css)
     assert ":is(p, ul, ol" in css  # only prose is capped; cards and tables use the full width
 
 
