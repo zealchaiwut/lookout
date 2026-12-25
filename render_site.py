@@ -1195,9 +1195,9 @@ body {
 .tree summary:hover { background: var(--bg); }
 .tree details details { margin-left: .5rem; }
 .count { color: var(--text-muted); font-weight: 400; }
-.content { flex: 1 1 auto; min-width: 0; padding: 2rem 2.5rem 6rem; }
+.content { flex: 1 1 auto; min-width: 0; padding: 2rem clamp(24px, 2.5vw, 40px) 6rem; }
 .inner > *:not(.table-wrap):not(.fp):not(.wiki-layout):not(.sc-grid):not(.dx-grid):not([class^="ph-"]):not(.trace-feature):is(p, ul, ol, blockquote, h1, h2, h3) { max-width: 72ch; }
-.content { max-width: 1280px; }
+.content { max-width: none; }
 .inner > .table-wrap, .inner > table { max-width: 100%; }
 .sidebar-toggle { display: none; }
 .drawer-backdrop { display: none; }
