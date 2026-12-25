@@ -338,7 +338,7 @@ def _feature_section(project, slug, g, vault, findings, hist, heading="h2") -> s
     out = [f'<section class="trace-feature" id="trace-{escape(slug)}">'
            f'<{heading}>{escape(g.get("title") or slug)}</{heading}>']
     try:
-        svg = render_trace_svg(g, "", ctx)
+        svg = render_trace_svg(g, "", ctx, layouts=True)
         out.append('<div class="trace-layout">' + _tree_html(build_trace_graph(g, ""), g, set(re.findall(r'<g class="shape[^"]*"[^>]*data-id="([^"]*)"', svg))) +
                    '<section class="trace-diagram-panel" aria-label="Trace diagram">'
                    f'<p class="trace-meta"><span>{len(g["nodes"])} nodes</span>'
@@ -620,7 +620,7 @@ def _panel_html(tg: dict, g: dict, ctx: dict, extra: dict) -> str:
     return f'<aside class="tp" aria-label="Selected box">{"".join(out)}</aside>'
 
 
-def render_trace_svg(g: dict, symptom: str = "", ctx: dict = None, outline: bool = False) -> str:
+def render_trace_svg(g: dict, symptom: str = "", ctx: dict = None, outline: bool = False, layouts: bool = False) -> str:
     """The option 6 diagram (#266): file boxes with their functions in tinted layer bands."""
     import diagram_model
     import diagram_render
@@ -635,6 +635,8 @@ def render_trace_svg(g: dict, symptom: str = "", ctx: dict = None, outline: bool
     if outline:
         return diagram_render.render_outline_html(model)
     title = f"{g.get('title') or g.get('slug') or 'Trace'} — trace"
+    if layouts:   # the page: tall drawing plus the wide one for lookout.js (#320)
+        return map_view.page_svg(diagram_render.render_layout_pair(model, title))
     return map_view.page_svg(diagram_render.render_layers_svg(model, title))
 
 
