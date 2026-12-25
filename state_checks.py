@@ -184,7 +184,7 @@ def render(vault_dir, project) -> str:
     rows.append(("Settings", ("missing: " + ", ".join(ms)) if ms else "all set", not ms))
     lis = "".join(f'<li class="ph-state {"ok" if ok else "bad"}"><b>{esc(k)}</b> {esc(v)}</li>'
                   for k, v, ok in rows)
-    return (f'<section class="ph-current"><h2>Current state</h2><ul class="ph-src-list">{lis}</ul>'
+    return (f'<section class="ph-current" id="current-state"><h2>Current state</h2><ul class="ph-src-list">{lis}</ul>'
             f'<p class="ph-hidden">Checked {esc(str(s.get("checked", "")))}.</p></section>')
 
 
