@@ -86,7 +86,7 @@ def test_116__merge_sets_merged_into_and_hides(vault, tmp_path):
     assert fc.lint_catalog(list(_feats(vault).values())) == []
     out = tmp_path / "o"
     rs.generate_site(vault, out)
-    page = (out / "t" / "features" / "index.html").read_text()
+    page = (out / "t" / "features" / "sort.html").read_text()
     assert "Sign in" not in page and "Login" in page
 
 
@@ -117,7 +117,7 @@ def test_116__unknown_feature_404(vault):
 def test_116__page_renders_with_disabled_review_buttons(vault, tmp_path):
     out = tmp_path / "o"
     rs.generate_site(vault, out)
-    page = (out / "t" / "features" / "index.html").read_text()
+    page = (out / "t" / "features" / "sort.html").read_text()
     assert "2 features" not in page and "3 features · 2 areas" in page
     assert "Found by:" not in page and 'class="strip"' not in page  # #207: one muted line, no counter boxes
     assert 'class="detail"' in page and "Checkout" in page
@@ -132,7 +132,7 @@ def test_116__page_renders_with_disabled_review_buttons(vault, tmp_path):
 def test_116__served_page_enables_buttons(vault, tmp_path):
     out = tmp_path / "o"
     rs.generate_site(vault, out)
-    raw = (out / "t" / "features" / "index.html").read_bytes()
+    raw = (out / "t" / "features" / "sort.html").read_bytes()
     assert ss._DISABLED_MARK in raw
     assert ss._DISABLED_MARK not in raw.replace(ss._DISABLED_MARK, b"")
 

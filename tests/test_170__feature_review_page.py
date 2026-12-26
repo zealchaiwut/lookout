@@ -105,5 +105,5 @@ def test_170__works_without_javascript(vault):
 def test_170__site_generates(vault, tmp_path):
     out = tmp_path / "o"
     rs.generate_site(vault, out)
-    page = (out / "t" / "features" / "index.html").read_text()
+    page = (out / "t" / "features" / "sort.html").read_text()
     assert "Lookout found" in page and "possible features in t" in page

@@ -36,9 +36,9 @@ def test_202__every_target_has_all_eight_tabs(site):
 
 
 def test_202__features_page_is_project_only_and_small(site):
-    page = site / "perf-coach" / "features" / "index.html"
+    page = site / "perf-coach" / "features" / "sort.html"
     html = page.read_text()
-    assert page.stat().st_size < 480 * 1024  # #250 adds doc paragraph + code matches + merge select per detail
+    assert page.stat().st_size < 640 * 1024  # #324: sort page keeps the whole queue (590KB on today's vault); #250 adds doc paragraph + code matches + merge select per detail
     assert html.count('<li class="fp-row') == 156
     assert 'id="p-perf-coach"' in html
     for other in ("asset-studio", "viral-radar", "crux"):

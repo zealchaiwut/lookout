@@ -167,7 +167,7 @@ class Handler(SimpleHTTPRequestHandler):
             self._send(200, json.dumps(body).encode("utf-8"), "application/json")
             return
         self.send_response(303)
-        self.send_header("Location", project_url(target, "features", absolute=True))
+        self.send_header("Location", project_url(target, "features", "sort", absolute=True))
         self.end_headers()
 
     def _review_batch(self, target: str, form: dict) -> None:

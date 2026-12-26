@@ -1087,11 +1087,11 @@ features:
   - id: training-load
     label: Training Load
     area: calculations
-    status: candidate
+    status: confirmed
     evidence:
     - 'docs/calculations/training-load.md: topic document'
     created: '2026-12-02'
-    updated: '2026-12-02'
+    updated: '2026-12-26'
   - id: training-log
     label: Training log
     area: readme
