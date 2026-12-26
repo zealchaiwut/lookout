@@ -421,6 +421,10 @@ document.querySelectorAll('section.fp').forEach(function(sec){
 });})();
 
 /* Features review (#171): fetch actions in place, undo toast, keyboard shortcuts. */
+window.lookoutReviewPost=function(proj,action,body){
+  return fetch('/features/'+encodeURIComponent(proj)+'/'+action,{method:'POST',body:body,
+   headers:{'Accept':'application/json','Content-Type':'application/x-www-form-urlencoded'}})
+   .then(function(r){if(!r.ok)return r.text().then(function(t){throw new Error(t||r.status);});return r.json();});};
 (function(){
 document.querySelectorAll('section.fp').forEach(function(sec){
  var proj=sec.dataset.project,toast=null,timer=null;
@@ -443,10 +447,7 @@ document.querySelectorAll('section.fp').forEach(function(sec){
   Object.keys(c).forEach(function(k){sec.querySelectorAll('[data-c="'+k+'"]').forEach(function(e){
    if(e.classList.contains('count'))e.textContent=c[k];else e.textContent=e.textContent.replace(/\d+$/,c[k]);});});
   var f=sec.querySelector('.chip.on');if(f)f.click();}
- function send(action,body){
-  return fetch('/features/'+encodeURIComponent(proj)+'/'+action,{method:'POST',body:body,
-   headers:{'Accept':'application/json','Content-Type':'application/x-www-form-urlencoded'}})
-   .then(function(r){if(!r.ok)return r.text().then(function(t){throw new Error(t||r.status);});return r.json();});}
+ function send(action,body){return window.lookoutReviewPost(proj,action,body);}
  sec._fpSend=send;
  function post(action,id,extra){var body=new URLSearchParams(extra||{});body.set('id',id);return send(action,body);}
  function say(msg,undo){if(toast)toast.remove();clearTimeout(timer);
@@ -1342,4 +1343,132 @@ document.querySelectorAll("button[data-draft-action]").forEach(function (b) {
     });
     if (wide.addEventListener) wide.addEventListener("change", function () { open(host.classList.contains("tp-open")); });
   });
+})();
+
+/* Sort names (#326): one name at a time, keys 1/2/3 then Enter, Undo after every answer. Text only. */
+(function () {
+  "use strict";
+  var root = document.querySelector(".sort[data-project]");
+  if (!root || !root.querySelector(".sort-item")) return;
+  var proj = root.getAttribute("data-project");
+  var doc = document, toast = null, timer = null;
+  doc.documentElement.classList.add("js");
+  var items = Array.prototype.slice.call(root.querySelectorAll(".sort-item"));
+  var skipped = {}, cur = null, total = items.length;
+  var left = root.querySelector("[data-left]"), feats = root.querySelector("[data-feats]"), hid = root.querySelector("[data-hidden]");
+  var prog = root.querySelector("progress"), empty = root.querySelector(".sort-empty");
+
+  function pending() { return items.filter(function (i) { return !i.hasAttribute("data-done"); }); }
+  function pileOf(i) { return i.getAttribute("data-pile"); }
+  function show(item) {
+    cur = item;
+    items.forEach(function (i) { i.classList.toggle("cur", i === item); });
+    var rest = pending();
+    if (empty) empty.hidden = !!item;
+    if (!item) return;
+    var same = rest.filter(function (i) { return pileOf(i) === pileOf(item); });
+    item.querySelector("[data-pos]").textContent = (same.indexOf(item) + 1) + " of " + same.length + " in this pile";
+    root.querySelectorAll(".sort-pile").forEach(function (p) {
+      p.classList.toggle("on", p.getAttribute("href") === "#n-" + same[0].getAttribute("data-id"));
+    });
+  }
+  function next(from) {
+    var rest = pending(), i = rest.indexOf(from);
+    var order = rest.slice(i + 1).concat(rest.slice(0, i + 1)).filter(function (x) { return x !== from || rest.length === 1; });
+    var fresh = order.filter(function (x) { return !skipped[x.id]; });
+    return (fresh[0] || order[0]) || null;
+  }
+  function say(msg, undo) {
+    if (toast) toast.remove();
+    clearTimeout(timer);
+    toast = doc.createElement("div");
+    toast.className = "sort-toast"; toast.setAttribute("role", "status"); toast.setAttribute("data-ref", "sort.undo");
+    var t = doc.createElement("span"); t.textContent = msg; toast.appendChild(t);
+    if (undo) {
+      var b = doc.createElement("button"); b.type = "button"; b.textContent = "Undo";
+      b.addEventListener("click", undo); toast.appendChild(b);
+    }
+    doc.body.appendChild(toast);
+    timer = setTimeout(function () { if (toast) { toast.remove(); toast = null; } }, 15000);
+  }
+  function send(action, params) { return window.lookoutReviewPost(proj, action, new URLSearchParams(params)); }
+  function counts(c) {
+    if (!c) return;
+    if (left) left.textContent = pending().length;
+    if (feats) feats.textContent = c.confirmed;
+    if (hid) hid.textContent = c.hidden;
+    if (prog) { prog.value = c.confirmed; }
+  }
+  function answer(item, form) {
+    var a = form.querySelector("input[name=answer]:checked");
+    if (!a) { say("Choose what this is first."); return; }
+    var id = item.getAttribute("data-id"), name = item.querySelector("[data-name]").textContent;
+    var params = { id: id, answer: a.value };
+    if (a.value === "part") {
+      var sel = form.querySelector("select[name=into]");
+      if (!sel || !sel.value) { say("Pick the feature it belongs to."); return; }
+      params.into = sel.value;
+    }
+    var intoName = a.value === "part" ? form.querySelector("select[name=into]").selectedOptions[0].textContent : "";
+    send("answer", params).then(function (d) {
+      item.setAttribute("data-done", "1");
+      var nx = next(item);
+      var msg = a.value === "own" ? name + " is now a feature of its own" :
+        a.value === "part" ? name + " is now part of " + intoName : name + " is hidden";
+      counts(d.counts);
+      show(nx);
+      say(msg, function () {
+        send("undo", { id: id, chunk: d.undo }).then(function (u) {
+          item.removeAttribute("data-done"); delete skipped[item.id];
+          counts(u.counts); show(item); say("Undone: " + name + " is back");
+        }).catch(function (e) { say("Undo failed: " + e.message); });
+      });
+    }).catch(function (e) { say("Failed: " + e.message); });
+  }
+  items.forEach(function (item) {
+    var form = item.querySelector(".sort-form");
+    form.addEventListener("submit", function (e) { e.preventDefault(); answer(item, form); });
+    item.querySelector(".sort-skip").addEventListener("click", function () {
+      skipped[item.id] = 1; var nx = next(item); if (nx) show(nx);
+    });
+    var rf = item.querySelector(".sort-rename-form"), det = item.querySelector(".sort-rename");
+    rf.addEventListener("reset", function () { setTimeout(function () { det.open = false; }, 0); });
+    rf.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var v = rf.querySelector("input[name=label]").value.trim();
+      if (!v) return;
+      var old = item.querySelector("[data-name]").textContent;
+      send("rename", { id: item.getAttribute("data-id"), label: v }).then(function (d) {
+        item.querySelector("[data-name]").textContent = d.label; det.open = false;
+        say("Name changed to " + d.label, function () {
+          send("rename", { id: item.getAttribute("data-id"), label: old }).then(function () {
+            item.querySelector("[data-name]").textContent = old;
+            rf.querySelector("input[name=label]").value = old; say("Name is back to " + old);
+          });
+        });
+      }).catch(function (e2) { say("Failed: " + e2.message); });
+    });
+  });
+  root.querySelectorAll(".sort-pile").forEach(function (p) {
+    p.addEventListener("click", function (e) {
+      e.preventDefault();
+      var t = doc.getElementById((p.getAttribute("href") || "").slice(1));
+      if (t && !t.hasAttribute("data-done")) show(t);
+    });
+  });
+  doc.addEventListener("keydown", function (e) {
+    var t = e.target;
+    if (!cur || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (t && (/^(TEXTAREA|SELECT)$/.test(t.tagName) || (t.tagName === "INPUT" && t.type !== "radio") || t.isContentEditable)) return;
+    var map = { "1": "own", "2": "part", "3": "hidden" };
+    if (map[e.key]) {
+      var r = cur.querySelector("input[name=answer][value=" + map[e.key] + "]");
+      if (r) { r.checked = true; r.focus(); }
+      e.preventDefault();
+    } else if (e.key === "Enter" && !(t && t.tagName === "BUTTON")) {
+      e.preventDefault(); answer(cur, cur.querySelector(".sort-form"));
+    }
+  });
+  var h = location.hash && doc.getElementById(location.hash.slice(1));
+  show(h && h.classList && h.classList.contains("sort-item") ? h : items[0]);
 })();

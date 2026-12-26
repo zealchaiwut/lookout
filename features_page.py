@@ -524,7 +524,7 @@ def page_counts(allf: list, vault=None, project=None) -> dict:
     pending = [f for f in live if f.get("status") == "candidate"]
     dup = duplicates(allf, vault, project)
     return {"total": len(allf), "pending": len(pending), "confirmed": len(confirmed),
-            "dismissed": len(dismissed), "reviewed": len(confirmed) + len(dismissed),
+            "dismissed": len(dismissed), "hidden": sum(1 for f in dismissed if not f.get("merged_into")), "reviewed": len(confirmed) + len(dismissed),
             "screen": sum(1 for f in live if f.get("screens")),
             "dups": sum(1 for f in pending if f["id"] in dup)}
 
@@ -743,6 +743,16 @@ def confirmed(feats: list) -> list:
     return [f for f in feats if f.get("status") == "confirmed" and not f.get("merged_into")]
 
 
+def parts_of(feats: list, fid: str) -> list:
+    """Names that were answered 'Part of another feature' with this feature (merged_into)."""
+    return sorted(str(f.get("label") or f["id"]) for f in feats if f.get("merged_into") == fid)
+
+
+def hidden_names(feats: list) -> list:
+    """Names answered 'Not a feature': dismissed and not merged into anything."""
+    return [f for f in feats if f.get("status") == "dismissed" and not f.get("merged_into")]
+
+
 def _cards_for(vault, project, feats):
     import feature_words
     words = feature_words.load(vault, project)
@@ -788,14 +798,16 @@ def render_home(vault: Path, project: str, notes=None, targets_yaml=None) -> str
                          if c["graph"] else "")
                  + ("" if c["wiki"] else '<span class="ft-muted">Page not written yet</span>'))
         see = ", ".join(c["screens"]) if c["screens"] else "Screen not linked yet"
+        names = parts_of(feats, c["id"])
+        parts = (f'<span class="ft-parts" data-ref="sort.parts">Includes: {ESC(", ".join(names))}</span>' if names else "")
         return (f'<article class="ft-card" data-feature="{ESC(c["id"])}"><b class="ft-name">{ESC(c["name"])}</b>'
                 f'<span class="ft-sentence">{ESC(c["sentence"])}</span>'
-                f'<span class="ft-see">You see it: {ESC(see)}</span><span class="ft-links">{links}</span></article>')
+                f'<span class="ft-see">You see it: {ESC(see)}</span>{parts}<span class="ft-links">{links}</span></article>')
 
     body = "".join(
         f'<section class="ft-group" style="--n:{len(groups[g])}"><h2>{ESC(g)}</h2>'
         f'<div class="ft-cards">{"".join(card(c) for c in groups[g])}</div></section>' for g in order)
-    sort_href = "sort.html"
+    sort_href = "sort/"
     if cards:
         msg = (f'<b>{pending} more name{"" if pending == 1 else "s"} {"was" if pending == 1 else "were"} found in your docs.</b> '
                'Some are features, some are parts of one, some are just headings. '
@@ -826,3 +838,7 @@ CSS += """\
   background: #2d3142; color: #fff; font-weight: 600; text-decoration: none; }
 @media (max-width: 640px) { .ft-banner { flex-direction: column; align-items: stretch; } .ft-sort { justify-content: center; } }
 """
+
+
+import sort_page  # noqa: E402  (page for features/sort/; shares this module's helpers)
+CSS += sort_page.CSS
