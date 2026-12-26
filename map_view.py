@@ -228,6 +228,9 @@ def render_map_page(project: str, graphs: dict, vault=None, targets_yaml=None, o
         if only is None or s != only:
             continue
         g = dict(graphs[s], slug=s)
+        if vault is not None:
+            import feature_catalog, route_trace
+            g = route_trace.with_routes(g, feature_catalog.latest_code_index(vault, project))
         dmodel = diagram_model.build_diagram_model(g, labels)
         svg = page_svg(diagram_render.render_layout_pair(dmodel, f["title"]))
         outline = diagram_render.render_outline_html(dmodel)

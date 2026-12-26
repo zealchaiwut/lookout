@@ -69,8 +69,8 @@ def test_263__one_shape_per_kind(graph):
 def test_263__bands_numbered_with_runtime_and_tints(graph):
     r = _root(_svg(graph))
     titles = [t.text for t in _cls(r, "band-title")]
-    assert titles == ["1. Screen · Browser", "2. API · Render", "3. Backend · Python",
-                      "4. Database · Neon", "5. Worker · Worker"]
+    # #321: routes and jobs share one first band after Screen, so there is no last Worker band
+    assert titles == ["1. Screen · Browser", "2. What starts it", "3. Backend · Python", "4. Database · Neon"]
     fills = {b.get("data-layer"): b.find("s:rect", NS).get("fill") for b in _cls(r, "band")}
     assert len(set(fills.values())) == len(fills)
 
