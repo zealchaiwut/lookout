@@ -177,8 +177,10 @@ def lint_option6_svg(svg: str) -> list:
         if any("chip" in classes(c) for c in g.iter(S + "g")):
             chip_owner.add(mid)
     notes = " ".join((t.text or "") for g in root.iter(S + "g") if "db-note" in classes(g) for t in g.iter(S + "text"))
+    marked = {mid for mid, g in modules.items()
+              if any("no caller traced yet" in (t.text or "") for t in g.iter(S + "text"))}   # #321: says so on the box
     for bid in sorted(top_ids):
-        ok = bid in linked or bid in chip_owner or rel.get(bid, 0) > 0 or (bid.startswith("table:") and (bid in chip_tables or bid[6:] in notes))
+        ok = bid in marked or bid in linked or bid in chip_owner or rel.get(bid, 0) > 0 or (bid.startswith("table:") and (bid in chip_tables or bid[6:] in notes))
         if not ok:
             fails.append(f"no-link: box {bid} has no link")
     return fails

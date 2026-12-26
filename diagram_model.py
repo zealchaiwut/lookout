@@ -61,7 +61,7 @@ def build_diagram_model(graph: dict, runtimes=None) -> dict:
     # --- module / function grouping (Backend) ---
     by_file = {}
     for n in nodes:
-        if kinds[n["id"]] == "function":
+        if kinds[n["id"]] == "function" and n.get("file"):
             by_file.setdefault(n.get("file") or "", []).append(n)
     modules = []
     for f in sorted(by_file):
@@ -92,7 +92,7 @@ def build_diagram_model(graph: dict, runtimes=None) -> dict:
             continue
         if e.get("kind") in ("calls", "triggers", "renders"):
             add("calls", a, b, a)
-            if kinds[a] == "route" and b in mod_of and not mod_of[b]["entry"]:
+            if kinds[a] in ("route", "job") and b in mod_of and not mod_of[b]["entry"]:
                 mod_of[b]["entry"] = b
     for n in nodes:
         if kinds[n["id"]] is None:
@@ -103,7 +103,7 @@ def build_diagram_model(graph: dict, runtimes=None) -> dict:
                 add(kind, n["id"], "table:" + t, n["id"])
     # route -> module relations (route calls into a module's entry service)
     for r in list(rels):
-        if r["kind"] == "calls" and kinds.get(r["from"]) == "route" and r["to"] in mod_of:
+        if r["kind"] == "calls" and kinds.get(r["from"]) in ("route", "job") and r["to"] in mod_of:
             add("calls", r["from"], mod_of[r["to"]]["id"], r["from"])
 
     rels.sort(key=lambda r: (r["kind"], order.get(r["by"], 0), r["from"], r["to"]))

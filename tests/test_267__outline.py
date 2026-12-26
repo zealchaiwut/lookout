@@ -51,7 +51,7 @@ def _outline(slug):
 def test_267__one_card_per_band_arrows_between_no_lines():
     for slug in FEATURES:
         model, p = _outline(slug)
-        assert p.cards == [l["id"] for l in model["layers"]]
+        assert p.cards == [l["id"] for l in dr._merge_start_layers(model["layers"])]   # #321: jobs join the first band
         assert p.arrows == len(p.cards) - 1
         html = dr.render_outline_html(model)
         assert "<svg" not in html and "<path" not in html and "<line" not in html
@@ -66,7 +66,8 @@ def test_267__every_item_present_modules_with_function_count():
                 assert it["id"] in got, it["id"]
         for m in model["modules"]:
             n = len(m["functions"])
-            assert got[m["id"]] == f"{m['name']} · {n} function{'' if n == 1 else 's'}"
+            note = "" if m["id"] in dr._traced_modules(model) else dr.NO_CALLER   # #321
+            assert got[m["id"]] == f"{m['name']} · {n} function{'' if n == 1 else 's'}{note}"
 
 
 def test_267__titles_numbered_with_icon_and_tint():

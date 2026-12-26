@@ -741,6 +741,42 @@ def shape_job(x, y, w, h, label, nid=""):
             + _t(x + w / 2, y + h / 2 + 4.5, label, anchor="middle") + '</g>')
 
 
+MAX_ROUTES = 4
+NO_CALLER = " · no caller traced yet"
+
+
+def _merge_start_layers(layers):
+    """First band, What starts it (#321): the API routes and the jobs share one band (id api)."""
+    api = next((l for l in layers if l["id"] == "api"), None)
+    wk = next((l for l in layers if l["id"] == "worker"), None)
+    if not wk:
+        return layers
+    items = ((api or {}).get("items") or []) + wk["items"]
+    merged = dict(api or wk, id="api", name="What starts it", runtime="", runtime_desc="", items=items)
+    out = []
+    for l in layers:
+        if l["id"] == "worker":
+            continue
+        out.append(merged if l["id"] == "api" else l)
+    if not api:
+        out.insert(next((i for i, l in enumerate(out) if l["id"] == "backend"), 0), merged)
+    return out
+
+
+def _traced_modules(model):
+    """Module ids some route, job or function outside the file calls into."""
+    owner = {}
+    for m in model.get("modules") or []:
+        owner[m["id"]] = m["id"]
+        for f in m["functions"]:
+            owner[f["id"]] = m["id"]
+    out = set()
+    for r in model.get("relations") or []:
+        if r["kind"] == "calls" and r["to"] in owner and owner.get(r["from"]) != owner[r["to"]]:
+            out.add(owner[r["to"]])
+    return out
+
+
 def _band_title(layer, num):
     rt = layer.get("runtime") or ""
     return f"{num}. {layer['name']}" + (f" · {rt}" if rt else "")
@@ -865,7 +901,7 @@ def render_layers_svg(model: dict, title=None, cols: int = 2) -> str:
     line per (module, table) write pair, reads as chips. Deterministic, no randomness.
     cols = function columns per file box: 2 is the tall layout (roomier rows), 3 the wide one (#320).
     Every box is sized to its longest label so no text runs out of its box."""
-    layers = model.get("layers") or []
+    layers = _merge_start_layers(model.get("layers") or [])
     lay = {l["id"]: l for l in layers}
     mods = {m["id"]: m for m in model.get("modules") or []}
     rels = model.get("relations") or []
@@ -877,17 +913,23 @@ def render_layers_svg(model: dict, title=None, cols: int = 2) -> str:
     fn_names_all = [f["name"] for m in (model.get("modules") or []) for f in m["functions"]]
     FN_W = _w(fn_names_all, V6_FN_W, 40)
     FN_H = V6_FN_H + (6 if cols <= 2 else 0)
-    mod_names = [f"{m['name']} · {len(m['functions'])} functions" for m in (model.get("modules") or [])]
+    callers = _traced_modules(model)
+    mod_names = [f"{m['name']} · {len(m['functions'])} functions" + ("" if m["id"] in callers else NO_CALLER)
+                 for m in (model.get("modules") or [])]
     entry_names = [f["name"] for m in (model.get("modules") or []) for f in m["functions"] if f["id"] == m.get("entry")]
     SVC_W = _w(entry_names + [m["name"] for m in (model.get("modules") or []) if not m["functions"]], V6_SVC_W, 32)
     def _items(lid):
         return (lay.get(lid) or {}).get("items") or []
     tbl_names = [i["id"][len("table:"):] + " ↑ same table" for i in _items("database")]
     TBL_W = _w(tbl_names, V6_TBL_W, 30)
-    ROUTE_W = _w([i["title"] for lid in ("screen", "api", "worker") for i in _items(lid)], V6_ROUTE_W, 40)
+    _api_shown = [i for i in _items("api") if i["kind"] != "route"] + [i for i in _items("api") if i["kind"] == "route"][:MAX_ROUTES]
+    ROUTE_W = _w([i["title"] for i in _items("screen") + _api_shown], V6_ROUTE_W, 40)
     fn_mod = {f["id"]: m["id"] for m in mods.values() for f in m["functions"]}
     fn_name = {f["id"]: f["name"] for m in mods.values() for f in m["functions"]}
-    routes = list((lay.get("api") or {}).get("items") or [])
+    starts = list((lay.get("api") or {}).get("items") or [])
+    shown_routes = [i for i in starts if i["kind"] == "route"][:MAX_ROUTES]
+    more_routes = len([i for i in starts if i["kind"] == "route"]) - len(shown_routes)
+    routes = [i for i in starts if i["kind"] != "route" or i in shown_routes]
     torder = [i["id"][len("table:"):] for i in (lay.get("database") or {}).get("items") or []]
 
     calls, mod_w, mod_reads, own_reads, own_writes = {}, {}, {}, {}, {}
@@ -913,11 +955,8 @@ def render_layers_svg(model: dict, title=None, cols: int = 2) -> str:
     for i, rt in enumerate(routes):
         for m in calls.get(rt["id"], []):
             first_call.setdefault(m, i)
-    touched = set()      # modules some relation touches; an unrelated module is left off the drawing (#268)
-    for r in rels:
-        for end in (r["from"], r["to"], r.get("by")):
-            touched.add(fn_mod.get(end, end))
-    mod_order = sorted([i["id"] for i in (lay.get("backend") or {}).get("items") or [] if i["id"] in touched],
+    # every file of the feature is drawn, traced or not (#321, reverses the #268 rule)
+    mod_order = sorted([i["id"] for i in (lay.get("backend") or {}).get("items") or []],
                        key=lambda m: first_call.get(m, 10 ** 6))
     home = {}      # route id -> module it sits beside
     for rt in routes:
@@ -979,7 +1018,7 @@ def render_layers_svg(model: dict, title=None, cols: int = 2) -> str:
         if mid:
             names = mod_w[mid][t]
             wr_labels[(mid, t)] = f"writes · {fn_name[names[0]]}" if len(names) == 1 else f"writes · {len(names)} functions"
-    extra = sum(max(len([m for m in calls.get(rt['id'], []) if m != home.get(rt['id'])]), 0) for rt in routes)
+    extra = sum(max(len([m for m in calls.get(rt['id'], []) if m != home.get(rt['id'])]), 0) for rt in routes)   # routes holds only the drawn ones
     gaps = {}
     ids = [l["id"] for l in layers]
     for a, b in zip(ids, ids[1:]):
@@ -1000,12 +1039,11 @@ def render_layers_svg(model: dict, title=None, cols: int = 2) -> str:
     # ---- draw boxes ----
     body = {l: [] for l in ids}
     bottoms = {l: head + 8 for l in ids}
-    for lid in ("screen", "worker"):
+    for lid in ("screen",):
         yy = head + 8
         for it in [i for i in (lay.get(lid) or {}).get("items") or []]:
-            fn, h = (shape_screen, 56) if lid == "screen" else (shape_job, 44)
-            body[lid].append(fn(xs[lid] + pad, yy, ROUTE_W, h, it["title"], it["id"]))
-            yy += h + pad
+            body[lid].append(shape_screen(xs[lid] + pad, yy, ROUTE_W, 56, it["title"], it["id"]))
+            yy += 56 + pad
         bottoms[lid] = yy
     lines, labels = [], []
     if "backend" in lay:
@@ -1017,7 +1055,7 @@ def render_layers_svg(model: dict, title=None, cols: int = 2) -> str:
             cls = "module" + (" has-more" if more else "")
             g = [f'<g class="{cls}" data-id="{escape(mid)}"' + (f' data-more="{more}"' if more else "") + '>'
                  f'<rect x="{bx}" y="{my}" width="{inner_w}" height="{h}" rx="10" fill="#fff" stroke="{V6_INK}" stroke-width="2"/>',
-                 _t(bx + pad, my + 24, f"{m['name']} · {len(fns)} function{'' if len(fns) == 1 else 's'}", mono=False, weight=600)]
+                 _t(bx + pad, my + 24, f"{m['name']} · {len(fns)} function{'' if len(fns) == 1 else 's'}" + ("" if mid in callers else NO_CALLER), mono=False, weight=600)]
             cy = my + 34
             if entry:
                 g.append(shape_service(bx + pad, cy, SVC_W, V6_SVC_H, entry["name"], entry["id"], entry=True))
@@ -1058,11 +1096,17 @@ def render_layers_svg(model: dict, title=None, cols: int = 2) -> str:
             if rt["id"] not in pos:
                 pos[rt["id"]] = tail
                 tail += route_block(rt)
+        if more_routes > 0:
+            my_ = max([pos[r["id"]] + route_block(r) for r in routes] + [head + 8])
+            body["api"].append(f'<g class="route-more" data-more="{more_routes}">'
+                               + _t(ax, my_ + 16, f"+ {more_routes} more", size=13, mono=False, fill=V6_BLUE) + '</g>')
+            tail += 28
         bottoms["api"] = tail
         lane_x0 = xs["api"] + widths["api"]
         for rt in routes:
             ry = pos[rt["id"]]
-            body["api"].append(shape_route(ax, ry, ROUTE_W, V6_ROUTE_H, rt["title"], rt["id"]))
+            body["api"].append(shape_job(ax, ry, ROUTE_W, V6_ROUTE_H, rt["title"], rt["id"]) if rt["kind"] == "job"
+                               else shape_route(ax, ry, ROUTE_W, V6_ROUTE_H, rt["title"], rt["id"]))
             ch, _h = _chips(_chip_items(own_reads.get(rt["id"], []), own_writes.get(rt["id"], [])), ax, ry + V6_ROUTE_H + 8, ROUTE_W)
             body["api"].append(ch)
             cyc, tx = ry + V6_ROUTE_H / 2, xs.get("backend", 0) + pad
@@ -1141,7 +1185,7 @@ def render_outline_html(model: dict) -> str:
     """One card per layer band (same tint, icon, numbered title), items as chips, ↓ between cards."""
     mods = {m["id"]: m for m in model.get("modules") or []}
     cards = []
-    for num, layer in enumerate(model.get("layers") or [], 1):
+    for num, layer in enumerate(_merge_start_layers(model.get("layers") or []), 1):
         lid = layer["id"]
         tint, ink, icon = V6_BAND.get(lid, ("#f4f4f4", V6_INK, "•"))
         chips = []
@@ -1151,6 +1195,8 @@ def render_outline_html(model: dict) -> str:
             if m:
                 n = len(m["functions"])
                 label = f"{m['name']} · {n} function{'' if n == 1 else 's'}"
+                if m["id"] not in _traced_modules(model):
+                    label += NO_CALLER
             chips.append(f'<li class="ol-chip" data-kind="{escape(str(it.get("kind", "")))}" '
                          f'data-id="{escape(it["id"])}">{escape(str(label))}</li>')
         cards.append(
