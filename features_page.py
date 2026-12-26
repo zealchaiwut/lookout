@@ -690,3 +690,95 @@ CSS = """\
 .rv .btn { min-height: 36px; }
 @media (max-width: 800px) { .fp-cols { grid-template-columns: 1fr; } }
 """
+
+
+# ---- #324: Features home = what the app does (confirmed features only) ----------------------
+
+def confirmed(feats: list) -> list:
+    """The one set every page lists: confirmed, not merged away or dismissed."""
+    return [f for f in feats if f.get("status") == "confirmed" and not f.get("merged_into")]
+
+
+def _cards_for(vault, project, feats):
+    import feature_words
+    words = feature_words.load(vault, project)
+    root = Path(vault) / "projects" / project
+    out = []
+    rank = {fid: i for i, fid in enumerate(words)}  # reader order = order in feature_words.yaml
+    for f in sorted(confirmed(feats), key=lambda f: rank.get(f["id"], len(rank))):
+        fid = f["id"]
+        w = words.get(fid) or {}
+        graph = (root / "features" / f"{fid}.json").is_file()
+        sent = w.get("sentence")
+        if not sent:
+            try:
+                import project_home
+                sent = project_home._feature_summary(Path(vault), project, fid, f.get("label") or fid)
+            except Exception:
+                sent = ""
+        screens = [str(s) for s in f.get("screens") or [] if str(s).strip()]
+        out.append({"id": fid, "name": w.get("name") or f.get("label") or fid, "sentence": sent or "",
+                    "group": w.get("group") or "More features", "screens": screens,
+                    "wiki": (root / "wiki" / f"{fid}.md").is_file(), "graph": graph})
+    return out
+
+
+def render_home(vault: Path, project: str, notes=None, targets_yaml=None) -> str:
+    """site/<project>/features/index.html: confirmed features as cards by reader group, then the sort banner."""
+    feats = load(vault, project)
+    cards = _cards_for(vault, project, feats)
+    pending = sum(1 for f in feats if f.get("status") == "candidate" and not f.get("merged_into"))
+    n = len(cards)
+    head = (f'<div data-ref="ft.title" class="ft-title-block"><h1 class="page-title">What {ESC(project)} does</h1>'
+            f'<p class="ft-count">{n} feature{"" if n == 1 else "s"} you have confirmed</p></div>')
+    groups, order = {}, []
+    for c in cards:
+        if c["group"] not in groups:
+            groups[c["group"]] = []
+            order.append(c["group"])
+        groups[c["group"]].append(c)
+
+    def card(c):
+        read = (f'<a href="../wiki/{ESC(c["id"])}.html">Read about it</a>' if c["wiki"] else "")
+        links = (read + (f'<a href="../map/{ESC(c["id"])}.html">Map</a><a href="../trace/{ESC(c["id"])}.html">Trace</a>'
+                         if c["graph"] else "")
+                 + ("" if c["wiki"] else '<span class="ft-muted">Page not written yet</span>'))
+        see = ", ".join(c["screens"]) if c["screens"] else "Screen not linked yet"
+        return (f'<article class="ft-card" data-feature="{ESC(c["id"])}"><b class="ft-name">{ESC(c["name"])}</b>'
+                f'<span class="ft-sentence">{ESC(c["sentence"])}</span>'
+                f'<span class="ft-see">You see it: {ESC(see)}</span><span class="ft-links">{links}</span></article>')
+
+    body = "".join(
+        f'<section class="ft-group" style="--n:{len(groups[g])}"><h2>{ESC(g)}</h2>'
+        f'<div class="ft-cards">{"".join(card(c) for c in groups[g])}</div></section>' for g in order)
+    sort_href = "sort.html"
+    if cards:
+        msg = (f'<b>{pending} more name{"" if pending == 1 else "s"} {"was" if pending == 1 else "were"} found in your docs.</b> '
+               'Some are features, some are parts of one, some are just headings. '
+               'Sort them and Lookout can explain more of the app.')
+    else:
+        msg = (f'<b>No features are confirmed for {ESC(project)} yet.</b> '
+               f'Lookout found {pending} name{"" if pending == 1 else "s"} in your docs. Some are features, some are parts of one, '
+               'some are just headings. Sort them and this page will say what the app does.')
+    banner = (f'<div data-ref="ft.sort-banner" class="ft-banner"><span>{msg}</span>'
+              f'<a class="btn ft-sort" href="{sort_href}">Sort names</a></div>') if pending or not cards else ""
+    return head + (f'<div class="ft-groups">{body}</div>' if cards else "") + banner
+
+
+CSS += """\
+.ft-title-block { margin-bottom: 1.2rem; } .ft-count { margin: .25rem 0 0; color: var(--text-muted, #4f5d75); }
+.ft-groups { display: flex; flex-wrap: wrap; gap: 1.4rem 1rem; margin-bottom: 1.4rem; }
+.ft-group { flex: var(--n) 1 calc(var(--n) * 16rem); min-width: min(100%, 16rem); display: flex; flex-direction: column; gap: .7rem; }
+.ft-group h2 { margin: 0; font-size: 1.15rem; }
+.ft-cards { display: flex; gap: 1rem; flex: 1; flex-wrap: wrap; }
+.ft-card { flex: 1 1 15rem; min-width: 0; display: flex; flex-direction: column; gap: .5rem; padding: 1.1rem;
+  background: #fff; border: 1px solid var(--border, #d9dce3); border-radius: 12px; line-height: 1.45; }
+.ft-name { font-size: 1.07rem; } .ft-see, .ft-muted { font-size: .9rem; color: var(--text-muted, #4f5d75); }
+.ft-links { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; margin-top: auto; padding-top: .3rem; }
+.ft-links a { display: inline-flex; align-items: center; min-height: 44px; }
+.ft-banner { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; padding: 1.1rem 1.25rem;
+  border-radius: 12px; background: #fdf6f3; border: 1px solid #f0cdbf; }
+.ft-sort { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 1.1rem; border-radius: 8px;
+  background: #2d3142; color: #fff; font-weight: 600; text-decoration: none; }
+@media (max-width: 640px) { .ft-banner { flex-direction: column; align-items: stretch; } .ft-sort { justify-content: center; } }
+"""

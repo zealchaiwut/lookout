@@ -107,6 +107,12 @@
     side.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("a")) set(false); });
   })();
 
+  // Old links to a suggestion (features/#d-<project>-<id>) now open that name on the sort page.
+  (function () {
+    if (!/\/features\/(index\.html)?$/.test(location.pathname) || location.hash.indexOf("#d-") !== 0) return;
+    if (doc.querySelector("[data-ref='ft.sort-banner']")) location.replace("sort.html" + location.hash);
+  })();
+
   // Highlight: mark the element targeted by the URL hash.
   function highlight() {
     doc.querySelectorAll(".hl").forEach(function (e) { e.classList.remove("hl"); });

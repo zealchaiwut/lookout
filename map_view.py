@@ -33,9 +33,22 @@ def _key(n):
     return (n.get("file") or "", n.get("symbol") or n.get("title") or n["id"])
 
 
+def _confirmed_ids(vault, project):
+    """Ids of confirmed features (#324: every page lists the same set); None when there is no catalog."""
+    p = Path(vault) / "projects" / project / "features.yaml"
+    if not p.is_file():
+        return None
+    try:
+        import features_page
+        return {f["id"] for f in features_page.confirmed(features_page.load(vault, project))}
+    except Exception:
+        return None
+
+
 def load_graphs(vault, project) -> dict:
     d = Path(vault) / "projects" / project / "features"
     out = {}
+    keep = _confirmed_ids(vault, project)
     for p in sorted(d.glob("*.json")) if d.is_dir() else []:
         if p.name.endswith((".files.json", ".trace-failed.json")):
             continue
@@ -44,6 +57,8 @@ def load_graphs(vault, project) -> dict:
         except (OSError, ValueError):
             continue
         if isinstance(g, dict) and g.get("nodes"):
+            if keep is not None and p.stem not in keep:
+                continue
             g["title"] = feature_words.display_name(vault, project, p.stem, g.get("title") or "")
             out[p.stem] = g
     return out

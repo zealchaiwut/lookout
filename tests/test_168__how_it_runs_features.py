@@ -97,7 +97,7 @@ def test_168__real_perf_coach():
     if not (v / "projects/perf-coach/features.yaml").is_file():
         return
     cards = ph.feature_cards(v, "perf-coach")
-    assert len(cards) == 5
+    assert len(cards) == 6  # #324 confirms Training Load
     for c in cards:
         for _, href in c["links"]:
             if href.startswith("../notes/"):

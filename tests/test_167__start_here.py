@@ -50,7 +50,7 @@ def test_167__real_perf_coach_counts():
     if not (v / "projects/perf-coach/features.yaml").is_file():
         return
     acts = ph.next_actions(v, "perf-coach")
-    assert acts[0]["n"] == 151 and "suggested feature" in acts[0]["text"]
+    assert acts[0]["n"] == 150 and "suggested feature" in acts[0]["text"]
 
 
 def test_167__missing_sources_card_iff_non_ok(tmp_path):

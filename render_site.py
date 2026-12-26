@@ -2236,6 +2236,9 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
             fp = __import__("features_page")
             fbody = fp.render_body(vault_dir, [proj], notes, targets_yaml) if fp.load(vault_dir, proj) else empty(
                 "Features", proj, f"Run <code>python3 catalog_seed.py {html.escape(proj)}</code> to suggest features.")
+            if fp.load(vault_dir, proj):
+                write_tab(proj, "features", "sort.html", "Sort names", fbody)
+                fbody = fp.render_home(vault_dir, proj, notes, targets_yaml)
             write_tab(proj, "features", "index.html", "Features", fbody)
         except Exception as exc:  # a broken catalog must not cost the site
             print(f"render_site: features page skipped for {proj}: {exc}", file=sys.stderr)
