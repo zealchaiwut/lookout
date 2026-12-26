@@ -16,6 +16,7 @@ import sys
 from html import escape
 from pathlib import Path
 from project_urls import project_url
+import feature_words
 import stage_progress
 
 TAGS = {"ui": "FEATURE", "job": "FEATURE", "api": "API", "python": "PY",
@@ -43,6 +44,7 @@ def load_graphs(vault, project) -> dict:
         except (OSError, ValueError):
             continue
         if isinstance(g, dict) and g.get("nodes"):
+            g["title"] = feature_words.display_name(vault, project, p.stem, g.get("title") or "")
             out[p.stem] = g
     return out
 

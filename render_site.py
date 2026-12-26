@@ -1711,6 +1711,8 @@ def load_feature_entries(vault_dir: Path, project: str) -> list:
     for obj in re.findall(r"\{[^{}]*\}", text):
         e = {k: _json_unescape(v) for k, v in re.findall(r'"(\w+)"\s*:\s*"((?:[^"\\]|\\.)*)"', obj)}
         if e.get("slug"):
+            fw = __import__("feature_words")
+            e["title"] = fw.display_name(vault_dir, project, e["slug"], e.get("title") or "")
             entries.append(e)
     return entries
 

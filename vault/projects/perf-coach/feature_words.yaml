@@ -1,0 +1,33 @@
+# Human-owned. Plain words for each feature: short name, one sentence,
+# the question it answers, and the reader group. Never written by a tool.
+features:
+  activity-sync-and-reconcile:
+    name: Activity sync and reconcile
+    sentence: Pulls your runs from Strava and Stryd and merges the two copies into one workout.
+    question: Why do I sometimes see the same run twice?
+    group: Getting your data in
+  training-load:
+    name: Training Load
+    sentence: Turns each day’s training stress into fitness, fatigue and freshness, then plans race week from them.
+    question: What do fitness, fatigue and freshness mean?
+    group: Understanding your training
+  race-finish-estimate:
+    name: Race finish estimate
+    sentence: Predicts your finish time for a target race from your recent training.
+    question: How is my race time predicted?
+    group: Understanding your training
+  plan-matching:
+    name: Plan matching
+    sentence: Pairs each finished workout with the session you planned for that day.
+    question: Why was this workout matched to that plan?
+    group: Planning your week
+  week-board:
+    name: Week board
+    sentence: Drafts your training week, balances the muscle groups, and puts it on your calendar.
+    question: How does it draft my next week?
+    group: Planning your week
+  coach-week-import:
+    name: Coach week import
+    sentence: Loads a whole week of planned sessions in one go.
+    question: How does a coach’s week get in?
+    group: Planning your week

@@ -24,9 +24,16 @@ def load(vault: Path, project: str) -> list:
     if not p.is_file():
         return []
     try:
-        return feature_catalog.parse_catalog(p)
+        feats = feature_catalog.parse_catalog(p)
     except Exception:
         return []
+    import feature_words
+    words = feature_words.load(vault, project)
+    for f in feats:
+        n = (words.get(f.get("id")) or {}).get("name")
+        if n:
+            f["label"] = n  # screen only: features.yaml itself is never rewritten here
+    return feats
 
 
 def visible(feats: list) -> list:
