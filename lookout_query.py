@@ -786,6 +786,30 @@ def _trace_graphs(project, vault) -> dict:
     return out
 
 
+def _feature_actions(project, vault, fid) -> list:
+    """The actions that start a feature with their ordered steps (#328): stored, else derived."""
+    import action_trace
+    got = action_trace.load(Path(vault or vault_root()), project, fid)
+    if got is not None:
+        return got
+    g = _trace_graphs(project, vault).get(fid)
+    index = feature_catalog.latest_code_index(Path(vault or vault_root()), project) or {}
+    return action_trace.actions_for(g, index) if g else []
+
+
+def _render_actions(actions: list) -> list:
+    lines = ["", "## Actions"]
+    for a in actions:
+        lines.append(f'### {a["name"]}' + (f' — {a["route"]}' if a.get("route") else " — job")
+                     + (f' ({a["screen_note"]})' if a.get("screen_note") else ""))
+        for s in a["steps"]:
+            loc = f'{s["file"]}:{s["line"]}' if s.get("file") and s.get("line") else (s.get("file") or "")
+            tb = (f' reads {", ".join(s["reads"])}' if s.get("reads") else "") + \
+                 (f' writes {", ".join(s["writes"])}' if s.get("writes") else "")
+            lines.append(f'{s["n"]}. {s["sentence"]} — {loc}{tb}')
+    return lines
+
+
 def _render_trace(r: dict) -> str:
     lines = [f'# Trace: {r["symptom"]}']
     if not r.get("feature"):
@@ -799,6 +823,8 @@ def _render_trace(r: dict) -> str:
             focal = " ← likely" if s.get("focal") else ""
             lines.append(f'- {s["title"]}' + (f' (`{s["symbol"]}`)' if s.get("symbol") else "")
                          + (f' — {s["cite"]}' if s["cite"] else "") + focal)
+    if r.get("actions"):
+        lines += _render_actions(r["actions"])
     if r["also"]:
         lines += ["", "Also possible: " + ", ".join(f'{a["label"]} ({a["id"]})' for a in r["also"])]
     return "\n".join(lines) + "\n"
@@ -808,7 +834,7 @@ def trace(project, symptom, budget=2500, vault=None, targets_yaml=None) -> dict:
     """Where does a symptom come from? Ranks features with the Trace symptom search and
     returns the call path route -> service -> functions -> tables, each step with file:line.
 
-    Returns {project, symptom, feature, label, status, commit, stages, also, tokens, markdown};
+    Returns {project, symptom, feature, label, status, commit, stages, actions, also, tokens, markdown};
     `feature` is None when nothing matches. A suggested feature is labelled not confirmed."""
     import trace_view
     graphs = _trace_graphs(project, vault)
@@ -851,6 +877,7 @@ def trace(project, symptom, budget=2500, vault=None, targets_yaml=None) -> dict:
                  stages=[{"stage": k, "steps": stages[k]}
                          for k in ("Screen", "Route", "Service", "Functions", "Tables") if k in stages],
                  also=[{"id": i, "label": feats[i]["label"]} for i in hits[1:3]],
+                 actions=_feature_actions(project, vault, fid),
                  _nodes=[n for n in g["nodes"] if n.get("file")])
     fr = _freshness(project, [(r["commit"], x["file"], _hashes(_project_dir(project, vault), r["feature"]).get(x["file"]))
                          for x in r.get("_nodes", [])], targets_yaml)
@@ -862,6 +889,10 @@ def trace(project, symptom, budget=2500, vault=None, targets_yaml=None) -> dict:
         r["truncated"] = True
         md = _render_trace(r)
     r.pop("_nodes", None)
+    while estimate_tokens(md) > budget and r.get("actions"):   # actions are the first thing cut for budget
+        r["actions"].pop()
+        r["truncated"] = True
+        md = _render_trace(r)
     _apply_fresh(r, fr, md)
     return r
 

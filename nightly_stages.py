@@ -95,6 +95,11 @@ def _stage_map(ctx):
     import map_view
     out = ctx["vault"] / "projects" / ctx["target"] / "map.html"
     p = map_view.generate(ctx["vault"], ctx["target"], out)
+    if p:   # #328: the actions behind each feature, no LLM
+        import action_trace
+        import feature_catalog
+        action_trace.generate(ctx["vault"], ctx["target"], map_view.load_graphs(ctx["vault"], ctx["target"]),
+                              feature_catalog.latest_code_index(ctx["vault"], ctx["target"]) or {})
     return (OK, p.name) if p else (SKIPPED, "no feature graphs")
 
 
