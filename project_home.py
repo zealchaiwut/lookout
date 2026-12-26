@@ -355,7 +355,8 @@ def feature_cards(vault_dir: Path, project: str, trace_page: bool = True) -> lis
         if not isinstance(f, dict) or f.get("status") != "confirmed" or f.get("merged_into") or not f.get("id"):
             continue
         fid = str(f["id"])
-        label = str(f.get("label") or fid)
+        import feature_words
+        label = feature_words.name(vault_dir, project, fid, str(f.get("label") or fid))
         links = []
         wiki = pdir / "wiki" / f"{fid}.md"
         atlas = pdir / "atlas" / f"{fid}.md"
@@ -370,7 +371,9 @@ def feature_cards(vault_dir: Path, project: str, trace_page: bool = True) -> lis
             links.append(("Map", project_url(project, "map", fid, rel_to=_HOME(project))))
         if trace_page and (pdir / "features" / f"{fid}.json").is_file():
             links.append(("Trace", project_url(project, "trace", fid, rel_to=_HOME(project))))
-        cards.append({"id": fid, "label": label, "summary": _feature_summary(vault_dir, project, fid, label),
+        import feature_words
+        summary = feature_words.sentence(vault_dir, project, fid) or _feature_summary(vault_dir, project, fid, label)
+        cards.append({"id": fid, "label": label, "summary": summary,
                       "links": links})
     return cards
 

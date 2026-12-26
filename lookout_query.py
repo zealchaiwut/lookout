@@ -9,6 +9,7 @@ import re
 from pathlib import Path
 
 import feature_catalog
+import feature_words
 
 REPO_ROOT = Path(__file__).parent
 CONFIRMED, SUGGESTED = "confirmed", "suggested"
@@ -46,7 +47,7 @@ def _tokens(text: str) -> list:
 
 
 def _signature(pdir: Path) -> tuple:
-    files = [pdir / "features.yaml"]
+    files = [pdir / "features.yaml", pdir / "feature_words.yaml"]
     for sub, pat in (("features", "*.json"), ("wiki", "*.md")):
         d = pdir / sub
         if d.is_dir():
@@ -105,6 +106,7 @@ def _load(project, vault=None) -> dict:
     if hit and hit["sig"] == sig:
         return hit
     feats = []
+    vroot = pdir.parent.parent
     cat = pdir / "features.yaml"
     if cat.is_file():
         for f in feature_catalog.parse_catalog(cat):
@@ -115,7 +117,9 @@ def _load(project, vault=None) -> dict:
             nodes = g.get("nodes") or []
             feats.append({
                 "id": fid,
-                "label": f.get("label") or fid,
+                "label": feature_words.name(vroot, project, fid, f.get("label") or fid),
+                "sentence": feature_words.sentence(vroot, project, fid, _wiki_oneliner(pdir / "wiki" / f"{fid}.md"),
+                                                   g.get("summary") or ""),
                 "status": CONFIRMED if f.get("status") == "confirmed" else SUGGESTED,
                 "summary": g.get("summary") or "",
                 "entry": list(f.get("entry_points") or []),
@@ -247,7 +251,7 @@ def _confirmed_sections(project, feat, vault) -> list:
     reads = sorted({t for n in nodes for t in n.get("reads") or []})
     writes = sorted({t for n in nodes for t in n.get("writes") or []})
     secs = [
-        ("summary", "What it does", [feat["summary"] or feat["wiki"] or "(no summary traced)"]),
+        ("summary", "What it does", [feat["sentence"] or feat["summary"] or feat["wiki"] or "(no summary traced)"]),
         ("entry_points", "Entry points", [f"- {e}" for e in entry]),
         ("boxes", "Boxes", boxes),
         ("tables", "Tables", [f"- reads: {', '.join(reads) or 'none'}",
@@ -416,7 +420,7 @@ def feature_context(project, feature_id, budget=3000, vault=None, targets_yaml=N
         shortened = True
     cut = cut_names() + (["boxes (list shortened)"] if shortened else [])
     md = build(cut)
-    r = {"project": project, "feature": feat["id"], "label": feat["label"],
+    r = {"project": project, "feature": feat["id"], "label": feat["label"], "sentence": feat["sentence"],
          "status": feat["status"], "commit": feat["commit"], "budget": budget_full,
          "cut": cut, "sections": {k: b for k, _, b in secs},
          **({"note": NOT_CONFIRMED} if suggested else {})}

@@ -182,7 +182,11 @@ def _catalog(vault: Path, project: str) -> list:
 
 
 def _graph(vault: Path, project: str, slug: str) -> dict:
-    return _read_json(vault / "projects" / project / "features" / f"{slug}.json", {})
+    g = _read_json(vault / "projects" / project / "features" / f"{slug}.json", {})
+    if g:
+        import feature_words
+        g["title"] = feature_words.display_name(vault, project, slug, g.get("title") or "")
+    return g
 
 
 def _gh(github: str, file: str, line="") -> str:
