@@ -687,3 +687,6 @@ figure.mp-diagram.pz, figure.trace-diagram.pz { height: max(420px, calc(100vh - 
 }
 .content code { overflow-wrap: anywhere; }
 @media (max-width: 720px) { .content form, .content .btn { max-width: 100%; flex-wrap: wrap; } .content .rv { display: flex; flex-wrap: wrap; gap: 8px; } }
+
+/* Diagram fits its panel (#320): the two drawn layouts; only one shows at a time. */
+svg[data-layout][hidden] { display: none; }

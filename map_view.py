@@ -229,7 +229,7 @@ def render_map_page(project: str, graphs: dict, vault=None, targets_yaml=None, o
             continue
         g = dict(graphs[s], slug=s)
         dmodel = diagram_model.build_diagram_model(g, labels)
-        svg = page_svg(diagram_render.render_layers_svg(dmodel, f["title"]))
+        svg = page_svg(diagram_render.render_layout_pair(dmodel, f["title"]))
         outline = diagram_render.render_outline_html(dmodel)
         chips = [f'<a class="mp-chip" href="{esc(o)}.html">{esc(n["title"])} → {esc(feats[o]["title"])}</a>'
                  for n in f["nodes"].values() for o in sorted(shared[_share_key(n)] - {s})]

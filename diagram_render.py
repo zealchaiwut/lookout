@@ -860,15 +860,31 @@ def _tag_relations(parts: list, model: dict) -> list:
     return [rx.sub(stamp, p) for p in parts]
 
 
-def render_layers_svg(model: dict, title=None) -> str:
+def render_layers_svg(model: dict, title=None, cols: int = 2) -> str:
     """Option 6 diagram (#263 shapes, #264 layout): functions grouped in file boxes, one counted
-    line per (module, table) write pair, reads as chips. Deterministic, no randomness."""
+    line per (module, table) write pair, reads as chips. Deterministic, no randomness.
+    cols = function columns per file box: 2 is the tall layout (roomier rows), 3 the wide one (#320).
+    Every box is sized to its longest label so no text runs out of its box."""
     layers = model.get("layers") or []
     lay = {l["id"]: l for l in layers}
     mods = {m["id"]: m for m in model.get("modules") or []}
     rels = model.get("relations") or []
     kinds = {i["kind"] for l in layers for i in l["items"]}
     pad, head = 16, 44
+    rowgap = 16 if cols <= 2 else 10
+    def _w(labels, base, extra, per=7.9):
+        return max([base] + [int(len(str(l)) * per) + extra for l in labels])
+    fn_names_all = [f["name"] for m in (model.get("modules") or []) for f in m["functions"]]
+    FN_W = _w(fn_names_all, V6_FN_W, 40)
+    FN_H = V6_FN_H + (6 if cols <= 2 else 0)
+    mod_names = [f"{m['name']} · {len(m['functions'])} functions" for m in (model.get("modules") or [])]
+    entry_names = [f["name"] for m in (model.get("modules") or []) for f in m["functions"] if f["id"] == m.get("entry")]
+    SVC_W = _w(entry_names + [m["name"] for m in (model.get("modules") or []) if not m["functions"]], V6_SVC_W, 32)
+    def _items(lid):
+        return (lay.get(lid) or {}).get("items") or []
+    tbl_names = [i["id"][len("table:"):] + " ↑ same table" for i in _items("database")]
+    TBL_W = _w(tbl_names, V6_TBL_W, 30)
+    ROUTE_W = _w([i["title"] for lid in ("screen", "api", "worker") for i in _items(lid)], V6_ROUTE_W, 40)
     fn_mod = {f["id"]: m["id"] for m in mods.values() for f in m["functions"]}
     fn_name = {f["id"]: f["name"] for m in mods.values() for f in m["functions"]}
     routes = list((lay.get("api") or {}).get("items") or [])
@@ -912,11 +928,11 @@ def render_layers_svg(model: dict, title=None) -> str:
     rt_by_mod = {m: [rt for rt in routes if home.get(rt["id"]) == m] for m in mod_order}
 
     def route_block(rt):
-        ch, chh = _chips(_chip_items(own_reads.get(rt["id"], []), own_writes.get(rt["id"], [])), 0, 0, V6_ROUTE_W)
+        ch, chh = _chips(_chip_items(own_reads.get(rt["id"], []), own_writes.get(rt["id"], [])), 0, 0, ROUTE_W)
         return V6_ROUTE_H + (chh + 8 if chh else 0) + 10
 
     # ---- backend column: module boxes ----
-    inner_w = 2 * V6_FN_W + 3 * pad
+    inner_w = max(cols * FN_W + (cols + 1) * pad, SVC_W + 2 * pad, int(max([len(x) for x in mod_names] + [0]) * 7.2) + 2 * pad)
     mod_box, y = {}, head + 8
     for mid in mod_order:
         m = mods[mid]
@@ -925,11 +941,11 @@ def render_layers_svg(model: dict, title=None) -> str:
         rest = [f for f in fns if f is not entry]
         cap = max(V6_MAX_FNS - (1 if entry else 0), 0) if len(fns) > V6_MAX_FNS else len(rest)
         more = len(fns) - V6_MAX_FNS if len(fns) > V6_MAX_FNS else 0
-        rows = (len(rest) + 1) // 2
+        rows = (len(rest) + cols - 1) // cols
         if more:
-            rows = max(rows, (cap // 2) + 1)
+            rows = max(rows, (cap // cols) + 1)
         chip_svg, chh = _chips(_chip_items(mod_reads.get(mid, [])), 0, 0, inner_w - 2 * pad)
-        content = 34 + (V6_SVC_H + pad if entry else 0) + rows * (V6_FN_H + 10) + (chh + pad if chh else 0) + pad
+        content = 34 + (V6_SVC_H + pad if entry else 0) + rows * (FN_H + rowgap) + (chh + pad if chh else 0) + pad
         if not fns:
             content = max(content, 34 + V6_SVC_H + pad)
         tw = mod_w.get(mid, {})
@@ -955,7 +971,7 @@ def render_layers_svg(model: dict, title=None) -> str:
             ty += V6_TBL_H + 10
     read_only = [t for t in torder if t not in seen]
     note = ([f"Not written here: {', '.join(read_only)}"] if read_only else [])
-    note_lines = _wrap(note[0], 30) if note else []
+    note_lines = _wrap(note[0], max(30, (TBL_W + 2 * pad) // 7)) if note else []
 
     # ---- gaps and x positions ----
     wr_labels = {}
@@ -973,8 +989,8 @@ def render_layers_svg(model: dict, title=None) -> str:
         elif (a, b) == ("backend", "database") and wr_labels:
             g = max(28, int(max(len(s) for s in wr_labels.values()) * 7.4) + 20 - 2 * pad)
         gaps[a] = g
-    widths = {"screen": V6_ROUTE_W + 2 * pad, "api": V6_ROUTE_W + 2 * pad, "backend": inner_w + 2 * pad,
-              "database": V6_TBL_W + 2 * pad, "worker": V6_ROUTE_W + 2 * pad}
+    widths = {"screen": ROUTE_W + 2 * pad, "api": ROUTE_W + 2 * pad, "backend": inner_w + 2 * pad,
+              "database": TBL_W + 2 * pad, "worker": ROUTE_W + 2 * pad}
     xs, x = {}, MARGIN
     for l in ids:
         xs[l] = x
@@ -988,7 +1004,7 @@ def render_layers_svg(model: dict, title=None) -> str:
         yy = head + 8
         for it in [i for i in (lay.get(lid) or {}).get("items") or []]:
             fn, h = (shape_screen, 56) if lid == "screen" else (shape_job, 44)
-            body[lid].append(fn(xs[lid] + pad, yy, V6_ROUTE_W, h, it["title"], it["id"]))
+            body[lid].append(fn(xs[lid] + pad, yy, ROUTE_W, h, it["title"], it["id"]))
             yy += h + pad
         bottoms[lid] = yy
     lines, labels = [], []
@@ -1004,25 +1020,25 @@ def render_layers_svg(model: dict, title=None) -> str:
                  _t(bx + pad, my + 24, f"{m['name']} · {len(fns)} function{'' if len(fns) == 1 else 's'}", mono=False, weight=600)]
             cy = my + 34
             if entry:
-                g.append(shape_service(bx + pad, cy, V6_SVC_W, V6_SVC_H, entry["name"], entry["id"], entry=True))
+                g.append(shape_service(bx + pad, cy, SVC_W, V6_SVC_H, entry["name"], entry["id"], entry=True))
                 cy += V6_SVC_H + pad
             def cell(i, f):
-                return shape_function(bx + pad + (i % 2) * (V6_FN_W + pad), cy + (i // 2) * (V6_FN_H + 10),
-                                      V6_FN_W, V6_FN_H, f["name"], f["id"])
+                return shape_function(bx + pad + (i % cols) * (FN_W + pad), cy + (i // cols) * (FN_H + rowgap),
+                                      FN_W, FN_H, f["name"], f["id"])
             for i, f in enumerate(rest[:cap]):
                 g.append(cell(i, f))
             if more:
                 g.append('<g class="fn-extra">' + "".join(cell(cap + i, f) for i, f in enumerate(rest[cap:])) + '</g>')
-                mx, my2 = bx + pad + (cap % 2) * (V6_FN_W + pad), cy + (cap // 2) * (V6_FN_H + 10)
+                mx, my2 = bx + pad + (cap % cols) * (FN_W + pad), cy + (cap // cols) * (FN_H + rowgap)
                 g.append(f'<g class="more" role="button" tabindex="0" data-id="{escape(mid)}">'
-                         f'<rect x="{mx}" y="{my2}" width="{V6_FN_W}" height="{V6_FN_H}" rx="4" fill="#fff" stroke="{V6_GREY}" stroke-dasharray="4 3"/>'
-                         + _t(mx + V6_FN_W / 2, my2 + V6_FN_H / 2 + 4.5, f"+{more} more", mono=False, fill=V6_GREY, anchor="middle") + '</g>')
+                         f'<rect x="{mx}" y="{my2}" width="{FN_W}" height="{FN_H}" rx="4" fill="#fff" stroke="{V6_GREY}" stroke-dasharray="4 3"/>'
+                         + _t(mx + FN_W / 2, my2 + FN_H / 2 + 4.5, f"+{more} more", mono=False, fill=V6_GREY, anchor="middle") + '</g>')
             if not fns:
-                g.append(shape_service(bx + pad, cy, V6_SVC_W, V6_SVC_H, m["name"], mid))
+                g.append(shape_service(bx + pad, cy, SVC_W, V6_SVC_H, m["name"], mid))
             if chh:
                 rows = (len(rest) if not more else len(rest)) 
-                n_rows = (max(len(rest[:cap]) + (1 if more else 0), 0) + 1) // 2 if more else (len(rest) + 1) // 2
-                cy2 = cy + n_rows * (V6_FN_H + 10) + (4 if n_rows else 0)
+                n_rows = (max(len(rest[:cap]) + (1 if more else 0), 0) + cols - 1) // cols if more else (len(rest) + cols - 1) // cols
+                cy2 = cy + n_rows * (FN_H + rowgap) + (4 if n_rows else 0)
                 if not rest and not entry:
                     cy2 = cy
                 g.append(_chips(_chip_items(mod_reads.get(mid, [])), bx + pad, cy2, inner_w - 2 * pad)[0])
@@ -1046,11 +1062,11 @@ def render_layers_svg(model: dict, title=None) -> str:
         lane_x0 = xs["api"] + widths["api"]
         for rt in routes:
             ry = pos[rt["id"]]
-            body["api"].append(shape_route(ax, ry, V6_ROUTE_W, V6_ROUTE_H, rt["title"], rt["id"]))
-            ch, _h = _chips(_chip_items(own_reads.get(rt["id"], []), own_writes.get(rt["id"], [])), ax, ry + V6_ROUTE_H + 8, V6_ROUTE_W)
+            body["api"].append(shape_route(ax, ry, ROUTE_W, V6_ROUTE_H, rt["title"], rt["id"]))
+            ch, _h = _chips(_chip_items(own_reads.get(rt["id"], []), own_writes.get(rt["id"], [])), ax, ry + V6_ROUTE_H + 8, ROUTE_W)
             body["api"].append(ch)
             cyc, tx = ry + V6_ROUTE_H / 2, xs.get("backend", 0) + pad
-            sx = ax + V6_ROUTE_W
+            sx = ax + ROUTE_W
             k = 0
             for m in (calls.get(rt["id"], []) if "backend" in xs else []):
                 if m == home.get(rt["id"]):
@@ -1067,7 +1083,7 @@ def render_layers_svg(model: dict, title=None) -> str:
         sx = xs.get("backend", xs["database"]) + pad + inner_w
         for mid, t, yy, dashed in drawn:
             label = f"{t} ↑ same table" if dashed else t
-            body["database"].append(shape_table(dx, yy, V6_TBL_W, V6_TBL_H, label, "table:" + t, dashed=dashed))
+            body["database"].append(shape_table(dx, yy, TBL_W, V6_TBL_H, label, "table:" + t, dashed=dashed))
             if mid:
                 cyc = yy + V6_TBL_H / 2
                 lines.append(_line([(sx, cyc), (dx, cyc)], "line-writes", mid, "table:" + t, V6_WRITE))
@@ -1100,6 +1116,20 @@ def render_layers_svg(model: dict, title=None) -> str:
     return (f'<svg xmlns="http://www.w3.org/2000/svg" role="img" viewBox="0 0 {width} {height}" width="{width}" height="{height}" '
             f'font-family="{V6_FONT}"><title>{ttl}</title><style>{V6_STYLE}</style>' + "".join(parts) + leg
             + f'<script>{V6_SCRIPT}</script></svg>')
+
+
+# ---------------------------------------------------------------------------
+# Two layouts (#320)
+# ---------------------------------------------------------------------------
+
+def render_layout_pair(model: dict, title=None) -> str:
+    """Both layouts of one diagram. The tall one (two columns, roomier rows) is the inline svg and is
+    all a page without JS shows. The wide one (three columns) rides along as escaped markup in a hidden
+    span; lookout.js turns it into an svg and shows whichever fills more of the panel."""
+    tall = render_layers_svg(model, title, cols=2).replace("<svg ", '<svg data-layout="tall" ', 1)
+    wide = render_layers_svg(model, title, cols=3).replace("<svg ", '<svg data-layout="wide" ', 1)
+    wide = re.sub(r"<script>.*?</script>", "", wide, flags=re.S)
+    return tall + f'<span hidden data-wide-layout="{escape(wide, quote=True)}"></span>'
 
 
 # ---------------------------------------------------------------------------

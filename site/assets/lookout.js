@@ -1008,16 +1008,52 @@ document.querySelectorAll("button[data-draft-action]").forEach(function (b) {
       mini.hidden = (cw * s <= vw() && ch * s <= vh());
     }
     function zoomAt(f, px, py) {
+      touched = true;
       var n = Math.max(MIN, Math.min(MAX, s * f));
       x = px - (px - x) * (n / s); y = py - (py - y) * (n / s); s = n; apply();
     }
     function center() { x = (vw() - cw * s) / 2; y = Math.max(0, (vh() - ch * s) / 2); }
+    // #320: two layouts are drawn (wide = three columns, tall = two). Fit shows whichever fills more
+    // of the panel, opens at 80% to 150% (top left, pannable, if 80% still does not fit) and is
+    // centred. It refits on resize until the user zooms or pans.
+    var FIT_MIN = 0.8, FIT_MAX = 1.5, touched = false;
+    var holder = stage.querySelector("[data-wide-layout]");
+    if (holder) {   // the wide layout ships as escaped markup so a page without JS holds one svg
+      var doc = new DOMParser().parseFromString(holder.getAttribute("data-wide-layout"), "text/html");
+      var wide = doc.body.firstElementChild;
+      if (wide) holder.parentNode.insertBefore(document.importNode(wide, true), holder);
+      holder.parentNode.removeChild(holder);
+    }
+    var layouts = Array.prototype.slice.call(stage.querySelectorAll("svg[data-layout]"));
+    function show(o, on) { if (on) o.removeAttribute("hidden"); else o.setAttribute("hidden", ""); }
+    function pick() {
+      if (layouts.length < 2) return null;
+      var best = null, bestCover = -1;
+      layouts.forEach(function (l) {
+        layouts.forEach(function (o) { show(o, o === l); });
+        measure();
+        var k = Math.max(FIT_MIN, Math.min(FIT_MAX, (vw() - 16) / cw, (vh() - 16) / ch));
+        var cover = Math.min(cw * k, vw()) * Math.min(ch * k, vh());
+        if (cover > bestCover) { bestCover = cover; best = l; }
+      });
+      layouts.forEach(function (o) { show(o, o === best); });
+      return best;
+    }
     function fit() {
-      measure();
-      s = Math.max(MIN, Math.min(1, (vw() - 16) / cw, (vh() - 16) / ch));
+      touched = false;
+      if (layouts.length) fig.style.height = "";   // measure against the default panel height
+      pick(); measure();
+      var k = Math.min((vw() - 16) / cw, (vh() - 16) / ch);
+      if (layouts.length) {
+        s = Math.max(FIT_MIN, Math.min(FIT_MAX, k));
+      } else s = Math.max(MIN, Math.min(1, k));
+      if (layouts.length && ch * s + 16 < vh()) {   // a drawing shorter than its panel: trim the panel to it
+        fig.style.height = Math.max(420, Math.ceil(ch * s + 16)) + "px";
+      }
+      if (layouts.length && k < FIT_MIN) { x = 8; y = 8; apply(); return; }   // 80% still too big: top left, pan
       center(); apply();
     }
-    function one() { measure(); s = 1; x = 0; y = 0; apply(); }
+    function one() { touched = true; measure(); s = 1; x = 0; y = 0; apply(); }
     btn("Zoom out", "−", function () { zoomAt(1 / 1.25, vw() / 2, vh() / 2); });
     bar.appendChild(pct);
     btn("Zoom in", "+", function () { zoomAt(1.25, vw() / 2, vh() / 2); });
@@ -1036,10 +1072,10 @@ document.querySelectorAll("button[data-draft-action]").forEach(function (b) {
       else if (k === "f" || k === "F") fit();
       else if (k === "+" || k === "=") zoomAt(1.25, vw() / 2, vh() / 2);
       else if (k === "-") zoomAt(1 / 1.25, vw() / 2, vh() / 2);
-      else if (k === "ArrowLeft") { x += step; apply(); }
-      else if (k === "ArrowRight") { x -= step; apply(); }
-      else if (k === "ArrowUp") { y += step; apply(); }
-      else if (k === "ArrowDown") { y -= step; apply(); }
+      else if (k === "ArrowLeft") { touched = true; x += step; apply(); }
+      else if (k === "ArrowRight") { touched = true; x -= step; apply(); }
+      else if (k === "ArrowUp") { touched = true; y += step; apply(); }
+      else if (k === "ArrowDown") { touched = true; y -= step; apply(); }
       else h = false;
       if (h) e.preventDefault();
     });
@@ -1079,7 +1115,7 @@ document.querySelectorAll("button[data-draft-action]").forEach(function (b) {
       if (!drag) return;
       var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
       if (Math.abs(dx) + Math.abs(dy) > 3) moved = true;
-      x = drag.ox + dx; y = drag.oy + dy; apply();
+      touched = true; x = drag.ox + dx; y = drag.oy + dy; apply();
     });
     function up(e) {
       delete pts[e.pointerId]; pinch = 0;
@@ -1093,10 +1129,12 @@ document.querySelectorAll("button[data-draft-action]").forEach(function (b) {
     mini.addEventListener("pointerdown", function (e) {
       e.preventDefault();
       var r = mini.getBoundingClientRect(), k = Math.min(mini.clientWidth / cw, mini.clientHeight / ch);
+      touched = true;
       x = vw() / 2 - ((e.clientX - r.left) / k) * s;
       y = vh() / 2 - ((e.clientY - r.top) / k) * s; apply();
     });
-    window.addEventListener("resize", apply);
+    window.addEventListener("resize", function () { if (touched || !vw()) apply(); else fit(); });
+    if (window.ResizeObserver) new ResizeObserver(function () { if (!touched && vw()) fit(); }).observe(view);
     // Centre a diagram element in the view at a readable zoom (#255).
     fig.pzCenter = function (node) {
       measure();
