@@ -830,6 +830,7 @@ def _legend_svg(entries, x, y):
 
 V6_CHIP_H = 22
 V6_MAX_FNS = 10
+FOCUS_GREY = 3      # greyed functions shown per file box before "+ N more" (#329)
 V6_STYLE = (".more{display:none;cursor:pointer}.js .collapsed .more{display:block}"
             ".js .collapsed .fn-extra{display:none}")
 V6_SCRIPT = ("(function(s){s.classList.add('js');s.querySelectorAll('.module[data-more]').forEach(function(m){"
@@ -896,11 +897,14 @@ def _tag_relations(parts: list, model: dict) -> list:
     return [rx.sub(stamp, p) for p in parts]
 
 
-def render_layers_svg(model: dict, title=None, cols: int = 2) -> str:
+def render_layers_svg(model: dict, title=None, cols: int = 2, focus: dict = None) -> str:
     """Option 6 diagram (#263 shapes, #264 layout): functions grouped in file boxes, one counted
     line per (module, table) write pair, reads as chips. Deterministic, no randomness.
     cols = function columns per file box: 2 is the tall layout (roomier rows), 3 the wide one (#320).
-    Every box is sized to its longest label so no text runs out of its box."""
+    Every box is sized to its longest label so no text runs out of its box.
+    focus (#329) draws one action: {"numbers": {box id: step number}, "used": {box ids}, "tables": {names},
+    "screen": id of the screen box}. Boxes not used are greyed (class dim), each numbered box gets its
+    step number, and a file box shows its used functions, a few greyed ones and a "+ N more" tile."""
     layers = _merge_start_layers(model.get("layers") or [])
     lay = {l["id"]: l for l in layers}
     mods = {m["id"]: m for m in model.get("modules") or []}
@@ -908,9 +912,32 @@ def render_layers_svg(model: dict, title=None, cols: int = 2) -> str:
     kinds = {i["kind"] for l in layers for i in l["items"]}
     pad, head = 16, 44
     rowgap = 16 if cols <= 2 else 10
+    used = (focus or {}).get("used") or set()
+
+    def _s(fn, x, y, w, h, label, nid, **kw):
+        svg = fn(x, y, w, h, label, nid, **kw)
+        if not focus:
+            return svg
+        if not (nid in used or (nid.startswith("table:") and nid[len("table:"):] in focus["tables"])):
+            svg = svg.replace('class="shape ', 'class="shape dim ', 1)
+        n = focus["numbers"].get(nid)
+        if n:
+            svg = (svg[:-len("</g>")] + f'<g class="step-badge" data-step="{n}"><circle cx="{x}" cy="{y}" r="12" fill="{V6_INK}"/>'
+                   + _t(x, y + 4.5, n, size=12, mono=False, weight=600, fill="#fff", anchor="middle") + '</g></g>')
+        return svg
+
+    def _dimline(s_):
+        if not focus:
+            return s_
+        m = re.search(r'data-from="([^"]*)" data-to="([^"]*)"', s_)
+        f_, t_ = unescape(m.group(1)), unescape(m.group(2))
+        ok = f_ in used and (t_ in used or (t_.startswith("table:") and t_[len("table:"):] in focus["tables"]))
+        return s_ if ok else f'<g class="dim">{s_}</g>' 
     def _w(labels, base, extra, per=7.9):
         return max([base] + [int(len(str(l)) * per) + extra for l in labels])
     fn_names_all = [f["name"] for m in (model.get("modules") or []) for f in m["functions"]]
+    if focus:   # size boxes to what is drawn: the used functions and a few greyed ones
+        fn_names_all = [f["name"] for m in (model.get("modules") or []) for f in m["functions"] if f["id"] in used] or fn_names_all
     FN_W = _w(fn_names_all, V6_FN_W, 40)
     FN_H = V6_FN_H + (6 if cols <= 2 else 0)
     callers = _traced_modules(model)
@@ -923,10 +950,16 @@ def render_layers_svg(model: dict, title=None, cols: int = 2) -> str:
     tbl_names = [i["id"][len("table:"):] + " ↑ same table" for i in _items("database")]
     TBL_W = _w(tbl_names, V6_TBL_W, 30)
     _api_shown = [i for i in _items("api") if i["kind"] != "route"] + [i for i in _items("api") if i["kind"] == "route"][:MAX_ROUTES]
+    if focus:
+        _api_shown = [i for i in _api_shown if i["id"] in used]
     ROUTE_W = _w([i["title"] for i in _items("screen") + _api_shown], V6_ROUTE_W, 40)
+    if focus:
+        ROUTE_W = min(ROUTE_W, 260)
     fn_mod = {f["id"]: m["id"] for m in mods.values() for f in m["functions"]}
     fn_name = {f["id"]: f["name"] for m in mods.values() for f in m["functions"]}
     starts = list((lay.get("api") or {}).get("items") or [])
+    if focus:
+        starts = [i for i in starts if i["id"] in used]   # only this action's own start
     shown_routes = [i for i in starts if i["kind"] == "route"][:MAX_ROUTES]
     more_routes = len([i for i in starts if i["kind"] == "route"]) - len(shown_routes)
     routes = [i for i in starts if i["kind"] != "route" or i in shown_routes]
@@ -980,6 +1013,13 @@ def render_layers_svg(model: dict, title=None, cols: int = 2) -> str:
         rest = [f for f in fns if f is not entry]
         cap = max(V6_MAX_FNS - (1 if entry else 0), 0) if len(fns) > V6_MAX_FNS else len(rest)
         more = len(fns) - V6_MAX_FNS if len(fns) > V6_MAX_FNS else 0
+        if focus:   # used functions, a few greyed ones, the rest behind "+ N more"
+            on = [f for f in rest if f["id"] in used]
+            off = [f for f in rest if f["id"] not in used]
+            keep = len(off) if len(off) <= FOCUS_GREY + 1 else FOCUS_GREY
+            more = len(off) - keep
+            rest = on + off[:keep]
+            cap = len(rest)
         rows = (len(rest) + cols - 1) // cols
         if more:
             rows = max(rows, (cap // cols) + 1)
@@ -1042,7 +1082,7 @@ def render_layers_svg(model: dict, title=None, cols: int = 2) -> str:
     for lid in ("screen",):
         yy = head + 8
         for it in [i for i in (lay.get(lid) or {}).get("items") or []]:
-            body[lid].append(shape_screen(xs[lid] + pad, yy, ROUTE_W, 56, it["title"], it["id"]))
+            body[lid].append(_s(shape_screen, xs[lid] + pad, yy, ROUTE_W, 56, it["title"], it["id"]))
             yy += 56 + pad
         bottoms[lid] = yy
     lines, labels = [], []
@@ -1053,26 +1093,30 @@ def render_layers_svg(model: dict, title=None, cols: int = 2) -> str:
             my, h, entry, rest, cap, more, chh = mod_box[mid]
             fns = m["functions"]
             cls = "module" + (" has-more" if more else "")
-            g = [f'<g class="{cls}" data-id="{escape(mid)}"' + (f' data-more="{more}"' if more else "") + '>'
+            g = [f'<g class="{cls}" data-id="{escape(mid)}"' + (f' data-more="{more}"' if more and not focus else "") + '>'
                  f'<rect x="{bx}" y="{my}" width="{inner_w}" height="{h}" rx="10" fill="#fff" stroke="{V6_INK}" stroke-width="2"/>',
                  _t(bx + pad, my + 24, f"{m['name']} · {len(fns)} function{'' if len(fns) == 1 else 's'}" + ("" if mid in callers else NO_CALLER), mono=False, weight=600)]
             cy = my + 34
             if entry:
-                g.append(shape_service(bx + pad, cy, SVC_W, V6_SVC_H, entry["name"], entry["id"], entry=True))
+                g.append(_s(shape_service, bx + pad, cy, SVC_W, V6_SVC_H, entry["name"], entry["id"], entry=True))
                 cy += V6_SVC_H + pad
             def cell(i, f):
-                return shape_function(bx + pad + (i % cols) * (FN_W + pad), cy + (i // cols) * (FN_H + rowgap),
-                                      FN_W, FN_H, f["name"], f["id"])
+                return _s(shape_function, bx + pad + (i % cols) * (FN_W + pad), cy + (i // cols) * (FN_H + rowgap),
+                          FN_W, FN_H, f["name"], f["id"])
             for i, f in enumerate(rest[:cap]):
                 g.append(cell(i, f))
-            if more:
+            if more and focus:
+                mx, my2 = bx + pad + (cap % cols) * (FN_W + pad), cy + (cap // cols) * (FN_H + rowgap)
+                g.append(f'<g class="more-static"><rect x="{mx}" y="{my2}" width="{FN_W}" height="{FN_H}" rx="4" fill="#fff" stroke="{V6_GREY}" stroke-dasharray="4 3"/>'
+                         + _t(mx + FN_W / 2, my2 + FN_H / 2 + 4.5, f"+ {more} more", mono=False, fill=V6_BLUE, anchor="middle") + '</g>')
+            elif more:
                 g.append('<g class="fn-extra">' + "".join(cell(cap + i, f) for i, f in enumerate(rest[cap:])) + '</g>')
                 mx, my2 = bx + pad + (cap % cols) * (FN_W + pad), cy + (cap // cols) * (FN_H + rowgap)
                 g.append(f'<g class="more" role="button" tabindex="0" data-id="{escape(mid)}">'
                          f'<rect x="{mx}" y="{my2}" width="{FN_W}" height="{FN_H}" rx="4" fill="#fff" stroke="{V6_GREY}" stroke-dasharray="4 3"/>'
                          + _t(mx + FN_W / 2, my2 + FN_H / 2 + 4.5, f"+{more} more", mono=False, fill=V6_GREY, anchor="middle") + '</g>')
             if not fns:
-                g.append(shape_service(bx + pad, cy, SVC_W, V6_SVC_H, m["name"], mid))
+                g.append(_s(shape_service, bx + pad, cy, SVC_W, V6_SVC_H, m["name"], mid))
             if chh:
                 rows = (len(rest) if not more else len(rest)) 
                 n_rows = (max(len(rest[:cap]) + (1 if more else 0), 0) + cols - 1) // cols if more else (len(rest) + cols - 1) // cols
@@ -1105,8 +1149,11 @@ def render_layers_svg(model: dict, title=None, cols: int = 2) -> str:
         lane_x0 = xs["api"] + widths["api"]
         for rt in routes:
             ry = pos[rt["id"]]
-            body["api"].append(shape_job(ax, ry, ROUTE_W, V6_ROUTE_H, rt["title"], rt["id"]) if rt["kind"] == "job"
-                               else shape_route(ax, ry, ROUTE_W, V6_ROUTE_H, rt["title"], rt["id"]))
+            body["api"].append(_s(shape_job if rt["kind"] == "job" else shape_route, ax, ry, ROUTE_W, V6_ROUTE_H, rt["title"], rt["id"]))
+            if focus and focus.get("screen") and rt["id"] in used and "screen" in xs:   # screen -> route
+                sx0, sy0, mx0 = xs["screen"] + pad + ROUTE_W, head + 8 + 28, (xs["screen"] + pad + ROUTE_W + ax) / 2
+                lines.append(_line([(sx0, sy0), (mx0, sy0), (mx0, ry + V6_ROUTE_H / 2), (ax, ry + V6_ROUTE_H / 2)],
+                                   "line-calls", focus["screen"], rt["id"], V6_GREY))
             ch, _h = _chips(_chip_items(own_reads.get(rt["id"], []), own_writes.get(rt["id"], [])), ax, ry + V6_ROUTE_H + 8, ROUTE_W)
             body["api"].append(ch)
             cyc, tx = ry + V6_ROUTE_H / 2, xs.get("backend", 0) + pad
@@ -1127,7 +1174,7 @@ def render_layers_svg(model: dict, title=None, cols: int = 2) -> str:
         sx = xs.get("backend", xs["database"]) + pad + inner_w
         for mid, t, yy, dashed in drawn:
             label = f"{t} ↑ same table" if dashed else t
-            body["database"].append(shape_table(dx, yy, TBL_W, V6_TBL_H, label, "table:" + t, dashed=dashed))
+            body["database"].append(_s(shape_table, dx, yy, TBL_W, V6_TBL_H, label, "table:" + t, dashed=dashed))
             if mid:
                 cyc = yy + V6_TBL_H / 2
                 lines.append(_line([(sx, cyc), (dx, cyc)], "line-writes", mid, "table:" + t, V6_WRITE))
@@ -1150,6 +1197,7 @@ def render_layers_svg(model: dict, title=None, cols: int = 2) -> str:
                      + _t(bx + pad, MARGIN + 28, icon, cls="band-icon", size=16, mono=False, fill=ink)
                      + _t(bx + pad + 24, MARGIN + 28, _band_title(layer, num), cls="band-title", size=15, mono=False, weight=600, fill=V6_INK)
                      + f'<g transform="translate(0,{MARGIN})">{"".join(body[lid])}</g></g>')
+    lines = [_dimline(x) for x in lines]
     parts.append(f'<g class="lines" transform="translate(0,{MARGIN})">{"".join(lines)}{"".join(labels)}</g>')
     ly = MARGIN + band_h + 24
     leg, lw = _legend_svg(_legend(model, kinds), MARGIN, ly)

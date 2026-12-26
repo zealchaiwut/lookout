@@ -63,9 +63,9 @@ def test_178__panel_lists_callers_and_callees_matching_graph():
 
 def test_178__without_js_panel_shows_focal_node_only():
     html = _html()
-    sec = html.split(f'id="trace-{SLUG}"')[1].split('class="trace-text"')[0]
-    shown = re.findall(r'<div class="tp-panel" data-panel-node="([^"]+)">', sec)
-    assert shown == ["reconcile_workouts"] or len(shown) == 1
+    # #329: the page shows one action's steps and its diagram; the panel needs JS to pick a step
+    assert 'class="ts-step"' in html and 'data-action-steps="0"' in html
+    assert 'class="shape shape-' in html
 
 
 def test_178__geometry_lint_still_passes_with_links():

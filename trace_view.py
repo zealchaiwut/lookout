@@ -334,36 +334,214 @@ def _feature_section(project, slug, g, vault, findings, hist, heading="h2", grap
     nodes = {n["id"]: n for n in g["nodes"]}
     g = dict(g, slug=slug)
     ctx = _ctx(project, vault, g)
-    extra = {"findings": findings, "history": hist.get(slug, {}), "graphs": graphs or {}}
     out = [f'<section class="trace-feature" id="trace-{escape(slug)}">'
            f'<div class="fv-head"><{heading}>{escape(g.get("title") or slug)}</{heading}>'
            f'{map_view.view_switch(project, slug, vault, "trace")}</div>']
     try:
-        svg = render_trace_svg(g, "", ctx, layouts=True)
-        out.append('<div class="trace-layout">' + _tree_html(build_trace_graph(g, ""), g, set(re.findall(r'<g class="shape[^"]*"[^>]*data-id="([^"]*)"', svg))) +
-                   '<section class="trace-diagram-panel" aria-label="Trace diagram">'
-                   f'<p class="trace-meta"><span>{len(g["nodes"])} nodes</span>'
-                   '<span class="trace-hint">Scroll sideways for the whole diagram; click a box to open it.</span>'
-                   '</p>'
-                   f'<div class="dg" data-dg>{render_trace_svg(g, "", ctx, outline=True)}'
-                   f'<figure class="trace-diagram" data-diagram="trace-{escape(slug)}" tabindex="0">{svg}</figure></div>'
-                   '</section>' + render_trace_panel(g, "", ctx, extra) + '</div>')
+        out.append(_actions_view(project, slug, g, vault, ctx, findings, hist, graphs))
     except Exception as exc:  # the text list below still renders
         print(f"trace_view: diagram skipped for {slug}: {exc}", file=sys.stderr)
-    out.append(_copy_text(g, slug, nodes))
     out.append("</section>")
     return "\n".join(out)
 
 
 def _copy_text(g: dict, slug: str, nodes: dict) -> str:
-    """The old 'From X' text list, kept only as copy-to-clipboard text (no list on the page)."""
+    """The 'From X' text list, kept only as copy-to-clipboard text (no list on the page)."""
     lines = []
-    for s in start_nodes(g):
-        lines.append(f'From {nodes[s]["title"]} ({nodes[s].get("runtime") or "unknown"})')
-        for path in trace_back(g, s):
+    for st in start_nodes(g):
+        lines.append(f'From {nodes[st]["title"]} ({nodes[st].get("runtime") or "unknown"})')
+        for path in trace_back(g, st):
             lines.append("  " + " → ".join(f'{nodes[i]["title"]} ({nodes[i].get("runtime") or "unknown"})' for i in path))
     return (f'<p class="trace-copy"><button type="button" class="btn" data-copy-text="trace-copy-{escape(slug)}">Copy as text</button></p>'
             f'<textarea class="trace-copy-src" id="trace-copy-{escape(slug)}" readonly hidden>{escape(chr(10).join(lines))}</textarea>')
+
+
+# ----------------------------------------------- one action at a time (#329)
+
+SCREEN_BOX = "step:screen"
+OTHER_FILE = "(steps without a file)"
+
+
+def _plain_name(a: dict) -> str:
+    name = (a.get("name") or "").strip()
+    for suf in (" route", " job"):
+        if name.lower().endswith(suf) and len(name) > len(suf) + 2:
+            name = name[:-len(suf)]
+    return (name[:1].upper() + name[1:]) or a.get("route") or a["id"]
+
+
+def _load_actions(project, slug, g, vault) -> list:
+    import action_trace
+    import feature_catalog
+    got = action_trace.load(vault, project, slug) if vault is not None else None
+    if got is not None:
+        return got
+    index = (feature_catalog.latest_code_index(Path(vault), project) if vault is not None else None) or {}
+    return action_trace.actions_for(g, index)
+
+
+def _routed_graph(g: dict, vault, project) -> dict:
+    """The feature graph with its real routes added; computed once per feature, not per action."""
+    import route_trace
+    index = (map_view._code_index(vault, project) if vault is not None else None) or {}
+    return route_trace.with_routes(g, index) if index else g
+
+
+def _action_graph(gx: dict, a: dict) -> dict:
+    """The routed graph plus what this action needs drawn: its route, its screen, and a file for each step box."""
+    ids = {st["node"] for st in a["steps"] if st.get("node")}
+    nodes = []
+    for n in gx.get("nodes") or []:
+        if n["id"] in ids and n.get("type") not in ("api", "job", "ui") and not n.get("file"):
+            n = dict(n, file=OTHER_FILE, symbol=n.get("symbol") or n.get("title"))
+        nodes.append(n)
+    have = {n["id"] for n in nodes}
+    for st in a["steps"]:
+        if st["kind"] == "route" and st.get("node") not in have:
+            nodes.append({"id": st["node"], "type": "api", "title": st["title"], "file": st.get("file"),
+                          "line_start": st.get("line"), "runtime": "render", "reads": [], "writes": []})
+    if any(st["kind"] == "screen" for st in a["steps"]):
+        sc = next(st for st in a["steps"] if st["kind"] == "screen")
+        nodes.append({"id": SCREEN_BOX, "type": "ui", "title": sc["title"], "runtime": "render",
+                      "file": sc.get("file"), "reads": [], "writes": []})
+    return dict(gx, nodes=nodes)
+
+
+def _focus(a: dict) -> dict:
+    numbers, used, tables = {}, set(), set()
+    for st in a["steps"]:
+        nid = SCREEN_BOX if st["kind"] == "screen" else st.get("node")
+        if nid:
+            numbers[nid] = st["n"]
+            used.add(nid)
+        tables.update(st.get("writes") or [])
+    return {"numbers": numbers, "used": used, "tables": tables,
+            "screen": SCREEN_BOX if SCREEN_BOX in used else None}
+
+
+def _action_svg(gx, a, labels) -> str:
+    import diagram_model
+    import diagram_render
+    gx = _action_graph(gx, a)
+    model = diagram_model.build_diagram_model(gx, labels)
+    svg = diagram_render.render_layers_svg(model, f"{a.get('name') or 'Action'} — trace", cols=2, focus=_focus(a))
+    return map_view.page_svg(svg)
+
+
+def _mono(st: dict) -> str:
+    if st["kind"] == "screen":
+        return f'{st.get("file") or ""}:{st["line"]}' if st.get("file") and st.get("line") else (st.get("symbol") or "")
+    if st["kind"] == "route":
+        return st["title"]
+    if st.get("writes"):
+        return f'{st.get("symbol") or st["title"]} \u2192 {", ".join(st["writes"])}'
+    return st.get("symbol") or st["title"]
+
+
+def _step_title(st: dict) -> str:
+    if st["kind"] == "screen":
+        return f'Press the control on {st["title"]}'
+    if st["kind"] == "route":
+        return "The app sends the request"
+    return (st.get("symbol") or st["title"]).replace("_", " ").capitalize()
+
+
+def _copy_steps(a: dict) -> str:
+    lines = [_plain_name(a)]
+    for st in a["steps"]:
+        loc = f' ({st["file"]}:{st["line"]})' if st.get("file") and st.get("line") else ""
+        lines.append(f'{st["n"]}. {st["sentence"]} [{_mono(st)}]{loc}')
+    return "\n".join(lines)
+
+
+def _step_panel(a, st, ai, ctx, g, total) -> str:
+    esc = escape
+    n = st["n"]
+    steps = a["steps"]
+    edges = {(e["from"], e["to"]) for e in g.get("edges") or []}
+    by_node = {s["node"]: s for s in steps if s.get("node")}
+
+    def link(s):
+        return f'<a href="#" data-step-go="{s["n"]}">{esc(s.get("symbol") or s["title"])}</a>'
+    called_by = [steps[n - 2]] if n > 1 and (st["kind"] != "function" or not any((o["node"], st["node"]) in edges for o in steps if o.get("node"))) else \
+        [o for o in steps if o.get("node") and (o["node"], st.get("node")) in edges]
+    calls = [o for o in steps if o["n"] > n and st.get("node") and (st["node"], o.get("node")) in edges]
+    rows = [("Called by", ", ".join(link(s) for s in called_by) or "\u2014"),
+            ("Calls", ", ".join(link(s) for s in calls) or "\u2014")]
+    node = next((x for x in g.get("nodes") or [] if x["id"] == st.get("node")), {})
+    rows.append(("Runs on", esc(str(node.get("runtime") or "browser" if st["kind"] == "screen" else node.get("runtime") or "server").capitalize())))
+    if st.get("reads"):
+        rows.append(("Reads", esc(", ".join(st["reads"]))))
+    saves = ", ".join(st.get("writes") or [])
+    later = next((s for s in steps if s["n"] > n and s.get("writes")), None)
+    rows.append(("Saves", esc(saves) if saves else ("Nothing itself." + (f' Step {later["n"]} saves.' if later else ""))))
+    code = ""
+    if ctx.get("github") and st.get("file"):
+        ln = f'#L{st["line"]}' if st.get("line") else ""
+        url = f'https://github.com/{ctx["github"]}/blob/{ctx["sha"]}/{st["file"]}{ln}'
+        code = f'<a class="btn btn-primary tp-btn" data-act="code" href="{esc(url)}">Open code on GitHub</a>'
+    wiki = _page_href(ctx, g.get("slug") or "") or f'../../notes/projects/{ctx["project"]}/discovery.html'
+    title = (g.get("title") or "").strip()
+    loc = f'{st["file"]}:{st["line"]}' if st.get("file") and st.get("line") else (st.get("file") or "")
+    return (f'<div class="tp-panel" data-action-panel="{ai}" data-step-panel="{n}" hidden>'
+            f'<div class="tp-kicker">Step {n} of {total}</div><b>{esc(_step_title(st))}</b>'
+            f'<div class="tp-code">{esc(st.get("symbol") or "")}{" \u00b7 " if st.get("symbol") and loc else ""}{esc(loc)}</div>'
+            f'<p>{esc(st["sentence"])}</p><dl>' + "".join(f"<dt>{k}</dt><dd>{v}</dd>" for k, v in rows) + '</dl>'
+            f'<div class="tp-links">{code}<a class="btn btn-secondary tp-btn" data-act="wiki" href="{esc(wiki)}">'
+            f'Read about {esc(title) if title else "it"}</a></div></div>')
+
+
+def _actions_view(project, slug, g, vault, ctx, findings=None, hist=None, graphs=None) -> str:
+    esc = escape
+    actions = [a for a in _load_actions(project, slug, g, vault) if a.get("steps")]
+    actions.sort(key=lambda a: (not a.get("screen"), a.get("starts") != "route", -len(a["steps"])))   # a page control first
+    if not actions:   # nothing traced yet: the whole diagram with its box panel and the plain-text copy
+        nodes = {n["id"]: n for n in g["nodes"]}
+        extra = {"findings": findings or [], "history": (hist or {}).get(slug, {}), "graphs": graphs or {}}
+        svg = render_trace_svg(g, "", ctx, layouts=True)
+        return ('<div class="trace-layout"><section class="trace-diagram-panel" aria-label="Trace diagram" data-ref="trace.viewer">'
+                '<p class="trace-meta"><span>' + f'{len(g["nodes"])} nodes</span>'
+                '<span class="trace-hint">No action is traced for this feature yet, so the whole diagram is shown. '
+                'Click a box to open it.</span></p>'
+                f'<div class="dg" data-dg>{render_trace_svg(g, "", ctx, outline=True)}'
+                f'<figure class="trace-diagram" data-diagram="trace-{esc(slug)}" tabindex="0">{svg}</figure></div>'
+                '</section>' + render_trace_panel(g, "", ctx, extra) + '</div>' + _copy_text(g, slug, nodes))
+    opts = "".join(f'<option value="{i}">{esc(_plain_name(a))}</option>' for i, a in enumerate(actions))
+    count = len(actions)
+    lists, panels, templates, copies = [], [], [], []
+    first_svg = ""
+    gx = _routed_graph(g, vault, project)
+    try:
+        labels = map_view._runtime_labels(project, None)[0]
+    except Exception:
+        labels = {}
+    for i, a in enumerate(actions):
+        svg = _action_svg(gx, a, labels)
+        if i == 0:
+            first_svg = svg
+        else:
+            templates.append(f'<template data-action-diagram="{i}">{svg}</template>')
+        items = "".join(
+            f'<li><button type="button" class="ts-step" data-step="{st["n"]}"><span class="ts-num">{st["n"]}</span>'
+            f'<span class="ts-body"><span class="ts-text">{esc(st["sentence"])}</span>'
+            f'<code class="ts-code">{esc(_mono(st))}</code></span></button></li>' for st in a["steps"])
+        lists.append(f'<section class="ts-list" data-action-steps="{i}"><h3>{esc(_plain_name(a))}</h3><ol>{items}</ol></section>')
+        panels += [_step_panel(a, st, i, ctx, g, len(a["steps"])) for st in a["steps"]]
+        copies.append(f'<textarea class="trace-copy-src" id="trace-copy-{esc(slug)}-{i}" readonly hidden>{esc(_copy_steps(a))}</textarea>')
+    return (f'<div class="trace-actions" data-trace-actions data-slug="{esc(slug)}">'
+            '<nav class="ts" data-ref="trace.steps" aria-label="Steps">'
+            '<label class="ts-pick">What did you do in the app?'
+            f'<select data-action-pick>{opts}</select></label>'
+            f'<p class="ts-count">{count} action{"" if count == 1 else "s"} use{"s" if count == 1 else ""} {esc(g.get("title") or slug)}</p>'
+            + "".join(lists) +
+            f'<p class="trace-copy"><button type="button" class="btn-link" data-copy-steps>Copy steps as text</button></p>'
+            + "".join(copies) + '</nav>'
+            '<section class="trace-viewer" data-ref="trace.viewer" aria-label="Trace diagram">'
+            f'<div class="tv-dg"><figure class="trace-diagram" data-diagram="trace-{esc(slug)}" tabindex="0">{first_svg}</figure></div>'
+            + "".join(templates) + '</section>'
+            '<aside class="tp" aria-label="Selected step">' + "".join(panels) +
+            '<div class="tp-nav"><button type="button" class="btn" data-step-prev>Previous step</button>'
+            '<button type="button" class="btn" data-step-next>Next step</button></div></aside></div>')
 
 
 CHIPS = {"route": "API", "service": "SVC", "function": "FN"}
@@ -374,36 +552,6 @@ def chip_label(n: dict) -> str:
     if n.get("runtime") == "route" and n.get("type") != "api":
         return "FN"
     return CHIPS.get(n["runtime"], n["runtime"])
-
-
-def _tree_html(tg: dict, g: dict, drawn=None) -> str:
-    """Collapsible call tree: entry points -> services -> functions, with writes counts."""
-    nodes = {n["id"]: n for n in tg["nodes"] if drawn is None or n["id"] in drawn}   # only boxes that are drawn (#268)
-    kids, writes = {}, {}
-    for e in tg["edges"]:
-        if e["label"] == "writes":
-            writes[e["from"]] = writes.get(e["from"], 0) + 1
-        elif e["from"] in nodes and e["to"] in nodes:
-            kids.setdefault(e["from"], []).append(e["to"])
-    roots = [i for i in (g.get("entry_points") or []) if i in nodes and nodes[i]["runtime"] in CHIPS] or \
-        [n["id"] for n in tg["nodes"] if n["runtime"] == "route"]
-
-    def row(i):
-        n = nodes[i]
-        w = writes.get(i)
-        return (f'<button type="button" class="tt-row" data-tree-node="{escape(i)}">'
-                f'<span class="tt-chip tt-{n["runtime"]}">{chip_label(n)}</span> '
-                f'<span class="tt-name">{escape(n["title"])}</span>'
-                + (f' <span class="tt-writes">writes {w} {'table' if w == 1 else 'tables'}</span>' if w else "") + '</button>')
-
-    def walk(i, seen):
-        ch = [c for c in kids.get(i, []) if c not in seen and nodes[c]["runtime"] in CHIPS]
-        if not ch:
-            return f'<li class="tt-leaf">{row(i)}</li>'
-        inner = "".join(walk(c, seen | {i}) for c in ch)
-        return f'<li><details open><summary>{row(i)}</summary><ul>{inner}</ul></details></li>'
-    return ('<nav class="trace-tree" aria-label="Call tree"><h2>Call tree</h2><ul>'
-            + "".join(walk(r, set()) for r in roots) + "</ul></nav>")
 
 
 def render_trace_empty(project: str) -> str:

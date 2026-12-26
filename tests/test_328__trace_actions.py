@@ -57,17 +57,12 @@ def test_328__action_without_page_control_starts_at_route():
     assert linked["screen_note"] is None and linked["screen"]
 
 
-def test_328__labels_only_real_routes_are_api_and_tables_not_notes():
-    g = GRAPHS["activity-sync-and-reconcile"]
-    tg = tv.build_trace_graph(g)
-    tree = tv._tree_html(tg, g)
-    assert "writes 3 tables" in tree and " notes" not in tree and "1 note" not in tree
+def test_328__labels_only_real_routes_are_api():
     fake = {"runtime": "route", "type": "python"}
     assert tv.chip_label(fake) == "FN"
     assert tv.chip_label({"runtime": "route", "type": "api"}) == "API"
-    api_chips = re.findall(r'tt-chip tt-route">API<', tree)
-    api_nodes = [n for n in g["nodes"] if n["type"] == "api"]
-    assert len(api_chips) <= len(api_nodes)
+    h = tv.render_trace_feature("perf-coach", "activity-sync-and-reconcile", GRAPHS, VAULT)
+    assert " notes" not in h and "1 note" not in h
 
 
 def test_328__trace_in_lookout_query_exposes_actions_and_keeps_old_fields():
