@@ -1019,9 +1019,9 @@ document.querySelectorAll("button[data-draft-action]").forEach(function (b) {
     var FIT_MIN = 0.8, FIT_MAX = 1.5, touched = false;
     var holder = stage.querySelector("[data-wide-layout]");
     if (holder) {   // the wide layout ships as escaped markup so a page without JS holds one svg
-      var tpl = document.createElement("template");
-      tpl.innerHTML = holder.getAttribute("data-wide-layout");
-      if (tpl.content.firstElementChild) holder.parentNode.insertBefore(tpl.content.firstElementChild, holder);
+      var doc = new DOMParser().parseFromString(holder.getAttribute("data-wide-layout"), "text/html");
+      var wide = doc.body.firstElementChild;
+      if (wide) holder.parentNode.insertBefore(document.importNode(wide, true), holder);
       holder.parentNode.removeChild(holder);
     }
     var layouts = Array.prototype.slice.call(stage.querySelectorAll("svg[data-layout]"));
