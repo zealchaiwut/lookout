@@ -1187,6 +1187,16 @@ document.querySelectorAll("button[data-draft-action]").forEach(function (b) {
     var outline = pref ? pref === "outline" : phone;
     var btn = document.createElement("button");
     btn.type = "button"; btn.className = "pz-btn dg-toggle"; btn.textContent = "Outline";
+    var sw = null;
+    if (phone && dg.hasAttribute("data-ref")) {   // map.phone-switch: List / Diagram
+      sw = document.createElement("div"); sw.className = "dg-switch"; sw.setAttribute("data-ref", "map.phone-switch");
+      ["List", "Diagram"].forEach(function (t) {
+        var b = document.createElement("button"); b.type = "button"; b.textContent = t;
+        b.addEventListener("click", function () { outline = t === "List"; save(outline ? "outline" : "diagram"); show(); });
+        sw.appendChild(b);
+      });
+      dg.parentNode.insertBefore(sw, dg);
+    }
     function place() {   // next to Fit when the diagram shows; on top of the cards in outline
       var bar = fig.querySelector(".pz-bar");
       if (!outline && bar) {
@@ -1197,6 +1207,12 @@ document.querySelectorAll("button[data-draft-action]").forEach(function (b) {
     function show() {
       dg.classList.toggle("dg-svg", !outline);
       place();
+      if (sw) {
+        sw.querySelectorAll("button").forEach(function (b) {
+          b.setAttribute("aria-pressed", (b.textContent === "List") === outline ? "true" : "false");
+        });
+        btn.hidden = true;
+      }
       btn.setAttribute("aria-pressed", outline ? "true" : "false");
       btn.title = outline ? "Show the diagram" : "Show the outline";
       if (!outline) window.dispatchEvent(new Event("resize"));
@@ -1272,4 +1288,52 @@ document.querySelectorAll("button[data-draft-action]").forEach(function (b) {
     });
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") hide(); });
   }).catch(function () {});
+})();
+
+// Selected panel (#322): beside the diagram from 1600 px, a closed overlay below that. A click on a
+// box shows its panel (Map) or opens it (Trace has its own swap); Escape and Close shut it.
+(function () {
+  "use strict";
+  var wide = window.matchMedia ? window.matchMedia("(min-width: 1600px)") : {matches: true};
+  document.querySelectorAll(".tp").forEach(function (aside) {
+    var host = aside.parentNode, onMap = host.hasAttribute("data-panel-host");
+    var panels = aside.querySelectorAll("[data-panel-node]");
+    var close = aside.querySelector(".tp-close");
+    host.classList.add("tp-js");
+    function open(on) {
+      host.classList.toggle("tp-open", on);
+      if (close) close.hidden = !on || wide.matches;
+    }
+    function pick(id) {
+      var hit = false;
+      panels.forEach(function (p) { if (p.getAttribute("data-panel-node") === id) hit = true; });
+      if (!hit) return false;
+      panels.forEach(function (p) { p.hidden = p.getAttribute("data-panel-node") !== id; });
+      host.querySelectorAll("svg .shape").forEach(function (n) {
+        n.classList.toggle("sel", n.getAttribute("data-id") === id);
+      });
+      return true;
+    }
+    if (onMap) {
+      host.querySelectorAll("svg").forEach(function (svg) {
+        svg.addEventListener("click", function (e) {
+          var b = e.target && e.target.closest ? e.target.closest(".shape") : null;
+          if (b && pick(b.getAttribute("data-id"))) open(true);
+        });
+      });
+      aside.querySelectorAll("[data-pick-node]").forEach(function (a) {
+        a.addEventListener("click", function (e) { e.preventDefault(); pick(a.getAttribute("data-pick-node")); });
+      });
+    } else {
+      host.addEventListener("click", function (e) {
+        if (e.target.closest && e.target.closest(".tp")) return;
+        if (e.target.closest && e.target.closest("svg .shape, .node-link, [data-tree-node]")) open(true);
+      });
+    }
+    if (close) close.addEventListener("click", function () { open(false); });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && host.classList.contains("tp-open")) open(false);
+    });
+    if (wide.addEventListener) wide.addEventListener("change", function () { open(host.classList.contains("tp-open")); });
+  });
 })();

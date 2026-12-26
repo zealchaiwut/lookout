@@ -690,3 +690,27 @@ figure.mp-diagram.pz, figure.trace-diagram.pz { height: max(420px, calc(100vh - 
 
 /* Diagram fits its panel (#320): the two drawn layouts; only one shows at a time. */
 svg[data-layout][hidden] { display: none; }
+
+/* Selected panel, view switch, phone switch (#322) */
+.fv-head, .mp-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
+.fv [role="group"] { display: flex; gap: 3px; background: #e8eaef; border-radius: 9px; padding: 3px; }
+.fv a, .fv .fv-off { display: flex; align-items: center; min-height: 38px; padding: 0 15px; border-radius: 7px; font-size: 15px; text-decoration: none; color: var(--ink); }
+.fv a[aria-current="page"] { background: #fff; font-weight: 600; }
+.fv .fv-off { color: var(--muted); }
+.tp-code { font: 13px/20px var(--font-label, monospace); color: var(--muted); margin: 2px 0 8px; overflow-wrap: anywhere; }
+.tp-off { color: var(--muted); border: 1px solid var(--rule-solid); border-radius: 8px; align-items: center; justify-content: center; }
+.tp-close { float: right; min-height: 36px; padding: 0 12px; border: 1px solid var(--rule-solid); border-radius: 8px; background: #fff; color: var(--ink); font: inherit; cursor: pointer; }
+.dg-switch { display: flex; gap: 8px; margin: 0 0 8px; }
+.dg-switch button { min-height: 44px; padding: 0 18px; border-radius: 9px; border: 1px solid var(--rule-solid); background: #fff; color: var(--ink); font: 500 15px var(--font-label, sans-serif); cursor: pointer; }
+.dg-switch button[aria-pressed="true"] { background: var(--ink); color: var(--on-ink, #fff); border-color: var(--ink); font-weight: 600; }
+@media (min-width: 1600px) {
+  .mp-layout-diagram .dg { flex: 1 1 600px; }
+  .mp-layout-diagram .tp, .trace-layout .tp { flex: 0 0 340px; max-width: 340px; }
+}
+@media (max-width: 1599px) {
+  .tp-js { position: relative; }
+  .tp-js .tp { position: absolute; z-index: 5; top: 8px; right: 8px; width: min(340px, calc(100% - 16px)); max-width: none; max-height: calc(100% - 16px); overflow: auto; box-shadow: 0 8px 28px rgba(45,49,66,.22); display: none; }
+  .tp-js.tp-open .tp { display: block; }
+  .mp-layout-diagram.tp-js .dg { flex: 1 1 100%; }
+  .trace-layout.tp-js .trace-diagram-panel { flex: 999 1 640px; }
+}

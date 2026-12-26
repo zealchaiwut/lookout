@@ -330,13 +330,14 @@ def _trace_context(project, graphs, vault):
     return findings, hist
 
 
-def _feature_section(project, slug, g, vault, findings, hist, heading="h2") -> str:
+def _feature_section(project, slug, g, vault, findings, hist, heading="h2", graphs=None) -> str:
     nodes = {n["id"]: n for n in g["nodes"]}
     g = dict(g, slug=slug)
     ctx = _ctx(project, vault, g)
-    extra = {"findings": findings, "history": hist.get(slug, {})}
+    extra = {"findings": findings, "history": hist.get(slug, {}), "graphs": graphs or {}}
     out = [f'<section class="trace-feature" id="trace-{escape(slug)}">'
-           f'<{heading}>{escape(g.get("title") or slug)}</{heading}>']
+           f'<div class="fv-head"><{heading}>{escape(g.get("title") or slug)}</{heading}>'
+           f'{map_view.view_switch(project, slug, vault, "trace")}</div>']
     try:
         svg = render_trace_svg(g, "", ctx, layouts=True)
         out.append('<div class="trace-layout">' + _tree_html(build_trace_graph(g, ""), g, set(re.findall(r'<g class="shape[^"]*"[^>]*data-id="([^"]*)"', svg))) +
@@ -434,7 +435,7 @@ def render_trace_feature(project: str, slug: str, graphs: dict, vault=None) -> s
     findings, hist = _trace_context(project, graphs, vault)
     anchors = _table_anchors(t for n in g["nodes"] for t in (n.get("reads") or []) + (n.get("writes") or []))
     out = [f'<section class="trace-view"><p><a href="index.html">&larr; Trace</a></p>',
-           _feature_section(project, slug, g, vault, findings, hist, "h1")]
+           _feature_section(project, slug, g, vault, findings, hist, "h1", graphs)]
     tables = sorted({t for n in g["nodes"] for t in (n.get("reads") or []) + (n.get("writes") or [])})
     if tables:
         out.append('<section class="trace-tables"><h2>Tables</h2><ul>' + "".join(
@@ -594,14 +595,20 @@ def _panel_html(tg: dict, g: dict, ctx: dict, extra: dict) -> str:
         links = n["links"]
         wtitle = (g.get("title") or "").strip()
         btn = (f'<a class="btn btn-primary tp-btn" data-act="code" href="{esc(links["code"])}">Open code on GitHub</a>' if links["code"] else "") + \
-              f'<a class="btn btn-secondary tp-btn" data-act="wiki" href="{esc(links["wiki"])}">Wiki{": " + esc(wtitle) if wtitle else ""}</a>'
+              f'<a class="btn btn-secondary tp-btn" data-act="wiki" href="{esc(links["wiki"])}">Read about {esc(wtitle) if wtitle else "it"}</a>'
         runs = esc(str(n["badge"]).capitalize())
+        others = sorted(k for k, og in (extra.get("graphs") or {}).items() if k != g.get("slug") and any(
+            (x.get("file"), x.get("symbol") or x.get("title")) == (orig.get("file"), orig.get("symbol") or orig.get("title"))
+            for x in og.get("nodes", []))) if orig.get("file") else []
+        sharedrow = (", ".join(f'<a href="{esc(o)}.html">{esc((extra["graphs"][o].get("title") or o))}</a>' for o in others)
+                     or "No other feature")
         rows = [("Runs on", runs), ("File", f"<code>{esc(file)}</code>" if file else ""),
                 ("Called by", lst(callers) if callers else ""), ("Calls", lst(callees) if callees else ""),
                 ("Writes" if n["runtime"] != "table" else "Written by", lst(writes or writers) if (writes or writers) else ""),
                 ("Related settings", ", ".join(esc(x) for x in settings)),
                 ("Findings", f"{len(fnd)} open" if fnd else ""),
-                ("History", (f"{hist} change" + ("" if hist == 1 else "s")) if hist else "")]
+                ("History", (f"{hist} change" + ("" if hist == 1 else "s")) if hist else ""),
+                ("Shared with", sharedrow)]
         rows = [r for r in rows if r[1]]
         shot = ""
         if n["runtime"] == "screen" and ctx.get("vault") is not None:
@@ -614,6 +621,8 @@ def _panel_html(tg: dict, g: dict, ctx: dict, extra: dict) -> str:
                 shot = f'<img class="tp-shot" src="../../{esc(sp)}" alt="Screenshot of {esc(n["title"])}" loading="lazy">'
         out.append(f'<div class="tp-panel" data-panel-node="{esc(i)}"{"" if n.get("focal") or (i == tg["_default"]) else " hidden"}>'
                    f'<div class="tp-kicker">Selected &middot; {esc(kind.lower())}</div><b>{esc(n["title"])}</b>'
+                   + (f'<div class="tp-code">{esc(orig.get("symbol") or "")} · {esc(file)}'
+                      + (f':{orig["line_start"]}' if orig.get("line_start") else "") + '</div>' if file else "") +
                    f'{shot}<p>{esc(n["summary"])}</p><dl>'
                    + "".join(f"<dt>{k}</dt><dd>{v}</dd>" for k, v in rows)
                    + f'</dl><div class="tp-links">{btn}</div></div>')

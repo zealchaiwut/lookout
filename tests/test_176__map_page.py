@@ -51,7 +51,7 @@ def _html(tmp_path, only=None):
 
 
 def _section(html, slug):
-    return re.search(rf'<section class="mp-feature" id="feature-{slug}".*?</section></section>', html, re.S).group(0)
+    return re.search(rf'<section class="mp-feature" id="feature-{slug}".*?</aside></div></section>', html, re.S).group(0)
 
 
 def _one(tmp_path, slug):
@@ -83,9 +83,11 @@ def test_176__panel_without_js_has_a_prompt(tmp_path):
 
 def test_176__also_part_of_names_features_sharing_workouts(tmp_path):
     race = _one(tmp_path, "race-finish-estimate")
-    assert "workouts → Sync and reconcile" in race
+    # #322: the card under the map is gone; each box's panel carries "Shared with"
+    assert "Also part of" not in race
+    assert 'href="sync.html">Sync and reconcile</a>' in race
     sync = _one(tmp_path, "sync")
-    assert "workouts → Race finish estimate" in sync
+    assert 'href="race-finish-estimate.html">Race finish estimate</a>' in sync
 
 
 def test_176__page_has_no_script_and_one_diagram(tmp_path):

@@ -57,7 +57,7 @@ def test_178__panel_lists_callers_and_callees_matching_graph():
     assert callers and callees
     for c in callers + callees:
         assert f'data-pick-node="{c}"' in panel
-    for lab in ("Runs on", "File", "Called by", "Calls", "Findings", "History", "Open code on GitHub", "Wiki"):
+    for lab in ("Runs on", "File", "Called by", "Calls", "Findings", "History", "Open code on GitHub", "Read about"):
         assert lab in panel
 
 
