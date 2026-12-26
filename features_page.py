@@ -247,8 +247,27 @@ def _repo_info(project: str, targets_yaml=None):
     return (Path(str(local)).expanduser() if local else None), str(t.get("github") or "")
 
 
+def _plain(t):
+    """Strip markdown marks so doc text reads as words."""
+    t = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", t)
+    t = re.sub(r"`([^`]*)`", r"\1", t)
+    t = re.sub(r"(\*\*|__)(.+?)\1", r"\2", t)
+    t = re.sub(r"(?<![\w*])[*_]([^*_\n]+)[*_](?![\w*])", r"\1", t)
+    t = re.sub(r"^\s*(?:[-*+]|\d+\.|>)\s+", "", t)
+    t = t.replace("**", "").replace("`", "")
+    return re.sub(r"\s+", " ", t).strip()
+
+
 def _clip(t, n=280):
-    return t if len(t) <= n else t[:n].rsplit(" ", 1)[0] + "…"
+    """Plain text that ends on a full sentence (cut back to the last full stop if too long)."""
+    t = _plain(t)
+    if len(t) > n:
+        cut = t[:n]
+        ends = [m.end() for m in re.finditer(r"[.!?](?=\s|$)", cut)]
+        t = cut[:ends[-1]] if ends else cut.rsplit(" ", 1)[0].rstrip(",;:- ") + "."
+    elif t and t[-1] not in ".!?":
+        t = t.rstrip(":;,- ") + "."
+    return t
 
 
 def _first_para(lines, start):
@@ -311,21 +330,46 @@ def code_matches(f, index) -> list:
         n = _norm_label(raw)
         return bool(n) and any(f" {x} " in f" {n} " for x in names)
 
+    def skip(path):
+        p = str(path).replace("\\", "/")
+        parts = p.split("/")
+        return ("alembic/versions" in p or "migrations" in parts or "tests" in parts or "test" in parts
+                or parts[-1].startswith("test_") or parts[-1].endswith("_test.py") or parts[-1] == "conftest.py")
+
+    exact = {n.replace(" ", "") for n in names} | {n.replace(" ", "_") for n in names}
     py = index.get("python") or {}
-    out = []
+    out = []  # (rank, kind, text, reason, path, line)
     for path, mod in sorted((py.get("modules") or {}).items()):
-        if hit(Path(path).stem):
-            out.append(("file", path, "file name match"))
+        if skip(path):
+            continue
+        stem = _norm_label(Path(path).stem)
+        if stem.replace(" ", "") in exact:
+            out.append((0, "file", path, "file name match", path, 1))
+        elif hit(Path(path).stem):
+            out.append((1, "file", path, "file name match", path, 1))
         for fn in mod.get("functions") or []:
             if hit(fn["name"]):
-                out.append(("function", f"{path}::{fn['name']}", "function name match"))
+                out.append((3, "function", f"{path}::{fn['name']}", "function name match", path, fn.get("line") or 1))
     for r in py.get("routes") or []:
+        if r.get("file") and skip(r["file"]):
+            continue
         if hit(str(r.get("path", "")).replace("/", " ")):
-            out.append(("route", f"{r.get('method', '')} {r.get('path', '')}".strip(), "route match"))
+            out.append((2, "route", f"{r.get('method', '')} {r.get('path', '')}".strip(), "route match",
+                        r.get("file") or "", r.get("line") or 1))
     for m in py.get("models") or []:
+        if m.get("file") and skip(m["file"]):
+            continue
         if m.get("table") and hit(m["table"]):
-            out.append(("table", str(m["table"]), "table name match"))
-    return out
+            out.append((4, "table", str(m["table"]), "table name match", m.get("file") or "", m.get("line") or 1))
+    out.sort(key=lambda o: o[0])  # stable: alphabetical inside a rank
+    return [o[1:] for o in out]
+
+
+def _code_link(github, text, path, line):
+    if github and path:
+        href = f"https://github.com/{github}/blob/HEAD/{path}#L{line}"
+        return f'<a href="{ESC(href)}"><code>{ESC(text)}</code></a>'
+    return f"<code>{ESC(text)}</code>"
 
 
 def _evidence_panel(f, repo, github, index) -> str:
@@ -342,12 +386,12 @@ def _evidence_panel(f, repo, github, index) -> str:
     ms = code_matches(f, index)
     if ms:
         code = ('<h4>Code it points to</h4><ul class="code-matches">' + "".join(
-            f'<li data-kind="{k}"><code>{ESC(t)}</code> <span class="why">{ESC(r)}</span></li>'
-            for k, t, r in ms[:6]) + "</ul>")
+            f'<li data-kind="{k}">{_code_link(github, t, pth, ln)} <span class="why">{ESC(r)}</span></li>'
+            for k, t, r, pth, ln in ms[:5]) + "</ul>")
     else:
         code = ('<h4>Code it points to</h4><p class="none code-none">No code matched this name. '
                 'It may be a doc section rather than a feature.</p>')
-    return f'<div class="evidence-panel">{doc}{code}</div>'
+    return f'<div class="evidence-panel" data-ref="sort.evidence">{doc}{code}</div>'
 
 
 def _slug(s):
