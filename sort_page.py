@@ -5,13 +5,40 @@ Three answers, stored as before: A feature of its own (confirmed), Part of anoth
 JavaScript (each name is a plain form); assets/lookout.js shows one name at a time.
 """
 import html
+import re
 from pathlib import Path
 
 ESC = html.escape
 
 
-def _pile(f, hint, rank, label_of):
-    if rank and rank.get("group") == "not_feature":
+MIN_PART_PILE = 5  # a "looks like a part of X" pile needs this many names, else they go to Everything else
+_WORDS = (("setup", "Setup guide"), ("guide", "User guide"), ("reference", "Reference page"),
+          ("architecture", "Architecture notes"))
+
+
+def _heads(product: str) -> set:
+    """Section headings of PRODUCT.md, lower-cased."""
+    return {m.group(1).strip().lower() for m in re.finditer(r"^#{1,6}\s+(.+?)\s*#*\s*$", product or "", re.M)}
+
+
+def _heading_reason(f, rank, heads):
+    """Why a name looks like a heading, in plain words; "" when it does not (fixed rules, no LLM)."""
+    import catalog_rank
+    if rank and rank.get("group") == "likely" or f.get("screens"):
+        return ""
+    low = str(f.get("label") or f["id"]).lower().strip()
+    if low in catalog_rank._ARCH:
+        return "Architecture notes"
+    for w, why in _WORDS:
+        if w in low:
+            return why
+    if low in heads:
+        return "Heading in PRODUCT.md"
+    return ""
+
+
+def _pile(f, hint, rank, label_of, heads=frozenset()):
+    if _heading_reason(f, rank, heads):
         return "headings", "Look like headings, not features"
     if hint and hint["kind"] == "label":
         return "twice", "Same name twice"
@@ -20,9 +47,9 @@ def _pile(f, hint, rank, label_of):
     return "else", "Everything else"
 
 
-def _guess(hint, rank, label_of):
-    if rank and rank.get("group") == "not_feature":
-        return "hidden", f"not a feature, because {rank['reason']}."
+def _guess(hint, rank, label_of, why=""):
+    if why:
+        return "hidden", f"not a feature, because it looks like a heading ({why.lower()})."
     if hint:
         return "part", f"part of {label_of.get(hint['into'], hint['into'])}, because {hint['reason']}."
     return "", ""
@@ -68,6 +95,38 @@ def _item(project, f, pile, guess, evidence, options, first, into=""):
         f'<aside class="sort-evidence">{evidence}</aside></section>')
 
 
+def _panel(project, pl, by, label_of, why, hnt, fp):
+    base = f"/features/{ESC(project)}"
+    n = len(pl["ids"])
+    if pl["kind"] == "headings":
+        rows = "".join(
+            f'<label class="sort-row"><input type="checkbox" name="id" value="{ESC(i)}" checked>'
+            f'<b>{ESC(label_of[i])}</b><span class="sort-why">{ESC(why[i])}</span>'
+            f'<a href="#n-{ESC(i)}" aria-label="Look at {ESC(label_of[i])}">Look</a></label>' for i in pl["ids"])
+        return (f'<section class="sort-panel" id="{pl["slug"]}" data-slug="{pl["slug"]}" data-ref="sort.pile" data-kind="headings">'
+                f'<form class="sort-pile-form" method="post" action="{base}/batch"><input type="hidden" name="action" value="dismiss">'
+                f'<div class="sort-panel-head"><div><h2>Are these just headings?</h2>'
+                f'<p class="muted">{n} names that look like document sections, not things the app does.</p></div>'
+                f'<button type="submit" class="btn btn-primary" data-hide>Hide these {n}</button></div>{rows}</form></section>')
+    def tag(i):  # two names with the very same words are told apart by their id
+        lab = label_of.get(i, i)
+        return f"{lab} ({i})" if sum(1 for v in label_of.values() if v == lab) > 1 else lab
+
+    def keep(gone, stay):  # keeping `stay` merges `gone` into it (stored as dismissed + merged_into)
+        return (f'<form class="sort-keep-form" method="post" action="{base}/answer"><input type="hidden" name="answer" value="part">'
+                f'<input type="hidden" name="id" value="{ESC(gone)}"><input type="hidden" name="into" value="{ESC(stay)}">'
+                f'<button type="submit" class="btn btn-secondary" data-gone="{ESC(gone)}">Keep {ESC(tag(stay))}</button></form>')
+    rows = ""
+    for i in pl["ids"]:
+        o = hnt[i]["into"]
+        rows += (f'<div class="sort-twice" data-id="{ESC(i)}"><div class="sort-twice-names"><b>{ESC(tag(i))}</b>'
+                 f'<span class="sort-why">same name as {ESC(tag(o))}</span></div>'
+                 f'<div class="sort-twice-keep">{keep(o, i) if o in by else ""}{keep(i, o)}</div></div>')
+    return (f'<section class="sort-panel" id="{pl["slug"]}" data-slug="{pl["slug"]}" data-ref="sort.pile" data-kind="twice">'
+            f'<div class="sort-panel-head"><div><h2>Is this the same name twice?</h2>'
+            f'<p class="muted">{n} names that match another name. Keep one and the other joins it.</p></div></div>{rows}</section>')
+
+
 def render_sort(vault, project, targets_yaml=None) -> str:
     import catalog_rank
     import features_page as fp
@@ -80,34 +139,47 @@ def render_sort(vault, project, targets_yaml=None) -> str:
     except Exception:
         cindex = None
     try:
-        ranks = catalog_rank.rank(live, *catalog_rank.context(vault, project, repo))
+        ctx = catalog_rank.context(vault, project, repo)
+        ranks = catalog_rank.rank(live, *ctx)
+        heads = _heads(ctx[1])
     except Exception:
-        ranks = {}
+        ranks, heads = {}, set()
     hnt = fp.hints(feats, vault, project)
     label_of = {f["id"]: str(f.get("label") or f["id"]) for f in feats}
     options = [(f["id"], label_of[f["id"]]) for f in fp.confirmed(feats)]
     todo = [f for f in live if f.get("status") == "candidate"]
+    why = {f["id"]: _heading_reason(f, ranks.get(f["id"]), heads) for f in todo}
+    meta = {f["id"]: _pile(f, hnt.get(f["id"]), ranks.get(f["id"]), label_of, heads) for f in todo}
+    sizes = {}
+    for k, t in meta.values():
+        sizes[t] = sizes.get(t, 0) + 1
+    for i, (k, t) in list(meta.items()):  # a parts pile needs 5 or more names
+        if k == "parts" and sizes[t] < MIN_PART_PILE:
+            meta[i] = ("else", "Everything else")
     order = {"headings": 0, "twice": 1, "parts": 2, "else": 3}
-    meta = {f["id"]: _pile(f, hnt.get(f["id"]), ranks.get(f["id"]), label_of) for f in todo}
     todo.sort(key=lambda f: (order[meta[f["id"]][0]], meta[f["id"]][1], -(ranks.get(f["id"], {}).get("score", 0))))
     piles, seen = [], {}
     for f in todo:
         k, title = meta[f["id"]]
         key = k if k != "parts" else title
         if key not in seen:
-            seen[key] = {"key": key, "title": title, "ids": []}
+            seen[key] = {"key": key, "kind": k, "title": title, "ids": []}
             piles.append(seen[key])
         seen[key]["ids"].append(f["id"])
     by = {f["id"]: f for f in todo}
+    for n, pl in enumerate(piles):
+        pl["slug"] = f"pile-{n}"
     nav = "".join(
-        f'<a class="sort-pile" href="#n-{ESC(p["ids"][0])}" data-pile-key="{ESC(p["key"])}">'
-        f'<b>{ESC(p["title"])}</b><b class="n">{len(p["ids"])}</b>'
-        f'<span>{ESC(", ".join(label_of[i] for i in p["ids"][:3]))}{"…" if len(p["ids"]) > 3 else ""}</span></a>'
-        for p in piles)
+        f'<a class="sort-pile" href="#{pl["slug"] if pl["kind"] in ("headings", "twice") else "n-" + ESC(pl["ids"][0])}" '
+        f'data-pile-key="{ESC(pl["key"])}"{" data-panel=" + chr(34) + pl["slug"] + chr(34) if pl["kind"] in ("headings", "twice") else ""}>'
+        f'<b>{ESC(pl["title"])}</b><b class="n">{len(pl["ids"])}</b>'
+        f'<span>{ESC(", ".join(label_of[i] for i in pl["ids"][:3]))}{"…" if len(pl["ids"]) > 3 else ""}</span></a>'
+        for pl in piles)
+    panels = "".join(_panel(project, pl, by, label_of, why, hnt, fp) for pl in piles if pl["kind"] in ("headings", "twice"))
     hidden = fp.hidden_names(feats)
     nconf = len(fp.confirmed(feats))
     items = "".join(
-        _item(project, by[i], meta[i][0] if meta[i][0] != "parts" else meta[i][1], _guess(hnt.get(i), ranks.get(i), label_of),
+        _item(project, by[i], meta[i][0] if meta[i][0] != "parts" else meta[i][1], _guess(hnt.get(i), ranks.get(i), label_of, why.get(i, "")),
               fp._evidence_panel(by[i], repo, github, cindex).replace("Code it points to", "Where it is in the code"),
               options, n == 0, (hnt.get(i) or {}).get("into", ""))
         for n, i in enumerate(f["id"] for f in todo))
@@ -121,7 +193,7 @@ def render_sort(vault, project, targets_yaml=None) -> str:
         f'<div class="sort-cols"><nav class="sort-piles" aria-label="Piles" data-ref="sort.piles">{nav}'
         f'<p class="muted">Nothing is deleted. Anything you hide stays under '
         f'<a href="hidden.html">Hidden (<span data-hidden>{len(hidden)}</span>)</a>.</p></nav>'
-        f'<div class="sort-main">{items}<div class="sort-empty"{"" if not todo else " hidden"}>{done}</div></div></div></div>')
+        f'<div class="sort-main">{panels}{items}<div class="sort-empty"{"" if not todo else " hidden"}>{done}</div></div></div></div>')
 
 
 def render_hidden(vault, project) -> str:
@@ -178,8 +250,19 @@ CSS = """
 .content a.sort-pile, .content a.sort-pile:hover { color: #2d3142; }
 .sort-hidden-list { list-style: none; padding: 0; display: flex; flex-direction: column; gap: .5rem; max-width: 40rem; }
 .sort-hidden-list li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .6rem 1rem; background: #fff; border: 1px solid var(--border, #d9dce3); border-radius: 10px; }
-.js .sort-item:not(.cur) { display: none; }
-.sort-empty[hidden] { display: none; }
+.js .sort-item:not(.cur), .js .sort-panel:not(.cur) { display: none; }
+.sort-panel { background: #fff; border: 1px solid var(--border, #d9dce3); border-radius: 12px; }
+.sort-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 1.2rem; flex-wrap: wrap; padding: 1.2rem 1.1rem; }
+.sort-panel-head h2 { margin: 0; font-family: 'Instrument Serif', serif; font-weight: 400; font-size: 1.9rem; line-height: 1.1; }
+.sort-panel-head p { margin: .25rem 0 0; }
+.sort-row, .sort-twice { display: flex; align-items: center; gap: .9rem; min-height: 46px; padding: .3rem 1.1rem; border-top: 1px solid #eceef2; }
+.sort-row b { flex: 1; font-weight: 500; min-width: 0; } .sort-row input { width: 20px; height: 20px; accent-color: #2d3142; flex: none; }
+.sort-why { color: #4f5d75; } .sort-row .sort-why { width: min(17.5rem, 35%); }
+.sort-row a { min-height: 44px; display: inline-flex; align-items: center; padding: 0 .4rem; }
+.sort-twice-names { flex: 1; display: flex; flex-direction: column; min-width: 0; } .sort-twice-keep, .sort-keep-form { display: flex; flex-wrap: wrap; gap: .5rem; }
+.sort-twice { padding-top: .5rem; padding-bottom: .5rem; flex-wrap: wrap; }
+@media (max-width: 800px) { .sort-row { flex-wrap: wrap; } .sort-row .sort-why { width: auto; order: 3; flex-basis: 100%; padding-left: 2.1rem; } }
+.sort-empty[hidden], .sort-row[hidden], .sort-twice[hidden] { display: none; }
 .sort-toast { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%); display: flex; gap: 1rem; align-items: center;
   background: #2d3142; color: #fff; padding: .8rem 1.1rem; border-radius: 12px; z-index: 50; max-width: calc(100vw - 2rem); }
 .sort-toast button { min-height: 44px; padding: 0 1rem; background: transparent; color: inherit; border: 1px solid #fff; border-radius: 8px; font-weight: 600; cursor: pointer; }
