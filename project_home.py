@@ -602,42 +602,114 @@ def likely_features_block(vault_dir: Path, project: str, targets_yaml: Path | No
             f'<ul>{lis}</ul></section>')
 
 
+def _age_row(vault_dir: Path, project: str) -> tuple[str, str]:
+    """(bold part, rest) of the data-age row, from the latest snapshot's real timestamp."""
+    snap = _latest_snap(vault_dir, project)
+    try:
+        mf = json.loads(_read(snap / "manifest.json")) if snap else {}
+    except ValueError:
+        mf = {}
+    import freshness
+    fr = freshness.compute(vault_dir, project, mf if isinstance(mf, dict) else {})
+    entries = data_sources(vault_dir, project)
+    _commander_entry(entries)
+    missing = [e["label"] for e in entries if not e["ok"]]
+    if "age_hours" in fr:
+        h = fr["age_hours"]
+        head = f"Data is {h} hours old." if h < 48 else f"Data is {h // 24} days old."
+    else:
+        head = "Lookout has not read this project yet."
+    tail = []
+    if fr.get("behind"):
+        tail.append(f"{project} changed since then.")
+    if missing:
+        n = len(missing)
+        tail.append(f"{n} source{'s' * (n != 1)} missing: {', '.join(missing[:4])}"
+                    + (f" and {n - 4} more" if n > 4 else "") + ".")
+    return head, " ".join(tail)
+
+
+def help_rows(vault_dir: Path, project: str) -> list[dict]:
+    """Help Lookout know more: names to sort, open questions, data age and missing sources."""
+    home = _HOME(project)
+    rows = []
+    try:
+        import features_page
+        feats = features_page.visible(features_page.load(vault_dir, project))
+    except Exception:
+        feats = []
+    n = sum(1 for f in feats if f.get("status") == "candidate" and not f.get("merged_into"))
+    if n:
+        rows.append({"ref": "ov.sort", "bold": f"{n} name{'s' * (n != 1)} from your docs {'is' if n == 1 else 'are'} not sorted.",
+                     "text": "Say which are real features.", "label": "Sort them",
+                     "href": "features/sort/"})
+    pages = _open_question_pages(vault_dir / "projects" / project / "wiki")
+    if pages:
+        k = len(pages)
+        name = str(pages[0]).replace("-", " ").replace("_", " ").capitalize()
+        rows.append({"ref": "ov.open", "bold": f"{k} page{'s have' if k != 1 else ' has'} an open question.",
+                     "text": f"{name}: the docs and the code may disagree on a step." if k == 1 else f"Start with {name}.",
+                     "label": "Read it", "href": project_url(project, "wiki", pages[0], rel_to=home)})
+    head, tail = _age_row(vault_dir, project)
+    rows.append({"ref": "ov.data", "bold": head, "text": tail, "label": "Resync", "href": "../resync.html"})
+    return rows
+
+
+def render_questions(vault_dir: Path, project: str, trace_page: bool = True) -> str:
+    import feature_words
+    esc = html.escape
+    cards = feature_cards(vault_dir, project, trace_page)
+    if not cards:
+        return ('<section class="ph-questions" data-ref="ov.questions"><h2>What do you want to understand?</h2>'
+                '<p class="ph-hidden">No features are confirmed yet. Sort the names first.</p></section>')
+    rank = {fid: i for i, fid in enumerate(feature_words.load(vault_dir, project))}
+    cards = sorted(cards, key=lambda c: rank.get(c["id"], len(rank)))   # reader order, as on Features
+    lis = []
+    for c in cards:
+        q = feature_words.question(vault_dir, project, c["id"]) or f"What does {c['label']} do?"
+        links = dict(c["links"])
+        href = (links.get("Map") or links.get("Wiki") or links.get("Trace")
+                or project_url(project, "features", rel_to=_HOME(project)))
+        lis.append(f'<li><a class="ph-q" href="{esc(href)}" data-feature="{esc(c["id"])}">'
+                   f'<span class="ph-q-text">{esc(q)}</span><span class="ph-q-name">{esc(c["label"])}</span></a></li>')
+    return ('<section class="ph-questions" data-ref="ov.questions"><h2>What do you want to understand?</h2>'
+            f'<ul class="ph-q-grid">{"".join(lis)}</ul>'
+            f'<p><a href="{project_url(project, "features", rel_to=_HOME(project))}">Browse all {len(cards)} feature'
+            f'{"s" * (len(cards) != 1)}</a></p></section>')
+
+
 def render_body(vault_dir: Path, project: str, situation_href: str | None = None,
                 targets_yaml: Path | None = None, trace_page: bool = True) -> str:
+    """Overview (#330): description, questions, How it runs, Help Lookout know more; each once."""
     esc = html.escape
     text, source = description(vault_dir, project, targets_yaml)
-    slug = str(_target(project, targets_yaml).get("github") or "")
-    label = f"Project · {slug}" if slug else f"Project · {project}"
-    chips = [f'<span class="ph-chip">{esc(c)}</span>' for c in runtime_chips(project, targets_yaml)]
     date, sha, url = last_change(vault_dir, project, targets_yaml)
-    if date or sha:
-        link = (f'<a href="{esc(url)}">{esc(sha)}</a>' if url else esc(sha))
-        parts = " · ".join(p for p in (esc(date), link) if p)
-        chips.append(f'<span class="ph-chip">Last change {parts}</span>')
     origin = f"From {source}" if source.endswith(".md") else (
         "From the capability card" if source == "capability card" else f"Fallback: {source}")
-    side = (("Recent changes", render_recent_changes(vault_dir, project, targets_yaml)),
-            ("Data sources", render_data_sources(vault_dir, project)))
-    main = (("How it runs", render_how_it_runs(vault_dir, project, targets_yaml)),
-            ("Main features", render_main_features(vault_dir, project, trace_page)))
-    hidden = [n for n, h in side + main if not h]
-    hidden_html = (f'<p class="ph-hidden">Nothing to show for: {esc(", ".join(hidden))}.</p>' if hidden else "")
+    if date or sha:
+        link = (f'<a href="{esc(url)}">{esc(sha)}</a>' if url else esc(sha))
+        origin += " · last change " + " · ".join(p for p in (esc(date), link) if p)
+    runs = render_how_it_runs(vault_dir, project, targets_yaml).replace('<section class="ph-runs">',
+                                                                      '<section class="ph-runs" data-ref="ov.runs">', 1)
+    rows = "".join(
+        f'<li data-ref="{r["ref"]}"><span><b>{esc(r["bold"])}</b> {esc(r["text"])}</span>'
+        f'<a href="{esc(r["href"])}">{esc(r["label"])}</a></li>' for r in help_rows(vault_dir, project))
+    more = ([("Recent changes", f"../notes/projects/{project}/changelog.html")]
+            if recent_changes(vault_dir, project, limit=1) else [])
+    more += [("Known issues", project_url(project, "findings", rel_to=_HOME(project))),
+             ("Glossary", "glossary.html")]
+    links = " · ".join(f'<a href="{esc(h)}">{n}</a>' for n, h in more)
     return (
-        '<div class="ph-layout"><div class="ph-main">'
-        '<section class="project-home">'
-        f'<div class="ph-label">{esc(label)}</div>'
+        '<div class="ph-main">'
+        '<section class="project-home" data-ref="ov.description">'
         f"<h1>{esc(project)}</h1>"
         f'<p class="ph-desc">{esc(text)}</p>'
-        f'<div class="ph-source">{esc(origin)}</div>'
-        f'<div class="ph-chips">{"".join(chips)}</div></section>'
-        + f'<p class="ph-glossary"><a href="glossary.html">Glossary: what the project\'s own words mean</a></p>'
-        + _brief_block(vault_dir, project, targets_yaml)
-        + render_start_here(vault_dir, project)
-        + _state_block(vault_dir, project)
-        + render_known_issues(vault_dir, project)
-        + "".join(h for _, h in main if h)
-        + '</div><aside class="ph-side" aria-label="Recent changes and data sources">'
-        + "".join(h for _, h in side if h) + hidden_html + "</aside></div>"
+        f'<div class="ph-source">{origin}</div></section>'
+        + render_questions(vault_dir, project, trace_page)
+        + runs
+        + '<section class="ph-help" data-ref="ov.help"><h2>Help Lookout know more</h2>'
+        + f'<ul class="ph-help-list">{rows}</ul></section>'
+        + f'<p class="ph-more">{links}</p></div>'
     )
 
 
@@ -737,3 +809,20 @@ def priority(vault_dir: Path, project: str, triage: int = 0, now=None) -> dict:
         return {"rank": PRIORITY_STALE, "reason": "A current-state check is failing.",
                 "action": "See current state", "href": href + "#current-state"}
     return {"rank": PRIORITY_CLEAR, "reason": "Nothing to do.", "action": "Open overview", "href": href}
+
+CSS += """\
+.ph-main { max-width: none; width: 100%; gap: 28px; }
+.project-home .ph-desc { max-width: 60em; font-size: 1.3rem; }
+.ph-q-grid { list-style: none; margin: 0 0 12px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.ph-q-grid .ph-q { display: flex !important; flex-direction: column; gap: 14px; height: 100%; box-sizing: border-box; padding: 24px; border: 1px solid var(--rule); border-radius: 12px; background: #fff; text-decoration: none; color: var(--ink); overflow-wrap: anywhere; }
+.ph-q-text { font-family: var(--serif, 'Instrument Serif', serif); color: var(--ink); font-size: 1.6rem; line-height: 1.2; }
+.ph-q-name { color: #1d4ba0; font-size: .95rem; }
+.ph-runs .ph-strip { flex-wrap: nowrap; }
+.ph-runs .ph-rt { flex: 1 1 0; min-width: 0; max-width: none; font-size: 15px; padding: 18px 22px; }
+.ph-help-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--rule); border-radius: 12px; background: #fff; }
+.ph-help-list li { display: flex; justify-content: space-between; gap: 16px; padding: 16px 24px; border-top: 1px solid var(--rule); }
+.ph-help-list li:first-child { border-top: 0; }
+.ph-more { font-size: 14px; }
+@media (max-width: 1100px) { .ph-q-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .ph-q-grid { grid-template-columns: minmax(0, 1fr); } .ph-runs .ph-strip { flex-direction: column; flex-wrap: nowrap; } .ph-runs .ph-rt { flex: none; width: 100%; box-sizing: border-box; } .ph-runs .ph-arrow { transform: rotate(90deg); } .ph-help-list li { flex-direction: column; } }
+"""

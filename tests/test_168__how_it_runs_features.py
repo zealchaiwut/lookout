@@ -87,7 +87,7 @@ def test_168__links_resolve_in_rendered_site(tmp_path):
     home = out / "x" / "index.html"
     import re
     page = home.read_text()
-    assert "Main features" in page and "How it runs" in page
+    assert "What do you want to understand?" in page and "How it runs" in page  # #330: Main features became the questions
     for href in re.findall(r'<(?:a) href="(\.\./[^"#]+)', page):
         assert (home.parent / href).resolve().exists(), href
 

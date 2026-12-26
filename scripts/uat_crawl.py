@@ -172,7 +172,7 @@ def tab_pages(root: Path, project: str) -> list[str]:
 
 
 STATIC_CHECKS = ("links", "fragments", "header", "cross_project", "tabs", "shared_tabs", "size",
-                 "placeholders", "diagrams")
+                 "placeholders", "diagrams", "feature_lists", "overview_headings")
 
 _SVG_BLOCK = re.compile(r"<svg\b[^>]*>.*?</svg>", re.S)
 
@@ -191,6 +191,58 @@ def diagram_failures(root: Path, rel: str) -> list[str]:
             continue
         fails += [f"{rel}: {f}" for f in diagram_render.lint_svg(svg)]
     return fails
+
+
+_FEATURE_TAIL = re.compile(r'<a\b[^>]*?href="([a-z0-9][a-z0-9-]*)\.html"')
+
+
+def feature_slugs(root: Path, proj: str) -> dict[str, set[str]]:
+    """Feature slugs each of Features, Map and Trace lists for one project (#330)."""
+    out: dict[str, set[str]] = {}
+    f = root / proj / "features" / "index.html"
+    if f.is_file():
+        out["features"] = set(re.findall(r'<article class="ft-card" data-feature="([^"]+)"',
+                                         f.read_text(encoding="utf-8", errors="replace")))
+    for tab in ("map", "trace"):
+        t = root / proj / tab / "index.html"
+        if not t.is_file():
+            continue
+        html = t.read_text(encoding="utf-8", errors="replace")
+        if "refresh" in html[:2000].lower() and "mp-area" not in html and "ts-pick" not in html:
+            continue
+        out[tab] = set(_FEATURE_TAIL.findall(html.split("mp-area-name", 1)[-1] if "mp-area-name" in html else html)) - {"index"}
+    return out
+
+
+def feature_list_failures(root: Path, proj: str) -> list[str]:
+    got = feature_slugs(root, proj)
+    if len(got) < 2:
+        return []
+    ref = got.get("features")
+    if ref is None:
+        return []
+    fails = []
+    for tab in ("map", "trace"):
+        if tab in got and got[tab] != ref:
+            fails.append(f"{proj}: {tab} lists {sorted(got[tab] ^ ref)} differently from Features")
+    return fails
+
+
+_HEADING = re.compile(r"<h([1-6])\b[^>]*>(.*?)</h\1>", re.S)
+
+
+def overview_heading_failures(root: Path, proj: str) -> list[str]:
+    page = root / proj / "index.html"
+    if not page.is_file():
+        return []
+    html = page.read_text(encoding="utf-8", errors="replace")
+    html = re.sub(r"<(script|style|header|footer)\b.*?</\1>", "", html, flags=re.S)
+    seen: dict[str, int] = {}
+    for _, inner in _HEADING.findall(html):
+        t = " ".join(re.sub(r"<[^>]+>", "", inner).split()).lower()
+        if t:
+            seen[t] = seen.get(t, 0) + 1
+    return [f"{proj}/index.html: heading {t!r} appears {n} times" for t, n in seen.items() if n > 1]
 
 
 def static_checks(root: Path) -> dict[str, list[str]]:
@@ -239,6 +291,8 @@ def static_checks(root: Path) -> dict[str, list[str]]:
                     res["cross_project"].append(f"{rel} -> {h}")
 
     for proj in projs:
+        res["feature_lists"] += feature_list_failures(root, proj)
+        res["overview_headings"] += overview_heading_failures(root, proj)
         for url in tab_pages(root, proj):
             if not (root / url).is_file():
                 res["tabs"].append(f"missing {url}")
@@ -252,9 +306,33 @@ def static_checks(root: Path) -> dict[str, list[str]]:
 # ---- browser checks (optional) -------------------------------------------------------------
 
 BROWSER_CHECKS = ("console_errors", "header_one_line", "no_hscroll", "fragment_visible",
-                  "nav_keeps_project", "right_gap", "resync_panel")
+                  "nav_keeps_project", "right_gap", "resync_panel", "diagram_fill", "text_overflow")
 MAX_RIGHT_GAP = 120
-VIEWPORTS = (("1440", 1440, 900), ("390", 390, 844))
+MIN_DIAGRAM_FILL = 0.6
+VIEWPORTS = (("1440", 1440, 900), ("1920", 1920, 1080), ("2150", 2150, 1700), ("390", 390, 844))
+
+# Content must reach the right edge (the existing right_gap check) at every wide size.
+_JS_FILL = """() => { const ps = [...document.querySelectorAll('[data-ref="map.viewer"], [data-ref="trace.viewer"]')]
+  .filter(e => e.getBoundingClientRect().width > 0);
+  return ps.map(p => { const pr = p.getBoundingClientRect();
+    const svg = [...p.querySelectorAll('svg')].find(x => x.getBoundingClientRect().width > 0 && !x.closest('template'));
+    const sr = svg ? svg.getBoundingClientRect() : {width: 0, height: 0};
+    return {ref: p.getAttribute('data-ref'), fill: pr.width * pr.height ? (sr.width * sr.height) / (pr.width * pr.height) : 1}; }); }"""
+
+_JS_OVERFLOW = """() => { const bad = [];
+  document.querySelectorAll('main.content *, header.shell *').forEach(e => {
+    if (e.closest('svg, template, [hidden], script, style, details:not([open]) > :not(summary)')) return;
+    const cs = getComputedStyle(e);
+    if (cs.display === 'inline' || cs.display === 'none' || cs.visibility === 'hidden') return;
+    if (/(auto|scroll|hidden)/.test(cs.overflowX) && cs.overflowX !== 'visible' && e.scrollWidth <= e.clientWidth + 1) return;
+    if (/(auto|scroll)/.test(cs.overflowX)) return;
+    if (![...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) return;
+    const r = e.getBoundingClientRect(); if (!r.width || !r.height) return;
+    const range = document.createRange(); range.selectNodeContents(e);
+    const t = range.getBoundingClientRect();
+    if (e.scrollWidth > e.clientWidth + 1 || t.right > r.right + 1 || t.left < r.left - 1 || (cs.overflowX === 'hidden' && e.scrollHeight > e.clientHeight + 1))
+      bad.push((e.className || e.tagName) + ': ' + e.textContent.trim().slice(0, 40)); });
+  return bad.slice(0, 5); }"""
 
 
 def playwright_available() -> bool:
@@ -281,8 +359,8 @@ def browser_checks(root: Path) -> dict[str, list[str]] | None:
             ctx = browser.new_context(viewport={"width": w, "height": h})
             for proj in projects(root):
                 for url in tab_pages(root, proj):
-                    if not (root / url).is_file():
-                        continue
+                    if not (root / url).is_file() or _parse(root / url).refresh:
+                        continue    # a redirect page: its target is crawled on its own
                     pg = ctx.new_page()
                     errs: list[str] = []
                     pg.on("console", lambda m, e=errs: m.type == "error" and e.append(m.text))
@@ -291,6 +369,8 @@ def browser_checks(root: Path) -> dict[str, list[str]] | None:
                     pg.goto((root / url).as_uri())
                     pg.wait_for_load_state("load")
                     for e in errs:
+                        if "URL scheme \"file\" is not supported" in e:
+                            continue    # glossary.json is fetched by lookout.js; file:// cannot do that, a server can
                         res["console_errors"].append(f"{where}: {e[:200]}")
                     if w >= 1440:
                         one = pg.evaluate("""() => { const h = document.querySelector('header.shell');
@@ -298,6 +378,12 @@ def browser_checks(root: Path) -> dict[str, list[str]] | None:
                           return h.getBoundingClientRect().height <= 80; }""")
                         if not one:
                             res["header_one_line"].append(where)
+                    if w >= 1440 and re.search(r"/(map|trace)/[^/]+\.html$", url):
+                        for d in pg.evaluate(_JS_FILL):
+                            if d["fill"] < MIN_DIAGRAM_FILL:
+                                res["diagram_fill"].append(f"{where}: {d['ref']} diagram fills {round(d['fill'] * 100)}% of its panel")
+                    for t in pg.evaluate(_JS_OVERFLOW):
+                        res["text_overflow"].append(f"{where}: {t}")
                     if w >= 1440:
                         gap = pg.evaluate("""() => { const m = document.querySelector('main.content');
                           if (!m) return 0; let r = 0;

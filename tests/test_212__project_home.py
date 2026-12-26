@@ -63,7 +63,6 @@ def test_212__home_has_no_situation_link_and_right_column_panels(tmp_path):
     h = (out / "alpha" / "index.html").read_text()
     assert "Alpha coaches runners." in h and "From PRODUCT.md" in h
     assert 'class="ph-note"' not in h and "the latest state of this project" not in h
-    side = h[h.index('<aside class="ph-side"'):]
-    assert "Recent changes" in side and "Data sources" in side
-    assert side.count('class="ph-change"') == 5
+    assert '<aside class="ph-side"' not in h  # #330: one column; changes stay as a link, data sources are a Help row
+    assert "Recent changes" in h and "Help Lookout know more" in h
     assert "2026-11-30" in h and "abc1234" in h

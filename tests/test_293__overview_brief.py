@@ -141,4 +141,4 @@ def test_293__overview_page_contains_brief(tmp_path, monkeypatch):
     monkeypatch.delenv(llm.ENV_ENABLE, raising=False)
     v, ty = make(tmp_path)
     body = ph.render_body(v, "vr", None, ty)
-    assert 'class="ob-brief"' in body and "personal tool" in body
+    assert 'class="ob-brief"' not in body and "personal tool" in body  # #330: one description, no second brief
