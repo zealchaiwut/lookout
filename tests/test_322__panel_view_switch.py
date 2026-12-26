@@ -66,7 +66,8 @@ def test_322__missing_wiki_page_is_not_a_link_and_says_so():
 
 def test_322__trace_panel_has_code_name_shared_with_and_read_about():
     t = trace_view.render_trace_feature("perf-coach", SLUG, _graphs(), VAULT)
-    assert "Shared with" in t and "Read about" in t and "tp-code" in t
+    assert "Read about" in t and "tp-code" in t   # Shared with is on the Map panel; Trace has a step panel (#329)
+    assert "Shared with" in map_view.render_map_page("perf-coach", _graphs(), VAULT, only=SLUG)
 
 
 def test_322__phone_has_list_diagram_switch_and_no_innerhtml():

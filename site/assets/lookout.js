@@ -709,6 +709,113 @@ document.querySelectorAll('section.fp').forEach(function(sec){
   });
 })();
 
+// Trace, one action at a time (#329): the picker swaps the steps and the diagram, Previous and Next
+// walk the steps, a step highlights its numbered box and a click on a box selects its step.
+// Without JS every action lists its steps and the first diagram shows. DOM calls only.
+(function () {
+  "use strict";
+  document.querySelectorAll("[data-trace-actions]").forEach(function (root) {
+    var pick = root.querySelector("[data-action-pick]");
+    var lists = root.querySelectorAll("[data-action-steps]");
+    var panels = root.querySelectorAll("[data-step-panel]");
+    var fig = root.querySelector("figure.trace-diagram");
+    var stage = null, cur = 0, step = 1;
+    root.classList.add("js");
+    function count() { return root.querySelectorAll('[data-action-steps="' + cur + '"] .ts-step').length; }
+    function svg() { return fig.querySelector("svg"); }
+    function paint() {
+      var n = count();
+      lists.forEach(function (l) { l.hidden = l.getAttribute("data-action-steps") !== String(cur); });
+      root.querySelectorAll(".ts-step").forEach(function (b) {
+        var on = b.parentNode.parentNode.parentNode.getAttribute("data-action-steps") === String(cur) && +b.getAttribute("data-step") === step;
+        b.classList.toggle("sel", on);
+        if (on) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current");
+      });
+      panels.forEach(function (p) {
+        p.hidden = !(p.getAttribute("data-action-panel") === String(cur) && +p.getAttribute("data-step-panel") === step);
+      });
+      var sv = svg();
+      if (sv) {
+        sv.querySelectorAll(".shape.sel").forEach(function (g) { g.classList.remove("sel"); });
+        var badge = sv.querySelector('.step-badge[data-step="' + step + '"]');
+        if (badge) badge.parentNode.classList.add("sel");
+      }
+      var prev = root.querySelector("[data-step-prev]"), next = root.querySelector("[data-step-next]");
+      prev.disabled = step <= 1; next.disabled = step >= n;
+    }
+    function setStep(n) { step = Math.max(1, Math.min(count(), n)); paint(); }
+    function setAction(i) {
+      cur = i; step = 1;
+      swap(i);
+      paint();
+    }
+    var first = null;
+    function swap(i) {
+      var host = fig.querySelector(".pz-stage") || fig;
+      var old = svg();
+      if (!first && old) first = old;   // action 0 is the svg that came with the page
+      var next = i === 0 ? first : null;
+      if (!next) {
+        var t = root.querySelector('template[data-action-diagram="' + i + '"]');
+        if (!t) return;
+        next = document.importNode(t.content.firstElementChild, true);
+      }
+      if (old && old !== next) host.replaceChild(next, old);
+      if (fig.pzFit) fig.pzFit();
+    }
+    if (pick) pick.addEventListener("change", function () { setAction(+pick.value); });
+    root.querySelector("[data-step-prev]").addEventListener("click", function () { setStep(step - 1); });
+    root.querySelector("[data-step-next]").addEventListener("click", function () { setStep(step + 1); });
+    root.addEventListener("click", function (e) {
+      var t = e.target;
+      var b = t.closest && t.closest(".ts-step");
+      if (b) { setStep(+b.getAttribute("data-step")); return; }
+      var go = t.closest && t.closest("[data-step-go]");
+      if (go) { e.preventDefault(); setStep(+go.getAttribute("data-step-go")); return; }
+      var shape = t.closest && t.closest("figure.trace-diagram .shape");
+      if (shape) {
+        var bd = shape.querySelector(".step-badge");
+        if (bd) setStep(+bd.getAttribute("data-step"));
+      }
+    });
+    root.addEventListener("keydown", function (e) {
+      var shape = e.target.closest && e.target.closest("figure.trace-diagram .shape");
+      if (shape && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); shape.dispatchEvent(new MouseEvent("click", {bubbles: true})); }
+    });
+    var copy = root.querySelector("[data-copy-steps]");
+    if (copy) copy.addEventListener("click", function () {
+      var src = document.getElementById("trace-copy-" + root.getAttribute("data-slug") + "-" + cur);
+      if (!src) return;
+      var done = function () { var o = copy.textContent; copy.textContent = "Copied"; setTimeout(function () { copy.textContent = o; }, 1500); };
+      if (navigator.clipboard) navigator.clipboard.writeText(src.value).then(done);
+      else { src.hidden = false; src.select(); document.execCommand("copy"); src.hidden = true; done(); }
+    });
+    // Phone: the steps come first and the diagram sits behind a button.
+    var phone = window.matchMedia && window.matchMedia("(max-width: 600px)");
+    var viewer = root.querySelector(".trace-viewer");
+    var tog = document.createElement("button");
+    tog.type = "button"; tog.className = "btn tv-toggle"; tog.textContent = "Show the diagram";
+    tog.setAttribute("aria-expanded", "false");
+    viewer.parentNode.insertBefore(tog, viewer);
+    function layout() {
+      var small = phone && phone.matches;
+      tog.hidden = !small;
+      viewer.hidden = small && tog.getAttribute("aria-expanded") !== "true";
+      if (!viewer.hidden && fig.pzFit) fig.pzFit();
+    }
+    tog.addEventListener("click", function () {
+      var open = tog.getAttribute("aria-expanded") === "true";
+      tog.setAttribute("aria-expanded", open ? "false" : "true");
+      tog.textContent = open ? "Show the diagram" : "Hide the diagram";
+      layout();
+    });
+    if (phone && phone.addEventListener) phone.addEventListener("change", layout);
+    layout();
+    setAction(0);
+    if (pick) pick.value = "0";
+  });
+})();
+
 // Findings page (#181): filters, expand, and Confirm/Dismiss without reload.
 // Without JS every row is expanded and the buttons are plain forms.
 (function () {
@@ -1143,6 +1250,7 @@ document.querySelectorAll("button[data-draft-action]").forEach(function (b) {
     window.addEventListener("resize", function () { if (touched || !vw()) apply(); else fit(); });
     if (window.ResizeObserver) new ResizeObserver(function () { if (!touched && vw()) fit(); }).observe(view);
     // Centre a diagram element in the view at a readable zoom (#255).
+    fig.pzFit = function () { touched = false; if (vw()) fit(); };
     fig.pzCenter = function (node) {
       measure();
       if (s < 1) s = 1;
@@ -1238,7 +1346,7 @@ document.querySelectorAll("button[data-draft-action]").forEach(function (b) {
   if (!form || !root || document.querySelector(".gl-list")) return;
   window.lookoutJSON(form.getAttribute("data-glossary")).then(function (terms) {
     var prefix = form.getAttribute("data-prefix") || "";
-    var SKIP = /^(A|CODE|PRE|H1|H2|H3|H4|H5|H6|FORM|BUTTON|INPUT|TEXTAREA|SCRIPT|STYLE|SVG|SELECT|ABBR)$/;
+    var SKIP = /^(A|CODE|PRE|H1|H2|H3|H4|H5|H6|FORM|BUTTON|INPUT|TEXTAREA|SCRIPT|STYLE|SVG|SELECT|ABBR)$/i;
     var tip = document.createElement("div");
     tip.className = "gl-tip"; tip.setAttribute("role", "tooltip"); tip.id = "gl-tip"; tip.hidden = true;
     document.body.appendChild(tip);
@@ -1303,6 +1411,7 @@ document.querySelectorAll("button[data-draft-action]").forEach(function (b) {
   "use strict";
   var wide = window.matchMedia ? window.matchMedia("(min-width: 1600px)") : {matches: true};
   document.querySelectorAll(".tp").forEach(function (aside) {
+    if (aside.parentNode.hasAttribute("data-trace-actions")) return;   // Trace has its own step panel (#329)
     var host = aside.parentNode, onMap = host.hasAttribute("data-panel-host");
     var panels = aside.querySelectorAll("[data-panel-node]");
     var close = aside.querySelector(".tp-close");

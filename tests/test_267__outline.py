@@ -88,6 +88,9 @@ def test_267__map_and_trace_html_has_outline_without_js():
                      tv.render_trace_feature("perf-coach", slug, graphs, VAULT)):
             p = _P()
             p.feed(html)
+            if "data-trace-actions" in html:   # #329: one action at a time, steps listed in plain HTML
+                assert 'class="ts-step"' in html and "<svg" in html
+                continue
             assert ids <= {i for i, _ in p.chips}
             assert 'data-dg' in html and html.index("dg-outline") < html.index("<svg")
 

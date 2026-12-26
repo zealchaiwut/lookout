@@ -70,7 +70,7 @@ def test_266__no_split_markers_or_bus_lines():
         for html in (_map(s), _trace(s)):
             assert not re.search(r"\b\d/\d\b", re.sub(r"<(script|style)\b.*?</\1>", "", html, flags=re.S).replace("1/1", "")), s
             assert "Overview" not in html and "mp-part" not in html and 'class="mp-edge"' not in html
-            assert html.count("<svg") == 1
+            assert html.count("<svg") >= 1   # Trace draws one svg per action (#329), Map one
 
 
 def test_266__every_path_connects_neighbouring_bands():
@@ -89,13 +89,18 @@ def test_266__every_path_connects_neighbouring_bands():
                 assert abs(present.index(a) - present.index(b)) <= 1, (s, a, b)
 
 
-def test_266__trace_keeps_call_tree_left_and_ids_match_boxes():
+def test_266__trace_has_steps_left_and_step_numbers_match_boxes():   # was the call tree, replaced by #329
     for s in FEATURES:
         h = _trace(s)
-        assert h.index('class="trace-tree"') < h.index('class="trace-diagram"') < h.index('class="tp"')
-        ids = set(re.findall(r'<g class="shape[^"]*"[^>]*data-id="([^"]*)"', h))
-        rows = re.findall(r'data-tree-node="([^"]+)"', h)
-        assert rows and all(r in ids for r in rows), (s, [r for r in rows if r not in ids])
+        assert "trace-tree" not in h
+        if 'data-trace-actions' not in h:
+            continue
+        assert h.index('data-ref="trace.steps"') < h.index('<figure class="trace-diagram"') < h.index('aria-label="Selected step"')
+        first = re.search(r'data-action-steps="0".*?</ol>', h, re.S).group(0)
+        steps = sorted(int(x) for x in re.findall(r'class="ts-step" data-step="(\d+)"', first))
+        fig = re.search(r'<figure class="trace-diagram".*?</figure>', h, re.S).group(0)
+        assert sorted(int(x) for x in re.findall(r'class="step-badge" data-step="(\d+)"', fig)) == steps
+
 
 
 def test_266__trace_js_syncs_tree_and_boxes_both_ways():

@@ -714,3 +714,40 @@ svg[data-layout][hidden] { display: none; }
   .mp-layout-diagram.tp-js .dg { flex: 1 1 100%; }
   .trace-layout.tp-js .trace-diagram-panel { flex: 999 1 640px; }
 }
+
+/* Trace, one action at a time (#329): steps | diagram | selected step, the whole window wide. */
+.trace-actions { display: grid; grid-template-columns: minmax(280px, 320px) minmax(0, 1fr) minmax(280px, 320px); gap: 20px; align-items: start; }
+.trace-actions > .tp { position: sticky; top: 12px; }
+.trace-actions > .ts, .trace-actions > .tp { background: var(--paper-2); border: 1px solid var(--rule-solid); border-radius: 12px; padding: 20px; margin: 0; max-width: none; }
+.ts-pick { display: flex; flex-direction: column; gap: 8px; font: 600 15px var(--font-label, sans-serif); }
+.ts-pick select { font: 500 16px var(--font-label, sans-serif); min-height: 44px; padding: 0 10px; border: 1.5px solid var(--rule-solid); border-radius: 8px; background: #fff; color: var(--ink); }
+.ts-count { color: var(--muted); font-size: 14px; margin: 10px 0 12px; }
+.ts-list h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 0 0 8px; }
+.trace-actions.js .ts-list h3 { display: none; }
+.ts-list ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ts-step { display: flex; gap: 12px; align-items: flex-start; width: 100%; text-align: left; background: none; border: 2px solid transparent; border-radius: 8px; padding: 8px; font: inherit; color: var(--ink); cursor: pointer; min-height: 44px; }
+.ts-step.sel { border-color: #c2410c; background: #fff7f3; }
+.ts-num { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--ink); color: #fff; font: 600 13px/26px var(--font-label, sans-serif); text-align: center; }
+.ts-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ts-code { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.btn-link { background: none; border: 0; padding: 12px 0; font: inherit; color: var(--link, #1d4ed8); text-decoration: underline; cursor: pointer; min-height: 44px; }
+.trace-actions .trace-diagram { margin: 0; }
+.trace-actions svg .shape.dim { opacity: .38; }
+.trace-actions svg g.dim { opacity: .3; }
+.trace-actions svg .step-badge { pointer-events: none; }
+.tp-nav { display: flex; gap: 10px; margin-top: 16px; }
+.tp-nav .btn { flex: 1; min-height: 44px; }
+.tp-nav .btn:disabled { opacity: .45; cursor: default; }
+.tv-toggle { display: none; }
+.trace-empty { color: var(--muted); }
+@media (max-width: 1599px) {
+  .trace-actions { grid-template-columns: minmax(260px, 320px) minmax(0, 1fr); }
+  .trace-actions > .tp { grid-column: 1 / -1; }
+}
+@media (max-width: 600px) {
+  .trace-actions { grid-template-columns: minmax(0, 1fr); }
+  .tv-toggle { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; }
+  .tv-toggle[hidden], .trace-viewer[hidden] { display: none; }
+}
+.trace-actions:not(.js) .tp-nav, .trace-actions:not(.js) .ts-pick select, .trace-actions:not(.js) .tp, .trace-actions:not(.js) [data-copy-steps] { display: none; }
+.trace-actions:not(.js) .ts-pick { font-weight: 600; }
