@@ -1359,9 +1359,24 @@ document.querySelectorAll("button[data-draft-action]").forEach(function (b) {
   var prog = root.querySelector("progress"), empty = root.querySelector(".sort-empty");
 
   function pending() { return items.filter(function (i) { return !i.hasAttribute("data-done"); }); }
+  function pileCount(slug, d) {
+    var a = root.querySelector('.sort-pile[data-panel="' + slug + '"] .n');
+    if (a) a.textContent = Math.max(0, parseInt(a.textContent, 10) + d);
+  }
   function pileOf(i) { return i.getAttribute("data-pile"); }
+  var panels = Array.prototype.slice.call(root.querySelectorAll(".sort-panel"));
+  function showPanel(pn) {
+    cur = null;
+    items.forEach(function (i) { i.classList.remove("cur"); });
+    panels.forEach(function (x) { x.classList.toggle("cur", x === pn); });
+    root.querySelectorAll(".sort-pile").forEach(function (p) {
+      p.classList.toggle("on", p.getAttribute("data-panel") === pn.getAttribute("data-slug"));
+    });
+    if (empty) empty.hidden = true;
+  }
   function show(item) {
     cur = item;
+    panels.forEach(function (x) { x.classList.remove("cur"); });
     items.forEach(function (i) { i.classList.toggle("cur", i === item); });
     var rest = pending();
     if (empty) empty.hidden = !!item;
@@ -1449,7 +1464,89 @@ document.querySelectorAll("button[data-draft-action]").forEach(function (b) {
       }).catch(function (e2) { say("Failed: " + e2.message); });
     });
   });
-  root.querySelectorAll(".sort-pile").forEach(function (p) {
+  function bringBack(pn, ids, rowIds) {
+    ids.forEach(function (i) { var it = itemOf(i); if (it) it.removeAttribute("data-done"); });
+    (rowIds || ids).forEach(function (i) {
+      pn.querySelectorAll('.sort-row, .sort-twice').forEach(function (r) {
+        var c = r.querySelector("input[name=id]");
+        if ((c && c.value === i) || r.getAttribute("data-id") === i) r.hidden = false;
+      });
+    });
+    var c2 = root.querySelector('.sort-pile[data-panel="' + pn.getAttribute("data-slug") + '"] .n');
+    if (c2) c2.textContent = pn.querySelectorAll(".sort-row:not([hidden]), .sort-twice:not([hidden])").length;
+    var btn = pn.querySelector("[data-hide]");
+    if (btn) { btn.hidden = false; btn.textContent = "Hide these " + pn.querySelectorAll(".sort-row:not([hidden])").length; }
+  }
+  function itemOf(id) { return doc.getElementById("n-" + id); }
+  function dropRow(row, panel, id) {
+    var it = itemOf(id); if (it) it.setAttribute("data-done", "1");
+    if (row) row.hidden = true;
+    var n = panel.querySelectorAll(".sort-row:not([hidden]), .sort-twice:not([hidden])").length;
+    var c = root.querySelector('.sort-pile[data-panel="' + panel.getAttribute("data-slug") + '"] .n');
+    if (c) c.textContent = n;
+  }
+  panels.forEach(function (pn) {
+    var f = pn.querySelector(".sort-pile-form");
+    if (f) f.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var ids = Array.prototype.slice.call(f.querySelectorAll("input[name=id]:checked")).map(function (c) { return c.value; });
+      if (!ids.length) { say("Tick at least one name first."); return; }
+      var body = new URLSearchParams(); body.set("action", "dismiss");
+      ids.forEach(function (i) { body.append("id", i); });
+      window.lookoutReviewPost(proj, "batch", body).then(function (d) {
+        var rows = ids.map(function (i) { var c = f.querySelector('input[value="' + i + '"]'); return [i, c && c.closest(".sort-row")]; });
+        rows.forEach(function (r) { dropRow(r[1], pn, r[0]); });
+        counts(d.counts);
+        var btn = f.querySelector("[data-hide]"), left2 = pn.querySelectorAll(".sort-row:not([hidden])").length;
+        btn.textContent = "Hide these " + left2; if (!left2) btn.hidden = true;
+        say(ids.length + " names are hidden", function () {
+          var u = new URLSearchParams(); u.set("action", "undo"); u.set("chunk", d.undo);
+          window.lookoutReviewPost(proj, "batch", u).then(function (r2) {
+            bringBack(pn, ids);
+            counts(r2.counts); say("Undone: " + ids.length + " names are back");
+          }).catch(function (e2) { say("Undo failed: " + e2.message); });
+        });
+      }).catch(function (e3) { say("Failed: " + e3.message); });
+    });
+    pn.querySelectorAll(".sort-keep-form").forEach(function (kf) {
+      kf.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var id = kf.querySelector("input[name=id]").value, into = kf.querySelector("input[name=into]").value;
+        var gone = kf.querySelector("button").getAttribute("data-gone");
+        var nm = kf.querySelector("button").textContent.replace(/^Keep /, "");
+        send("answer", { id: id, answer: "part", into: into }).then(function (d) {
+          var row = kf.closest(".sort-twice"); var rid = row && row.getAttribute("data-id");
+          dropRow(row, pn, id);
+          pn.querySelectorAll(".sort-twice").forEach(function (r) {  // a pair listed both ways loses its other half
+            if (r !== row && r.getAttribute("data-id") === into) { r.hidden = true; }
+          });
+          var pc = root.querySelector('.sort-pile[data-panel="' + pn.getAttribute("data-slug") + '"] .n');
+          if (pc) pc.textContent = pn.querySelectorAll(".sort-twice:not([hidden])").length;
+          counts(d.counts);
+          say("Kept " + nm + ". The other name is now part of it", function () {
+            send("undo", { id: id, chunk: d.undo }).then(function (u) {
+              bringBack(pn, [id], [id, into]);
+              counts(u.counts); say("Undone: " + nm + " is no longer kept over the other name");
+            }).catch(function (e2) { say("Undo failed: " + e2.message); });
+          });
+        }).catch(function (e3) { say("Failed: " + e3.message); });
+      });
+    });
+  });
+  root.querySelectorAll(".sort-row a").forEach(function (a) {
+    a.addEventListener("click", function (e) {
+      e.preventDefault();
+      var t = doc.getElementById((a.getAttribute("href") || "").slice(1));
+      if (t) show(t);
+    });
+  });
+  root.querySelectorAll(".sort-pile[data-panel]").forEach(function (p) {
+    p.addEventListener("click", function (e) {
+      e.preventDefault();
+      var pn = doc.getElementById(p.getAttribute("data-panel")); if (pn) showPanel(pn);
+    });
+  });
+  root.querySelectorAll(".sort-pile:not([data-panel])").forEach(function (p) {
     p.addEventListener("click", function (e) {
       e.preventDefault();
       var t = doc.getElementById((p.getAttribute("href") || "").slice(1));
@@ -1470,5 +1567,6 @@ document.querySelectorAll("button[data-draft-action]").forEach(function (b) {
     }
   });
   var h = location.hash && doc.getElementById(location.hash.slice(1));
-  show(h && h.classList && h.classList.contains("sort-item") ? h : items[0]);
+  if (panels.length && !(h && h.classList && h.classList.contains("sort-item"))) showPanel(panels[0]);
+  else show(h && h.classList && h.classList.contains("sort-item") ? h : items[0]);
 })();
