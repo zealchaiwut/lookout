@@ -2238,6 +2238,11 @@ def generate_site(vault_dir: Path, out_dir: Path, targets_yaml: Path | None = No
                 "Features", proj, f"Run <code>python3 catalog_seed.py {html.escape(proj)}</code> to suggest features.")
             if fp.load(vault_dir, proj):
                 write_tab(proj, "features", "sort.html", "Sort names", fbody)
+                sort_page = __import__("sort_page")
+                write_tab(proj, "features", "sort/index.html", "Sort names",
+                          sort_page.render_sort(vault_dir, proj, targets_yaml), depth_extra=1)
+                write_tab(proj, "features", "sort/hidden.html", "Hidden names",
+                          sort_page.render_hidden(vault_dir, proj), depth_extra=1)
                 fbody = fp.render_home(vault_dir, proj, notes, targets_yaml)
             write_tab(proj, "features", "index.html", "Features", fbody)
         except Exception as exc:  # a broken catalog must not cost the site

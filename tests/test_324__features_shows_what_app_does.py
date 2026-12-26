@@ -46,7 +46,7 @@ def test_banner_after_cards_counts_real_pending(vault):
     h = features_page.render_home(vault, "perf-coach")
     assert h.index("ft-groups") < h.index('data-ref="ft.sort-banner"')
     assert f"<b>{pending} more names were found in your docs.</b>" in h
-    assert 'href="sort.html">Sort names' in h
+    assert 'href="sort/">Sort names' in h
 
 
 def test_no_confirmed_features_shows_banner_and_explanation(vault):

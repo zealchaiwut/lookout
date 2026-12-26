@@ -17,7 +17,8 @@ import yaml
 import catalog_seed
 import feature_catalog
 
-ACTIONS = ("confirm", "merge", "rename", "dismiss", "undo")
+ACTIONS = ("confirm", "merge", "rename", "dismiss", "undo", "restore", "answer")
+ANSWERS = {"own": "confirm", "part": "merge", "hidden": "dismiss"}  # #326: the one question
 
 
 class ReviewError(Exception):
@@ -40,6 +41,12 @@ def apply_action(text: str, fid: str, action: str, arg: str = "", today=None) ->
     if action == "undo":
         return _restore(lines, start, end, fid, arg)
     arg = (arg or "").strip()
+    if action == "answer":
+        raise ReviewError("answer is mapped to confirm, merge or dismiss before it is applied")
+    if action == "restore":  # bring a hidden name back to the names left to sort
+        chunk = _set(_set("".join(lines[start:end]), "status", "candidate"), "merged_into", None)
+        chunk = _set(chunk, "updated", today)
+        return "".join(lines[:start]) + chunk + "".join(lines[end:])
     if action == "confirm":
         d["status"] = "confirmed"
         d.pop("merged_into", None)
@@ -118,6 +125,11 @@ def _restore(lines, start, end, fid, chunk) -> str:
 
 
 def review(vault, target: str, fid: str, action: str, arg: str = "", today=None):
+    if action == "answer":  # arg is "own", "part:<id>" or "hidden"
+        kind, _, into = (arg or "").partition(":")
+        if kind not in ANSWERS:
+            raise ReviewError(f"unknown answer {kind!r}")
+        action, arg = ANSWERS[kind], into
     path = Path(vault) / "projects" / target / "features.yaml"
     if not path.is_file():
         raise ReviewError("no features.yaml for target", 404)

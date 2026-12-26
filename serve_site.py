@@ -145,7 +145,8 @@ class Handler(SimpleHTTPRequestHandler):
             return
         one = lambda k: (form.get(k) or [""])[0]  # noqa: E731
         arg = (one("into") if action == "merge" else one("label") if action == "rename"
-               else form.get("chunk", [""])[0] if action == "undo" else "")
+               else form.get("chunk", [""])[0] if action == "undo"
+               else (one("answer") + (":" + one("into") if one("answer") == "part" else "")) if action == "answer" else "")
         wants_json = "application/json" in (self.headers.get("Accept") or "")
         try:
             before = catalog_review.review(self.vault_dir, target, one("id"), action, arg)
@@ -167,7 +168,8 @@ class Handler(SimpleHTTPRequestHandler):
             self._send(200, json.dumps(body).encode("utf-8"), "application/json")
             return
         self.send_response(303)
-        self.send_header("Location", project_url(target, "features", "sort", absolute=True))
+        self.send_header("Location", f"/{target}/features/sort/" if action in ("answer", "rename", "restore")
+                         else project_url(target, "features", "sort", absolute=True))
         self.end_headers()
 
     def _review_batch(self, target: str, form: dict) -> None:

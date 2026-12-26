@@ -533,6 +533,10 @@ def render_page(vault: Path, note, render_md, github: str = "") -> str:
         f'<div class="wiki-where"><div class="wiki-where-cap">Where it shows · {ESC(screen or "no screen")}</div>{slot}</div>'
         "</header>")
 
+    parts = sorted(str(f.get("label") or f["id"]) for f in cat if f.get("merged_into") == slug)
+    parts_sec = ('<section class="wiki-section" id="parts" data-ref="sort.parts" aria-labelledby="parts-h">'
+                 '<h2 id="parts-h">Names that are part of this feature</h2><ul class="parts-list">'
+                 + "".join(f"<li>{ESC(n)}</li>" for n in parts) + "</ul></section>") if parts else ""
     nbad = len(flagged)
     bad_note = (f'{nbad} of {len(steps)} steps disagree with the docs. ' if nbad else '')
     calc = "".join(_step_card(s, flagged.get(s["n"]), github, prefix, project) for s in steps) \
@@ -559,7 +563,7 @@ def render_page(vault: Path, note, render_md, github: str = "") -> str:
     i_sec = ('<section class="wiki-section" id="issues" aria-labelledby="i-h"><h2 id="i-h">Known issues</h2>'
              + (f'<ul class="issue-list">{issues}</ul>' if issues else "<p>No known issues for this feature.</p>") + "</section>")
     return (f'<div class="wiki-layout">{_nav(vault, project, slug, cat, counts)}'
-            f'<div class="wiki-main">{head}{calc_sec}{settings}{api_sec}{hist_sec}{q_sec}{i_sec}</div></div>')
+            f'<div class="wiki-main">{head}{parts_sec}{calc_sec}{settings}{api_sec}{hist_sec}{q_sec}{i_sec}</div></div>')
 
 
 CSS = """
