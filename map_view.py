@@ -193,6 +193,21 @@ def page_svg(svg: str) -> str:
     return re.sub(r"<script>.*?</script>", "", svg, flags=re.S)
 
 
+_INDEX_CACHE = {}
+
+
+def _code_index(vault, project):
+    """The code index parsed once per file version; with_routes only reads it (#321)."""
+    import feature_catalog
+    raw = Path(vault) / "projects" / project / "raw"
+    stamp = tuple(sorted((str(p), p.stat().st_mtime_ns) for p in raw.glob("*/code_index.json"))) if raw.is_dir() else ()
+    key = (str(vault), project, stamp)
+    if key not in _INDEX_CACHE:
+        _INDEX_CACHE.clear()
+        _INDEX_CACHE[key] = feature_catalog.latest_code_index(vault, project)
+    return _INDEX_CACHE[key]
+
+
 def render_map_page(project: str, graphs: dict, vault=None, targets_yaml=None, only=None) -> str:
     """The Map pages (#176, per project since #202). only=None: the index, a picker linking to one page
     per feature; only=<slug>: that feature alone (<project>/map/<slug>.html), drawn as one option 6
@@ -229,8 +244,8 @@ def render_map_page(project: str, graphs: dict, vault=None, targets_yaml=None, o
             continue
         g = dict(graphs[s], slug=s)
         if vault is not None:
-            import feature_catalog, route_trace
-            g = route_trace.with_routes(g, feature_catalog.latest_code_index(vault, project))
+            import route_trace
+            g = route_trace.with_routes(g, _code_index(vault, project))
         dmodel = diagram_model.build_diagram_model(g, labels)
         svg = page_svg(diagram_render.render_layout_pair(dmodel, f["title"]))
         outline = diagram_render.render_outline_html(dmodel)
