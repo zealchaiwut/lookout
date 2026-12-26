@@ -369,6 +369,13 @@ def _copy_text(g: dict, slug: str, nodes: dict) -> str:
 CHIPS = {"route": "API", "service": "SVC", "function": "FN"}
 
 
+def chip_label(n: dict) -> str:
+    """API only on a real route (#328); a start that is only a function is tagged FN."""
+    if n.get("runtime") == "route" and n.get("type") != "api":
+        return "FN"
+    return CHIPS.get(n["runtime"], n["runtime"])
+
+
 def _tree_html(tg: dict, g: dict, drawn=None) -> str:
     """Collapsible call tree: entry points -> services -> functions, with writes counts."""
     nodes = {n["id"]: n for n in tg["nodes"] if drawn is None or n["id"] in drawn}   # only boxes that are drawn (#268)
@@ -385,9 +392,9 @@ def _tree_html(tg: dict, g: dict, drawn=None) -> str:
         n = nodes[i]
         w = writes.get(i)
         return (f'<button type="button" class="tt-row" data-tree-node="{escape(i)}">'
-                f'<span class="tt-chip tt-{n["runtime"]}">{CHIPS.get(n["runtime"], n["runtime"])}</span> '
+                f'<span class="tt-chip tt-{n["runtime"]}">{chip_label(n)}</span> '
                 f'<span class="tt-name">{escape(n["title"])}</span>'
-                + (f' <span class="tt-writes">writes {w} {'note' if w == 1 else 'notes'}</span>' if w else "") + '</button>')
+                + (f' <span class="tt-writes">writes {w} {'table' if w == 1 else 'tables'}</span>' if w else "") + '</button>')
 
     def walk(i, seen):
         ch = [c for c in kids.get(i, []) if c not in seen and nodes[c]["runtime"] in CHIPS]
@@ -587,6 +594,8 @@ def _panel_html(tg: dict, g: dict, ctx: dict, extra: dict) -> str:
         lst = lambda ids: ", ".join(f'<a href="#" data-pick-node="{esc(x)}">{esc(title(x))}</a>' for x in ids) or "—"
         kind = {"screen": "Screen", "route": "API route", "service": "Service",
                 "function": "Function", "table": "Table"}.get(n["runtime"], n["runtime"])
+        if n["runtime"] == "route" and n.get("type") != "api":
+            kind = "Function"   # only a real route is an API route (#328)
         file = orig.get("file") or ""
         fnd = [f for f in extra.get("findings", [])
                if f.get("feature") == g.get("slug") and (not f.get("code_file") or f["code_file"] == file)]

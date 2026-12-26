@@ -25,7 +25,7 @@ def test_255__two_entry_points_and_eight_functions_under_reconcile_workouts():
     assert tree.count('tt-chip tt-route') == 2
     sub = tree.split('data-tree-node="reconcile_workouts"')[1].split("</details>")[0]
     assert sub.count('tt-function') == 8
-    assert "writes 3 notes" in sub
+    assert "writes 3 tables" in sub
 
 
 def test_255__chips_and_collapsible():
